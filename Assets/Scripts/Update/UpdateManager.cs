@@ -1,5 +1,4 @@
-﻿
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class UpdateManager : MonoBehaviour
@@ -36,7 +35,9 @@ public class UpdateManager : MonoBehaviour
         appliedChainBounce =
         new Dictionary<UnitData, HashSet<RingUpgrade>>();
 
+    // =====================================================
     // UNITY
+    // =====================================================
 
     private void Awake()
     {
@@ -55,43 +56,132 @@ public class UpdateManager : MonoBehaviour
             Instance = null;
     }
 
+    // =====================================================
+    // CHECK IF UNIT IS A TURRET
+    // =====================================================
+
+    private bool IsTurretUnit(UnitData unit)
+    {
+        if (unit == null)
+            return false;
+
+        turretbehav turret =
+            unit.GetComponent<turretbehav>();
+
+        if (turret == null)
+        {
+            turret =
+                unit.GetComponentInParent<turretbehav>();
+        }
+
+        if (turret == null)
+        {
+            turret =
+                unit.GetComponentInChildren<turretbehav>(true);
+        }
+
+        return turret != null;
+    }
+
+    // =====================================================
+    // CHECK ACTUAL PLAYER
+    // =====================================================
+
+    private bool IsActualPlayerUnit(UnitData unit)
+    {
+        if (unit == null)
+            return false;
+
+        CharacterSO character = unit.GetCharacter();
+
+        if (character == null)
+            return false;
+
+        // A turret must never replace the actual player.
+        if (IsTurretUnit(unit))
+            return false;
+
+        return character.isPlayerCharacter ||
+               character.team == Team.Player;
+    }
+
+    // =====================================================
     // REGISTER PLAYER
+    // =====================================================
 
     public void SetCurrentUnit(UnitData unit)
     {
         if (unit == null)
             return;
 
+        if (!IsActualPlayerUnit(unit))
+        {
+            Debug.Log(
+                "[PLAYER REGISTRATION IGNORED] " +
+                unit.gameObject.name +
+                " | This object is not the actual player."
+            );
+
+            return;
+        }
+
         CharacterSO character = unit.GetCharacter();
 
-        if (character == null)
-            return;
-
-        if (!character.isPlayerCharacter &&
-            character.team != Team.Player)
+        if (currentUnit == unit)
             return;
 
         currentUnit = unit;
         currentCharacter = character;
 
+        Debug.Log(
+            "[PLAYER REGISTERED] " +
+            unit.gameObject.name +
+            " | Character: " + character.name
+        );
+
         ApplyStoredUnitUpgrades();
         ApplyPlayerRingUpgrades();
     }
 
+    // =====================================================
     // REFRESH PLAYER AFTER INITIALIZATION
+    // =====================================================
 
     public void RefreshPlayerUpgradesAfterInitialization(UnitData unit)
     {
         if (unit == null)
+<<<<<<< HEAD
+=======
+        {
+            Debug.LogError(
+                "[PLAYER REFRESH FAILED] UnitData is NULL."
+            );
+
+            return;
+        }
+
+        if (!IsActualPlayerUnit(unit))
+        {
+            Debug.Log(
+                "[PLAYER REFRESH IGNORED] " +
+                unit.gameObject.name +
+                " | Not the actual player."
+            );
+
+>>>>>>> NewMain
             return;
 
         CharacterSO character = unit.GetCharacter();
 
         if (character == null)
-            return;
+<<<<<<< HEAD
+=======
+        {
+            Debug.LogError(
+                "[PLAYER REFRESH FAILED] CharacterSO is NULL."
+            );
 
-        if (!character.isPlayerCharacter &&
-            character.team != Team.Player)
+>>>>>>> NewMain
             return;
 
         currentUnit = unit;
@@ -116,6 +206,11 @@ public class UpdateManager : MonoBehaviour
         }
 
         ApplyPlayerRingUpgrades();
+
+        Debug.Log(
+            "[PLAYER REFRESHED] " +
+            unit.gameObject.name
+        );
     }
 
     public CharacterSO GetCurrentCharacter()
@@ -123,7 +218,9 @@ public class UpdateManager : MonoBehaviour
         return currentCharacter;
     }
 
+    // =====================================================
     // AVAILABLE UPGRADES
+    // =====================================================
 
     public List<UpgradeSO> GetCurrentCharacterUpgrades()
     {
@@ -156,7 +253,9 @@ public class UpdateManager : MonoBehaviour
         return new List<UpgradeSO>(purchasedUpgrades);
     }
 
+    // =====================================================
     // PURCHASE UPGRADE
+    // =====================================================
 
     public void ApplyUpgrade(UpgradeSO upgrade)
     {
@@ -164,9 +263,23 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (purchasedUpgrades.Contains(upgrade))
+<<<<<<< HEAD
+=======
+        {
+            Debug.LogWarning(
+                "[UPGRADE IGNORED] Already purchased: " +
+                upgrade.UpgradeName
+            );
+
+>>>>>>> NewMain
             return;
 
         purchasedUpgrades.Add(upgrade);
+
+        Debug.Log(
+            "[UPGRADE PURCHASED] " +
+            upgrade.UpgradeName
+        );
 
         // RING UPGRADES
 
@@ -198,6 +311,16 @@ public class UpdateManager : MonoBehaviour
         {
             ApplyUnitUpgrade(upgrade, currentUnit);
         }
+<<<<<<< HEAD
+=======
+        else
+        {
+            Debug.Log(
+                "[UPGRADE PENDING] Player UnitData not registered: " +
+                upgrade.UpgradeName
+            );
+        }
+>>>>>>> NewMain
 
         // PLAYER CHARACTER
 
@@ -205,9 +328,21 @@ public class UpdateManager : MonoBehaviour
         {
             ApplyCharacterUpgrade(upgrade, currentCharacter);
         }
+<<<<<<< HEAD
+=======
+        else
+        {
+            Debug.Log(
+                "[UPGRADE PENDING] Player Character not registered: " +
+                upgrade.UpgradeName
+            );
+        }
+>>>>>>> NewMain
     }
 
+    // =====================================================
     // APPLY UPGRADE TO ALL COMBAT UNITS
+    // =====================================================
 
     private void ApplyToAllCombatUnits(UpgradeSO upgrade)
     {
@@ -235,7 +370,9 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
+    // =====================================================
     // REGISTER COMBAT UNIT
+    // =====================================================
 
     public void RegisterCombatUnit(UpgradeableCombatUnit target)
     {
@@ -245,6 +382,15 @@ public class UpdateManager : MonoBehaviour
         if (!combatUnits.Contains(target))
             combatUnits.Add(target);
 
+<<<<<<< HEAD
+=======
+            Debug.Log(
+                "[COMBAT UNIT REGISTERED] " +
+                target.gameObject.name
+            );
+        }
+
+>>>>>>> NewMain
         if (!appliedToCombatUnits.ContainsKey(target))
         {
             appliedToCombatUnits[target] =
@@ -259,7 +405,9 @@ public class UpdateManager : MonoBehaviour
         RegisterCombatUnit(target);
     }
 
+    // =====================================================
     // UNREGISTER COMBAT UNIT
+    // =====================================================
 
     public void UnregisterCombatUnit(UpgradeableCombatUnit target)
     {
@@ -268,9 +416,19 @@ public class UpdateManager : MonoBehaviour
 
         combatUnits.Remove(target);
         appliedToCombatUnits.Remove(target);
+<<<<<<< HEAD
+=======
+
+        Debug.Log(
+            "[COMBAT UNIT UNREGISTERED] " +
+            target.gameObject.name
+        );
+>>>>>>> NewMain
     }
 
+    // =====================================================
     // APPLY STORED COMBAT UNIT UPGRADES
+    // =====================================================
 
     private void ApplyStoredCombatUnitUpgrades(
         UpgradeableCombatUnit target)
@@ -295,7 +453,9 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
+    // =====================================================
     // APPLY RING TO COMBAT UNIT
+    // =====================================================
 
     private void ApplyCombatUnitRingUpgrade(
         UpgradeableCombatUnit target,
@@ -320,14 +480,40 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!target.CanApplyUpgrade(ring))
+<<<<<<< HEAD
+=======
+        {
+            Debug.LogWarning(
+                "[TURRET RING REJECTED] " +
+                ring.UpgradeName +
+                " | Unit: " + target.gameObject.name
+            );
+
+>>>>>>> NewMain
             return;
 
         target.ApplyUpgrade(ring);
 
         appliedToCombatUnits[target].Add(ring);
+<<<<<<< HEAD
+=======
+
+        Debug.Log(
+            "[TURRET RING APPLIED] " +
+            target.gameObject.name +
+            " | Team: " +
+            (target.GetComponent<HealthManager>() != null
+                ? target.GetComponent<HealthManager>().GetTeam().ToString()
+                : "Unknown") +
+            " | Stat: " + ring.GetStat() +
+            " | Bonus: +" + ring.GetBonusAmount()
+        );
+>>>>>>> NewMain
     }
 
+    // =====================================================
     // APPLY TURRET CHARGE
+    // =====================================================
 
     private void ApplyCombatUnitChargeUpgrade(
         UpgradeableCombatUnit target,
@@ -348,14 +534,33 @@ public class UpdateManager : MonoBehaviour
         turretbehav turret = FindTurretBehaviour(target);
 
         if (turret == null)
+<<<<<<< HEAD
+=======
+        {
+            Debug.LogWarning(
+                "[TURRET CHARGE FAILED] No turretbehav found on " +
+                target.gameObject.name
+            );
+
+>>>>>>> NewMain
             return;
 
         chargeUpgrade.ApplyToTurret(turret);
 
         appliedToCombatUnits[target].Add(chargeUpgrade);
+<<<<<<< HEAD
+=======
+
+        Debug.Log(
+            "[TURRET CHARGE APPLIED] " +
+            turret.gameObject.name
+        );
+>>>>>>> NewMain
     }
 
+    // =====================================================
     // FIND TURRET BEHAVIOUR
+    // =====================================================
 
     private turretbehav FindTurretBehaviour(
         UpgradeableCombatUnit target)
@@ -375,7 +580,9 @@ public class UpdateManager : MonoBehaviour
         return turret;
     }
 
+    // =====================================================
     // APPLY UPGRADE TO UNITDATA
+    // =====================================================
 
     private void ApplyUnitUpgrade(UpgradeSO upgrade, UnitData unit)
     {
@@ -393,9 +600,20 @@ public class UpdateManager : MonoBehaviour
         upgrade.ApplyToUnit(unit);
 
         appliedToUnits[unit].Add(upgrade);
+<<<<<<< HEAD
+=======
+
+        Debug.Log(
+            "[PLAYER UNIT UPGRADE APPLIED] " +
+            upgrade.UpgradeName +
+            " | Unit: " + unit.gameObject.name
+        );
+>>>>>>> NewMain
     }
 
+    // =====================================================
     // APPLY STORED UNIT UPGRADES
+    // =====================================================
 
     private void ApplyStoredUnitUpgrades()
     {
@@ -415,7 +633,9 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
+    // =====================================================
     // APPLY UPGRADE TO CHARACTER
+    // =====================================================
 
     private void ApplyCharacterUpgrade(
         UpgradeSO upgrade,
@@ -432,7 +652,9 @@ public class UpdateManager : MonoBehaviour
         appliedToCharacters.Add(upgrade);
     }
 
+    // =====================================================
     // APPLY STORED CHARACTER UPGRADES
+    // =====================================================
 
     private void ApplyStoredCharacterUpgrades()
     {
@@ -452,7 +674,9 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
+    // =====================================================
     // PLAYER RINGS
+    // =====================================================
 
     private void ApplyPlayerRingUpgrades()
     {
@@ -474,6 +698,15 @@ public class UpdateManager : MonoBehaviour
         if (ring == null || currentUnit == null)
             return;
 
+        if (!IsActualPlayerUnit(currentUnit))
+        {
+            Debug.LogWarning(
+                "[PLAYER RING BLOCKED] Current UnitData is not the player."
+            );
+
+            return;
+        }
+
         if (!appliedPlayerRings.ContainsKey(currentUnit))
         {
             appliedPlayerRings[currentUnit] =
@@ -484,6 +717,13 @@ public class UpdateManager : MonoBehaviour
             return;
 
         int amount = ring.GetBonusAmount();
+
+        Debug.Log(
+            "[PLAYER RING CHECK] " +
+            currentUnit.gameObject.name +
+            " | Stat: " + ring.GetStat() +
+            " | Bonus: +" + amount
+        );
 
         switch (ring.GetStat())
         {
@@ -499,12 +739,27 @@ public class UpdateManager : MonoBehaviour
                     }
 
                     if (healthManager == null)
+<<<<<<< HEAD
+=======
+                    {
+                        Debug.LogWarning(
+                            "[PLAYER RING FAILED] No HealthManager found."
+                        );
+
+>>>>>>> NewMain
                         return;
 
                     healthManager.AddMaxHealth(amount);
 
                     appliedPlayerRings[currentUnit].Add(ring);
 
+<<<<<<< HEAD
+=======
+                    Debug.Log(
+                        "[PLAYER RING APPLIED] Health +" + amount
+                    );
+
+>>>>>>> NewMain
                     break;
                 }
 
@@ -519,6 +774,14 @@ public class UpdateManager : MonoBehaviour
                         character.GetAbility<ChainLightning>();
 
                     if (chainLightning == null)
+<<<<<<< HEAD
+=======
+                    {
+                        Debug.LogWarning(
+                            "[PLAYER RING FAILED] ChainLightning not found."
+                        );
+
+>>>>>>> NewMain
                         return;
 
                     if (!appliedChainBounce.ContainsKey(currentUnit))
@@ -538,6 +801,13 @@ public class UpdateManager : MonoBehaviour
                     appliedChainBounce[currentUnit].Add(ring);
                     appliedPlayerRings[currentUnit].Add(ring);
 
+<<<<<<< HEAD
+=======
+                    Debug.Log(
+                        "[PLAYER RING APPLIED] Chain Bounce +" + amount
+                    );
+
+>>>>>>> NewMain
                     break;
                 }
 
@@ -552,6 +822,14 @@ public class UpdateManager : MonoBehaviour
                         character.GetAbility<ChainLightning>();
 
                     if (chainLightning == null)
+<<<<<<< HEAD
+=======
+                    {
+                        Debug.LogWarning(
+                            "[PLAYER RING FAILED] ChainLightning not found."
+                        );
+
+>>>>>>> NewMain
                         return;
 
                     currentUnit.AddBonusBounceRange(
@@ -561,6 +839,13 @@ public class UpdateManager : MonoBehaviour
 
                     appliedPlayerRings[currentUnit].Add(ring);
 
+<<<<<<< HEAD
+=======
+                    Debug.Log(
+                        "[PLAYER RING APPLIED] Bounce Range +" + amount
+                    );
+
+>>>>>>> NewMain
                     break;
                 }
 
@@ -569,14 +854,28 @@ public class UpdateManager : MonoBehaviour
             case RingStat.Ability2Damage:
             case RingStat.Ability3Damage:
             case RingStat.Ability4Damage:
+            case RingStat.Ability1Range:
+            case RingStat.Ability2Range:
+            case RingStat.Ability3Range:
+            case RingStat.Ability4Range:
                 {
                     appliedPlayerRings[currentUnit].Add(ring);
 
+<<<<<<< HEAD
+=======
+                    Debug.Log(
+                        "[PLAYER RING REGISTERED] " +
+                        ring.GetStat() +
+                        " | Bonus: +" + amount
+                    );
+
+>>>>>>> NewMain
                     break;
                 }
 
             case RingStat.Range:
                 {
+<<<<<<< HEAD
                     break;
                 }
 
@@ -586,13 +885,22 @@ public class UpdateManager : MonoBehaviour
             case RingStat.Ability4Range:
                 {
                     appliedPlayerRings[currentUnit].Add(ring);
+=======
+                    appliedPlayerRings[currentUnit].Add(ring);
+
+                    Debug.Log(
+                        "[PLAYER RING REGISTERED] Range +" + amount
+                    );
+>>>>>>> NewMain
 
                     break;
                 }
         }
     }
 
+    // =====================================================
     // GET PLAYER RING BONUS
+    // =====================================================
 
     public int GetPlayerRingBonus(GameObject user, RingStat stat)
     {
@@ -629,7 +937,9 @@ public class UpdateManager : MonoBehaviour
         return totalBonus;
     }
 
+    // =====================================================
     // GET REGISTERED COMBAT UNITS
+    // =====================================================
 
     public List<UpgradeableCombatUnit> GetRegisteredCombatUnits()
     {
@@ -638,7 +948,9 @@ public class UpdateManager : MonoBehaviour
         return new List<UpgradeableCombatUnit>(combatUnits);
     }
 
+    // =====================================================
     // RESET
+    // =====================================================
 
     public void ResetRuntimeUpgrades()
     {
@@ -655,6 +967,13 @@ public class UpdateManager : MonoBehaviour
 
         currentUnit = null;
         currentCharacter = null;
+<<<<<<< HEAD
+=======
+
+        Debug.Log(
+            "[UPGRADE RESET] Runtime upgrades cleared."
+        );
+>>>>>>> NewMain
     }
 
     public void ResetAllUpgrades()
@@ -664,6 +983,13 @@ public class UpdateManager : MonoBehaviour
 
     public void BeginNewRun()
     {
+<<<<<<< HEAD
+=======
+        Debug.Log(
+            "[UPGRADE RESET] Starting a new run."
+        );
+
+>>>>>>> NewMain
         ResetRuntimeUpgrades();
     }
 }

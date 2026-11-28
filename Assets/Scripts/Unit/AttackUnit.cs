@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -256,6 +255,7 @@ public class AttackUnit : MonoBehaviour
         if (UpdateManager.Instance == null)
             return;
 
+<<<<<<< HEAD
         CharacterSO character = unitData.GetCharacter();
 
         if (character == null)
@@ -283,6 +283,14 @@ public class AttackUnit : MonoBehaviour
         {
             UpdateManager.Instance.RegisterCombatUnit(combatUnit);
         }
+=======
+        if (updateManager == null)
+            return;
+
+        // UpdateManager performs the final player/turret validation.
+        // Turrets are still registered separately by UpgradeableCombatUnit.
+        updateManager.SetCurrentUnit(unitData);
+>>>>>>> NewMain
     }
 
 
@@ -1061,6 +1069,14 @@ public class AttackUnit : MonoBehaviour
 
             if (unitData == null ||
                 !unitData.HasMeleeTurretHealUpgrade())
+<<<<<<< HEAD
+=======
+            {
+                Debug.Log(
+                    "[ATTACK REJECTED] Friendly turret healing upgrade missing."
+                );
+
+>>>>>>> NewMain
                 return false;
 
             return true;
@@ -1207,23 +1223,17 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO == null)
             return 0;
 
-        int baseDamage = abilitySO.GetDamage();
-        int damage = baseDamage;
+        int damage = abilitySO.GetDamage();
 
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
-        int combatUpgradeBonus = 0;
-
         if (upgradeable != null)
-        {
-            combatUpgradeBonus = upgradeable.GetBonusDamage();
-            damage += combatUpgradeBonus;
-        }
+            damage += upgradeable.GetBonusDamage();
 
-        int dayNightBonus = GetDayNightDamageBonus();
-        damage += dayNightBonus;
+        damage += GetDayNightDamageBonus();
 
+<<<<<<< HEAD
         int abilityRingBonus =
             abilitySO.GetAbilityDamageRingBonus(gameObject);
 
@@ -1234,29 +1244,39 @@ public class AttackUnit : MonoBehaviour
         return damage;
     }
 
+=======
+        damage += abilitySO.GetAbilityDamageRingBonus(gameObject);
+
+        // General Player Damage ring.
+        if (GetTeam() == Team.Player)
+        {
+            if (updateManager == null)
+                updateManager = FindFirstObjectByType<UpdateManager>();
+
+        }
+
+        return Mathf.Max(0, damage);
+    }
+
+    // ============================================================
+    // EFFECTIVE RANGE
+    // ============================================================
+
+>>>>>>> NewMain
     public int GetEffectiveRange(AbilitySO abilitySO)
     {
         if (abilitySO == null)
             return 0;
 
-        // Base ability range.
         int range = abilitySO.GetRange();
 
-        // Combat upgrade bonus.
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
-        int combatUpgradeBonus = 0;
-
         if (upgradeable != null)
-        {
-            combatUpgradeBonus = upgradeable.GetBonusRange();
-            range += combatUpgradeBonus;
-        }
+            range += upgradeable.GetBonusRange();
 
-        // General player range ring bonus.
-        int generalRangeBonus = 0;
-
+        // General Player Range ring.
         if (GetTeam() == Team.Player)
         {
             if (updateManager == null)
@@ -1264,25 +1284,25 @@ public class AttackUnit : MonoBehaviour
 
             if (updateManager != null)
             {
-                generalRangeBonus =
-                    updateManager.GetPlayerRingBonus(
-                        gameObject,
-                        RingStat.Range
-                    );
-
-                range += generalRangeBonus;
+                range += updateManager.GetPlayerRingBonus(
+                    gameObject,
+                    RingStat.Range
+                );
             }
         }
 
-        // Ability-specific range ring bonus.
-        int abilityRangeBonus =
-            abilitySO.GetAbilityRangeRingBonus(gameObject);
+        // Ability-specific Range ring.
+        range += abilitySO.GetAbilityRangeRingBonus(gameObject);
 
+<<<<<<< HEAD
         range += abilityRangeBonus;
 
         int finalRange = Mathf.Max(1, range);
 
         return finalRange;
+=======
+        return Mathf.Max(1, range);
+>>>>>>> NewMain
     }
 
     // ============================================================

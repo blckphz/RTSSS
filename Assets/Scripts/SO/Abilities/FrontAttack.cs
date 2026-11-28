@@ -152,6 +152,13 @@ public class FrontAttack : AbilitySO
             ? unit.GetEffectiveDamage(this)
             : GetEffectiveDamage(user);
 
+<<<<<<< HEAD
+=======
+        UpdateManager manager = UpdateManager.Instance;
+
+  
+
+>>>>>>> NewMain
         return Mathf.Max(0, damage);
     }
 
