@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,8 +18,7 @@ public class GridChainHighlight : MonoBehaviour
     private LineRenderer lineRenderer;
 
     [SerializeField]
-    private string abilitySpawnPointName =
-        "AbilitySpawnPoint";
+    private string abilitySpawnPointName = "AbilitySpawnPoint";
 
 
     // ============================================================
@@ -63,37 +63,22 @@ public class GridChainHighlight : MonoBehaviour
     private void Awake()
     {
         if (mainCamera == null)
-        {
-            mainCamera =
-                Camera.main;
-        }
+            mainCamera = Camera.main;
 
         if (lineRenderer == null)
-        {
-            lineRenderer =
-                GetComponent<LineRenderer>();
-        }
+            lineRenderer = GetComponent<LineRenderer>();
 
         if (lineRenderer != null)
         {
             lineRenderer.positionCount = 0;
-
-            lineRenderer.startWidth =
-                lineWidth;
-
-            lineRenderer.endWidth =
-                lineWidth;
-
-            lineRenderer.useWorldSpace =
-                true;
-
-            lineRenderer.enabled =
-                false;
+            lineRenderer.startWidth = lineWidth;
+            lineRenderer.endWidth = lineWidth;
+            lineRenderer.useWorldSpace = true;
+            lineRenderer.enabled = false;
         }
 
         RefreshGridManager();
     }
-
 
     private void Update()
     {
@@ -128,10 +113,7 @@ public class GridChainHighlight : MonoBehaviour
     private void RefreshGridManager()
     {
         if (gridManager == null)
-        {
-            gridManager =
-                FindFirstObjectByType<GridManager>();
-        }
+            gridManager = FindFirstObjectByType<GridManager>();
     }
 
 
@@ -144,33 +126,21 @@ public class GridChainHighlight : MonoBehaviour
         abilitySpawnPoint = null;
 
         if (user == null)
-        {
             return;
-        }
 
         Transform[] children =
-            user.GetComponentsInChildren<Transform>(
-                true
-            );
+            user.GetComponentsInChildren<Transform>(true);
 
         for (int i = 0; i < children.Length; i++)
         {
-            Transform child =
-                children[i];
+            Transform child = children[i];
 
             if (child == null)
-            {
                 continue;
-            }
 
-            if (
-                child.name ==
-                abilitySpawnPointName
-            )
+            if (child.name == abilitySpawnPointName)
             {
-                abilitySpawnPoint =
-                    child;
-
+                abilitySpawnPoint = child;
                 return;
             }
         }
@@ -199,32 +169,21 @@ public class GridChainHighlight : MonoBehaviour
 
     private void UpdatePreview()
     {
-        if (
-            user == null ||
-            chainLightning == null
-        )
+        if (user == null || chainLightning == null)
         {
             Hide();
             return;
         }
 
         if (abilitySpawnPoint == null)
-        {
             FindAbilitySpawnPoint();
-        }
 
         if (mainCamera == null)
-        {
-            mainCamera =
-                Camera.main;
-        }
+            mainCamera = Camera.main;
 
         RefreshGridManager();
 
-        if (
-            mainCamera == null ||
-            gridManager == null
-        )
+        if (mainCamera == null || gridManager == null)
         {
             Hide();
             return;
@@ -239,16 +198,10 @@ public class GridChainHighlight : MonoBehaviour
         Vector2 mousePosition =
             Mouse.current.position.ReadValue();
 
-        Ray ray =
-            mainCamera.ScreenPointToRay(
-                mousePosition
-            );
+        Ray ray = mainCamera.ScreenPointToRay(mousePosition);
 
         RaycastHit2D hit =
-            Physics2D.GetRayIntersection(
-                ray,
-                Mathf.Infinity
-            );
+            Physics2D.GetRayIntersection(ray, Mathf.Infinity);
 
         if (hit.collider == null)
         {
@@ -257,9 +210,7 @@ public class GridChainHighlight : MonoBehaviour
         }
 
         HoverInfoTrigger trigger =
-            hit.collider.GetComponentInParent<
-                HoverInfoTrigger
-            >();
+            hit.collider.GetComponentInParent<HoverInfoTrigger>();
 
         if (trigger == null)
         {
@@ -267,8 +218,7 @@ public class GridChainHighlight : MonoBehaviour
             return;
         }
 
-        AttackUnit targetUnit =
-            trigger.GetAttackUnit();
+        AttackUnit targetUnit = trigger.GetAttackUnit();
 
         if (targetUnit == null)
         {
@@ -276,20 +226,15 @@ public class GridChainHighlight : MonoBehaviour
             return;
         }
 
-        GameObject target =
-            targetUnit.gameObject;
+        GameObject target = targetUnit.gameObject;
 
-        if (
-            target == null ||
-            target == user
-        )
+        if (target == null || target == user)
         {
             Hide();
             return;
         }
 
-        AttackUnit userUnit =
-            user.GetComponent<AttackUnit>();
+        AttackUnit userUnit = user.GetComponent<AttackUnit>();
 
         if (userUnit == null)
         {
@@ -297,10 +242,7 @@ public class GridChainHighlight : MonoBehaviour
             return;
         }
 
-        if (
-            targetUnit.GetTeam() ==
-            userUnit.GetTeam()
-        )
+        if (targetUnit.GetTeam() == userUnit.GetTeam())
         {
             Hide();
             return;
@@ -313,10 +255,18 @@ public class GridChainHighlight : MonoBehaviour
         }
 
         // ========================================================
-        // IMPORTANT
-        //
-        // The preview asks ChainLightning to calculate the chain.
-        // This guarantees preview == actual ability.
+        // INITIAL TARGET RANGE VALIDATION
+        // ========================================================
+
+        if (!chainLightning.IsInitialTargetInRange(user, target))
+        {
+            DebugLog("Target outside bounce range.");
+            Hide();
+            return;
+        }
+
+        // ========================================================
+        // CALCULATE CHAIN
         // ========================================================
 
         List<GameObject> chain =
@@ -326,10 +276,7 @@ public class GridChainHighlight : MonoBehaviour
                 gridManager
             );
 
-        if (
-            chain == null ||
-            chain.Count == 0
-        )
+        if (chain == null || chain.Count == 0)
         {
             Hide();
             return;
@@ -343,28 +290,19 @@ public class GridChainHighlight : MonoBehaviour
     // DRAW
     // ============================================================
 
-    private void DrawChain(
-        List<GameObject> chain)
+    private void DrawChain(List<GameObject> chain)
     {
         if (lineRenderer == null)
-        {
             return;
-        }
 
-        if (
-            user == null ||
-            chain == null ||
-            chain.Count == 0
-        )
+        if (user == null || chain == null || chain.Count == 0)
         {
             Hide();
             return;
         }
 
         if (abilitySpawnPoint == null)
-        {
             FindAbilitySpawnPoint();
-        }
 
         if (abilitySpawnPoint == null)
         {
@@ -372,41 +310,24 @@ public class GridChainHighlight : MonoBehaviour
             return;
         }
 
-        lineRenderer.positionCount =
-            chain.Count + 1;
+        lineRenderer.positionCount = chain.Count + 1;
 
-        Vector3 spawnPosition =
-            abilitySpawnPoint.position;
+        Vector3 spawnPosition = abilitySpawnPoint.position;
+        spawnPosition.y += lineHeight;
 
-        spawnPosition.y +=
-            lineHeight;
-
-        lineRenderer.SetPosition(
-            0,
-            spawnPosition
-        );
+        lineRenderer.SetPosition(0, spawnPosition);
 
         int validPointCount = 1;
 
-        for (
-            int i = 0;
-            i < chain.Count;
-            i++
-        )
+        for (int i = 0; i < chain.Count; i++)
         {
-            GameObject target =
-                chain[i];
+            GameObject target = chain[i];
 
             if (target == null)
-            {
                 continue;
-            }
 
-            Vector3 position =
-                target.transform.position;
-
-            position.y +=
-                lineHeight;
+            Vector3 position = target.transform.position;
+            position.y += lineHeight;
 
             lineRenderer.SetPosition(
                 validPointCount,
@@ -422,11 +343,8 @@ public class GridChainHighlight : MonoBehaviour
             return;
         }
 
-        lineRenderer.positionCount =
-            validPointCount;
-
-        lineRenderer.enabled =
-            true;
+        lineRenderer.positionCount = validPointCount;
+        lineRenderer.enabled = true;
     }
 
 
@@ -437,15 +355,10 @@ public class GridChainHighlight : MonoBehaviour
     private void Hide()
     {
         if (lineRenderer == null)
-        {
             return;
-        }
 
-        lineRenderer.positionCount =
-            0;
-
-        lineRenderer.enabled =
-            false;
+        lineRenderer.positionCount = 0;
+        lineRenderer.enabled = false;
     }
 
 
@@ -453,16 +366,11 @@ public class GridChainHighlight : MonoBehaviour
     // DEBUG
     // ============================================================
 
-    private void DebugLog(
-        string message)
+    private void DebugLog(string message)
     {
         if (!enableDebugLogs)
-        {
             return;
-        }
 
-        Debug.Log(
-            $"[GridChainHighlight] {message}"
-        );
+        Debug.Log("[GridChainHighlight] " + message);
     }
 }

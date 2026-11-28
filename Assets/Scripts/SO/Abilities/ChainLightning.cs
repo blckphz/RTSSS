@@ -949,4 +949,44 @@ public class ChainLightning : AbilitySO
     {
         return stunDuration;
     }
+
+
+    // ============================================================
+    // INITIAL TARGET BOUNCE RANGE VALIDATION
+    // ============================================================
+
+    public bool IsInitialTargetInRange(
+        GameObject user,
+        GameObject target)
+    {
+        if (user == null || target == null)
+            return false;
+
+        AttackUnit userUnit = GetAttackUnit(user);
+        AttackUnit targetUnit = GetAttackUnit(target);
+
+        if (userUnit == null || targetUnit == null)
+            return false;
+
+        float effectiveRange = GetEffectiveBounceRange(user);
+
+        // Zero means unlimited range.
+        if (effectiveRange <= 0f)
+            return true;
+
+        Vector2Int userPosition =
+            userUnit.GetLogicalGridPosition();
+
+        Vector2Int targetPosition =
+            targetUnit.GetLogicalGridPosition();
+
+        float distance = Vector2.Distance(
+            userPosition,
+            targetPosition
+        );
+
+        return distance <= effectiveRange;
+    }
+
+
 }

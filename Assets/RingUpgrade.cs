@@ -9,7 +9,6 @@ public enum UpgradeTarget
 public enum RingStat
 {
     Health,
-    Damage,
     Range,
     ChainBounce,
     BounceRange,

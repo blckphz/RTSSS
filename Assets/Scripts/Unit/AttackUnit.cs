@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -24,7 +23,7 @@ public class AttackUnit : MonoBehaviour
     [SerializeField] private DayNightManager dayNightManager;
 
     [Header("Attack Animation")]
-    [SerializeField] private bool useDirectionalEnemyAttackAnimation;           
+    [SerializeField] private bool useDirectionalEnemyAttackAnimation;
     [SerializeField] private string attackAnimatorLayerName = "attackLayer";
 
     [Header("AI Targeting")]
@@ -250,8 +249,12 @@ public class AttackUnit : MonoBehaviour
         if (updateManager == null)
             updateManager = FindFirstObjectByType<UpdateManager>();
 
-        if (updateManager != null)
-            updateManager.SetCurrentUnit(unitData);
+        if (updateManager == null)
+            return;
+
+        // UpdateManager performs the final player/turret validation.
+        // Turrets are still registered separately by UpgradeableCombatUnit.
+        updateManager.SetCurrentUnit(unitData);
     }
 
     // ============================================================
@@ -489,7 +492,6 @@ public class AttackUnit : MonoBehaviour
         {
             attackInProgress = true;
 
-            // Spawn the attack-start visual (melee woosh) before applying the attack.
             PlayAbilityAttackStart(selectedAbility, target);
 
             bool success = selectedAbility.Use(gameObject, target);
@@ -593,7 +595,6 @@ public class AttackUnit : MonoBehaviour
         {
             attackInProgress = true;
 
-            // Spawn the attack-start visual (melee woosh) before applying the attack.
             PlayAbilityAttackStart(selectedAbility, null);
 
             bool success = selectedAbility.UseAtTile(
@@ -1033,8 +1034,7 @@ public class AttackUnit : MonoBehaviour
                 !unitData.HasMeleeTurretHealUpgrade())
             {
                 Debug.Log(
-                    "[AttackUnit] Friendly turret rejected: " +
-                    "Melee turret healing upgrade is missing."
+                    "[ATTACK REJECTED] Friendly turret healing upgrade missing."
                 );
 
                 return false;
@@ -1184,88 +1184,47 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO == null)
             return 0;
 
-        int baseDamage = abilitySO.GetDamage();
-        int damage = baseDamage;
+        int damage = abilitySO.GetDamage();
 
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
-        int combatUpgradeBonus = 0;
-
         if (upgradeable != null)
-        {
-            combatUpgradeBonus = upgradeable.GetBonusDamage();
-            damage += combatUpgradeBonus;
-        }
+            damage += upgradeable.GetBonusDamage();
 
-        int dayNightBonus = GetDayNightDamageBonus();
-        damage += dayNightBonus;
+        damage += GetDayNightDamageBonus();
 
-        int abilityRingBonus =
-            abilitySO.GetAbilityDamageRingBonus(gameObject);
+        damage += abilitySO.GetAbilityDamageRingBonus(gameObject);
 
-        damage += abilityRingBonus;
-
-        // Generic Player Melee Damage ring bonus.
-        // Only applies when this unit belongs to the current player UnitData.
-        int meleeDamageRingBonus = 0;
-
+        // General Player Damage ring.
         if (GetTeam() == Team.Player)
         {
             if (updateManager == null)
                 updateManager = FindFirstObjectByType<UpdateManager>();
 
-            if (updateManager != null)
-            {
-                meleeDamageRingBonus =
-                    updateManager.GetPlayerRingBonus(
-                        gameObject,
-                        RingStat.Damage
-                    );
-
-                damage += meleeDamageRingBonus;
-            }
         }
 
-        damage = Mathf.Max(0, damage);
-
-        Debug.Log(
-            "[AttackUnit DAMAGE] " + gameObject.name + "\n" +
-            "Base damage: " + baseDamage + "\n" +
-            "Combat upgrade bonus: " + combatUpgradeBonus + "\n" +
-            "Day/night bonus: " + dayNightBonus + "\n" +
-            "Ability ring bonus: " + abilityRingBonus + "\n" +
-            "Melee Damage ring bonus: " + meleeDamageRingBonus + "\n" +
-            "Final damage: " + damage
-        );
-
-        return damage;
+        return Mathf.Max(0, damage);
     }
 
+    // ============================================================
+    // EFFECTIVE RANGE
+    // ============================================================
 
     public int GetEffectiveRange(AbilitySO abilitySO)
     {
         if (abilitySO == null)
             return 0;
 
-        // Base ability range.
         int range = abilitySO.GetRange();
 
-        // Combat upgrade bonus.
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
-        int combatUpgradeBonus = 0;
-
         if (upgradeable != null)
-        {
-            combatUpgradeBonus = upgradeable.GetBonusRange();
-            range += combatUpgradeBonus;
-        }
+            range += upgradeable.GetBonusRange();
 
-        // General player range ring bonus.
-        int generalRangeBonus = 0;
-
+        // General Player Range ring.
         if (GetTeam() == Team.Player)
         {
             if (updateManager == null)
@@ -1273,37 +1232,18 @@ public class AttackUnit : MonoBehaviour
 
             if (updateManager != null)
             {
-                generalRangeBonus =
-                    updateManager.GetPlayerRingBonus(
-                        gameObject,
-                        RingStat.Range
-                    );
-
-                range += generalRangeBonus;
+                range += updateManager.GetPlayerRingBonus(
+                    gameObject,
+                    RingStat.Range
+                );
             }
         }
 
-        // Ability-specific range ring bonus.
-        int abilityRangeBonus =
-            abilitySO.GetAbilityRangeRingBonus(gameObject);
+        // Ability-specific Range ring.
+        range += abilitySO.GetAbilityRangeRingBonus(gameObject);
 
-        range += abilityRangeBonus;
-
-        int finalRange = Mathf.Max(1, range);
-
-        Debug.Log(
-            "[AttackUnit RANGE] " + gameObject.name + "\n" +
-            "Ability: " + abilitySO.GetAbilityName() + "\n" +
-            "Base range: " + abilitySO.GetRange() + "\n" +
-            "Combat upgrade bonus: " + combatUpgradeBonus + "\n" +
-            "General range ring bonus: " + generalRangeBonus + "\n" +
-            "Ability range ring bonus: " + abilityRangeBonus + "\n" +
-            "Final range: " + finalRange
-        );
-
-        return finalRange;
+        return Mathf.Max(1, range);
     }
-
 
     // ============================================================
     // DAY / NIGHT BONUSES

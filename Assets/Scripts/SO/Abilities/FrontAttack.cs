@@ -191,26 +191,7 @@ public class FrontAttack : AbilitySO
 
         UpdateManager manager = UpdateManager.Instance;
 
-        if (manager != null)
-        {
-            int ringBonus = manager.GetPlayerRingBonus(
-                user,
-                RingStat.Damage
-            );
-
-            damage += ringBonus;
-
-            if (enableAttackDebug && debugDamage)
-            {
-                Debug.Log(
-                    "[FrontAttack DAMAGE] Runtime damage calculation\n" +
-                    "Base effective damage: " +
-                    (damage - ringBonus) + "\n" +
-                    "Melee Damage ring bonus: " + ringBonus + "\n" +
-                    "Final melee damage: " + damage
-                );
-            }
-        }
+  
 
         return Mathf.Max(0, damage);
     }

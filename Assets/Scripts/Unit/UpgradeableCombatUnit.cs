@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class UpgradeableCombatUnit : MonoBehaviour
@@ -93,18 +92,13 @@ public class UpgradeableCombatUnit : MonoBehaviour
                 else
                 {
                     Debug.LogWarning(
-                        "[UpgradeableCombatUnit] No HealthManager found on " +
+                        "[RING WARNING] No HealthManager found on " +
                         gameObject.name
                     );
                 }
 
                 break;
 
-            case RingStat.Damage:
-
-                bonusDamage += amount;
-
-                break;
 
             case RingStat.Range:
 
@@ -114,10 +108,10 @@ public class UpgradeableCombatUnit : MonoBehaviour
         }
 
         Debug.Log(
-            "[UpgradeableCombatUnit] " +
+            "[TURRET RING APPLIED] " +
             gameObject.name +
-            " received " + ring.GetStat() +
-            " ring bonus: +" + amount
+            " | Stat: " + ring.GetStat() +
+            " | Bonus: +" + amount
         );
     }
 
@@ -174,7 +168,7 @@ public class UpgradeableCombatUnit : MonoBehaviour
         if (UpdateManager.Instance == null)
         {
             Debug.LogWarning(
-                "[UpgradeableCombatUnit] UpdateManager not found."
+                "[RING WARNING] UpdateManager not found."
             );
 
             return;
