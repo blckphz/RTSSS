@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public enum UpgradeTarget
@@ -15,10 +14,18 @@ public enum RingStat
     ChainBounce,
     BounceRange,
     ExplosionSize,
+
     Ability1Damage,
+    Ability1Range,
+
     Ability2Damage,
+    Ability2Range,
+
     Ability3Damage,
-    Ability4Damage
+    Ability3Range,
+
+    Ability4Damage,
+    Ability4Range
 }
 
 [CreateAssetMenu(

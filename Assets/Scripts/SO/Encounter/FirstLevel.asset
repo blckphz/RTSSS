@@ -20,7 +20,7 @@ MonoBehaviour:
   music: {fileID: 8300000, guid: f3996a234c01ce34e9530e7e17ca0a16, type: 3}
   width: 11
   height: 11
-  shape: 3
+  shape: 0
   minRadius: 2
   maxRadius: 5
   useTide: 0
@@ -32,6 +32,15 @@ MonoBehaviour:
     amount: 1
   bushes: []
   enemies:
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
     character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
     enemyId: penis

@@ -126,10 +126,10 @@ MonoBehaviour:
   scaleAmount: 0.06
   scaleSpeed: 5
   bombRippleHighlightColor: {r: 1, g: 0.08, b: 0.03, a: 1}
-  bombRippleScaleAmount: 0.025
+  bombRippleScaleAmount: 0.03
   explosionColor: {r: 1, g: 0, b: 0, a: 1}
-  explosionPulseAmount: 0.12
-  explosionPulseDuration: 0.12
+  explosionPulseAmount: 0.2
+  explosionPulseDuration: 0.2
   explosionPulseCurve:
     serializedVersion: 2
     m_Curve:

@@ -2,37 +2,35 @@
 using UnityEngine;
 
 [CreateAssetMenu(
-    fileName = "EngineerMeleeTurretHeal",
+    fileName = "EngineerMeleeTurretHealUpgrade",
     menuName = "Upgrades/Engineer Melee Turret Heal"
 )]
 public class EngineerMeleeTurretHealUpgrade : UpgradeSO
 {
-    [Header("Turret Heal Bonus")]
-    [SerializeField]
-    private int bonusHealAmount = 5;
+    [Header("Turret Max HP Healing Bonus")]
+    [SerializeField, Min(0f)]
+    private float bonusHealPercentage = 5f;
 
-    public int GetBonusHealAmount()
+    [Header("Melee Damage Healing Bonus")]
+    [SerializeField, Min(0f)]
+    private float meleeDamageHealPercentage = 50f;
+
+    public float GetBonusHealPercentage()
     {
-        return Mathf.Max(0, bonusHealAmount);
+        return Mathf.Max(0f, bonusHealPercentage);
+    }
+
+    public float GetMeleeDamageHealPercentage()
+    {
+        return Mathf.Max(0f, meleeDamageHealPercentage);
     }
 
     public override void ApplyToUnit(UnitData unit)
     {
         if (unit == null)
-        {
-            Debug.LogWarning(
-                "[EngineerMeleeTurretHealUpgrade] UnitData is missing."
-            );
             return;
-        }
 
-        unit.SetMeleeTurretHealAmount(GetBonusHealAmount());
-
-        Debug.Log(
-            "[EngineerMeleeTurretHealUpgrade] Applied to " +
-            unit.gameObject.name +
-            ". Healing bonus: " +
-            unit.GetMeleeTurretHealAmount()
-        );
+        unit.SetMeleeTurretHealPercentage(GetBonusHealPercentage());
+        unit.SetMeleeTurretDamageHealPercentage(GetMeleeDamageHealPercentage());
     }
 }

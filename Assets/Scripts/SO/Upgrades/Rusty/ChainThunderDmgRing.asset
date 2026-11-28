@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
   UpgradeName: Chain Damage
   Description: 
+  Icon: {fileID: 0}
+  rarity: 1
   target: 0
-  stat: 6
+  stat: 7
   bonusAmount: 100

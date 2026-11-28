@@ -14,7 +14,8 @@ public class UnitData : MonoBehaviour
         new Dictionary<AbilitySO, float>();
 
     // Engineer turret heal upgrade
-    private int meleeTurretHealAmount;
+    private float meleeTurretHealPercentage;
+    private float meleeTurretDamageHealPercentage;
 
     // Explosion knockback upgrade
     private bool explosionKnockbackUnlocked = false;
@@ -260,19 +261,50 @@ public class UnitData : MonoBehaviour
     // ENGINEER TURRET HEAL UPGRADE
     // ============================================================
 
-    public void SetMeleeTurretHealAmount(int amount)
+    // Bonus based on turret maximum HP
+    public void SetMeleeTurretHealPercentage(float percentage)
     {
-        meleeTurretHealAmount = Mathf.Max(0, amount);
+        meleeTurretHealPercentage = Mathf.Max(0f, percentage);
     }
 
-    public int GetMeleeTurretHealAmount()
+    public float GetMeleeTurretHealPercentage()
     {
-        return meleeTurretHealAmount;
+        return Mathf.Max(0f, meleeTurretHealPercentage);
+    }
+
+    public int GetMeleeTurretHealAmount(int turretMaxHealth)
+    {
+        float bonus =
+            Mathf.Max(0, turretMaxHealth) *
+            GetMeleeTurretHealPercentage() / 100f;
+
+        return Mathf.RoundToInt(bonus);
+    }
+
+    // Bonus based on player's melee damage
+    public void SetMeleeTurretDamageHealPercentage(float percentage)
+    {
+        meleeTurretDamageHealPercentage = Mathf.Max(0f, percentage);
+    }
+
+    public float GetMeleeTurretDamageHealPercentage()
+    {
+        return Mathf.Max(0f, meleeTurretDamageHealPercentage);
+    }
+
+    public int GetMeleeTurretDamageHealAmount(int meleeDamage)
+    {
+        float bonus =
+            Mathf.Max(0, meleeDamage) *
+            GetMeleeTurretDamageHealPercentage() / 100f;
+
+        return Mathf.RoundToInt(bonus);
     }
 
     public bool HasMeleeTurretHealUpgrade()
     {
-        return meleeTurretHealAmount > 0;
+        return GetMeleeTurretHealPercentage() > 0f ||
+               GetMeleeTurretDamageHealPercentage() > 0f;
     }
 
     // ============================================================
@@ -314,7 +346,9 @@ public class UnitData : MonoBehaviour
         abilityBonusJumps.Clear();
         abilityBonusBounceRange.Clear();
 
-        meleeTurretHealAmount = 0;
+        meleeTurretHealPercentage = 0f;
+        meleeTurretDamageHealPercentage = 0f;
+
         explosionKnockbackUnlocked = false;
     }
 
@@ -330,7 +364,9 @@ public class UnitData : MonoBehaviour
         abilityBonusJumps.Clear();
         abilityBonusBounceRange.Clear();
 
-        meleeTurretHealAmount = 0;
+        meleeTurretHealPercentage = 0f;
+        meleeTurretDamageHealPercentage = 0f;
+
         explosionKnockbackUnlocked = false;
     }
 }

@@ -8,6 +8,7 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     [Header("Character Info")]
     public string characterName;
     public Sprite icon;
+    public Sprite BackSprite;
 
     [Header("Prefab")]
     public GameObject prefabToSpawn;

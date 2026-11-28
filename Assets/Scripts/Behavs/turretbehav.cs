@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -22,7 +23,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
     [SerializeField]
     private bool chainLightningUnlocked = false;
 
-
     // ============================================================
     // START
     // ============================================================
@@ -32,13 +32,15 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         UpdateChargeParticles();
     }
 
-
     // ============================================================
     // UNLOCK CHAIN LIGHTNING
     // ============================================================
 
-    public void UnlockChainLightning()
+    public bool UnlockChainLightning()
     {
+        if (chainLightningUnlocked)
+            return false;
+
         chainLightningUnlocked = true;
 
         Debug.Log(
@@ -47,8 +49,9 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         );
 
         UpdateChargeParticles();
-    }
 
+        return true;
+    }
 
     // ============================================================
     // CHECK IF UNLOCKED
@@ -59,7 +62,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return chainLightningUnlocked;
     }
 
-
     // ============================================================
     // CHECK IF CHARGED
     // ============================================================
@@ -69,7 +71,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return chainLightningUnlocked &&
                chainLightningCharges > 0;
     }
-
 
     // ============================================================
     // DAMAGE BONUS
@@ -83,7 +84,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return chargedDamageBonus;
     }
 
-
     // ============================================================
     // MAX TARGETS BONUS
     // ============================================================
@@ -96,21 +96,14 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return chargedMaxTargetsBonus;
     }
 
-
     // ============================================================
     // ADD ONE CHARGE
     // ============================================================
 
     public void AddChainLightningCharge()
     {
-        if (!chainLightningUnlocked)
-        {
-            return;
-        }
-
         AddChainLightningCharges(1);
     }
-
 
     // ============================================================
     // ADD MULTIPLE CHARGES
@@ -118,32 +111,18 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
 
     public void AddChainLightningCharges(int amount)
     {
-        if (!chainLightningUnlocked)
-        {
+        if (!chainLightningUnlocked || amount <= 0)
             return;
-        }
 
-        if (amount <= 0)
-        {
-            return;
-        }
-
-        // Was completely uncharged before adding?
         bool wasUncharged =
             chainLightningCharges <= 0;
 
         chainLightningCharges += amount;
 
-
-        // ========================================================
-        // CHARGE BEGAN
-        // ========================================================
-
         if (wasUncharged)
         {
             AddUseToFirstAbility();
         }
-
 
         Debug.Log(
             gameObject.name +
@@ -156,7 +135,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
 
         UpdateChargeParticles();
     }
-
 
     // ============================================================
     // ADD USE TO FIRST ABILITY
@@ -176,15 +154,15 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         if (attackUnit == null)
         {
             attackUnit =
-                GetComponentInChildren<AttackUnit>();
+                GetComponentInChildren<AttackUnit>(true);
         }
 
         if (attackUnit == null)
         {
             Debug.LogWarning(
                 gameObject.name +
-                " could not add Chain Lightning ability use " +
-                "because no AttackUnit was found."
+                " could not add Chain Lightning ability use: " +
+                "no AttackUnit found."
             );
 
             return;
@@ -198,8 +176,7 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         {
             Debug.LogWarning(
                 gameObject.name +
-                " could not add Chain Lightning ability use " +
-                "because the AttackUnit has no abilities."
+                " has no runtime abilities."
             );
 
             return;
@@ -209,21 +186,17 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
             runtimeAbilities[0];
 
         if (firstAbility == null)
-        {
             return;
-        }
 
         firstAbility.AddUse();
 
         Debug.Log(
             gameObject.name +
-            " started a Chain Lightning charge. " +
-            "Added 1 use to first ability. " +
-            "First ability uses now: " +
+            " added 1 use to its first ability. " +
+            "Remaining uses: " +
             firstAbility.GetUsesRemaining()
         );
     }
-
 
     // ============================================================
     // GET CHARGES
@@ -234,22 +207,15 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return chainLightningCharges;
     }
 
-
     // ============================================================
     // CONSUME ONE CHARGE
     // ============================================================
 
     public void ConsumeChainLightningCharge()
     {
-        if (!chainLightningUnlocked)
-        {
+        if (!chainLightningUnlocked ||
+            chainLightningCharges <= 0)
             return;
-        }
-
-        if (chainLightningCharges <= 0)
-        {
-            return;
-        }
 
         chainLightningCharges--;
 
@@ -263,7 +229,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         UpdateChargeParticles();
     }
 
-
     // ============================================================
     // CLEAR CHARGES
     // ============================================================
@@ -274,7 +239,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
 
         UpdateChargeParticles();
     }
-
 
     // ============================================================
     // CONDITIONS
@@ -295,7 +259,6 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         return conditions;
     }
 
-
     // ============================================================
     // UPDATE PARTICLES
     // ============================================================
@@ -303,9 +266,7 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
     private void UpdateChargeParticles()
     {
         if (chargeParticles == null)
-        {
             return;
-        }
 
         bool charged =
             IsChainLightningCharged();
@@ -313,16 +274,12 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
         if (charged)
         {
             if (!chargeParticles.isPlaying)
-            {
                 chargeParticles.Play();
-            }
         }
         else
         {
             if (chargeParticles.isPlaying)
-            {
                 chargeParticles.Stop();
-            }
         }
     }
 }

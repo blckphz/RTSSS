@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CharacterSO
   characterName: Rustymancer
   icon: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
+  BackSprite: {fileID: 0}
   prefabToSpawn: {fileID: 2305230657848179651, guid: 9fea782588f72b74b9b9cc4baf5c27d7, type: 3}
   team: 0
   isPlayerCharacter: 1
@@ -22,10 +23,9 @@ MonoBehaviour:
   canwalkdiagonally: 0
   enemyFootprintSize: 1
   abilities:
-  - {fileID: 11400000, guid: 5260687edc9c20e468e6aefaf4f51b57, type: 2}
+  - {fileID: 11400000, guid: ef07fb65b86de7448930e443cf24632c, type: 2}
   - {fileID: 11400000, guid: 10a3d323965d847439150b2decd37e21, type: 2}
   - {fileID: 11400000, guid: 69956dd6a1939074ab098d912d983d92, type: 2}
-  - {fileID: 11400000, guid: ef07fb65b86de7448930e443cf24632c, type: 2}
   RangedAttacker: 0
   upgrades:
   - {fileID: 11400000, guid: d6b8fb7f3479fe4498742d3706ec7ca1, type: 2}
@@ -38,3 +38,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 136939df6333c6e4baef25e7ace241d3, type: 2}
   - {fileID: 11400000, guid: 129e07311c38d17438692b744df354f0, type: 2}
   - {fileID: 11400000, guid: a9270057f9b355b45840754f75b73f73, type: 2}
+  - {fileID: 11400000, guid: 1540a9f01d03ff74793dce807e960adc, type: 2}
+  - {fileID: 11400000, guid: edac2fa783031c34a8350d57bf4113a7, type: 2}
+  - {fileID: 11400000, guid: dd9bdc338956f1e4eaa9ad714ce2553a, type: 2}

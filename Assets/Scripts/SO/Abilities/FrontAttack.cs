@@ -180,14 +180,41 @@ public class FrontAttack : AbilitySO
             : Mathf.Max(1, GetEffectiveRange(user));
     }
 
+
     private int GetRuntimeDamage(GameObject user)
     {
         AttackUnit unit = FindAttackUnit(user);
 
-        return unit != null
-            ? Mathf.Max(0, unit.GetEffectiveDamage(this))
-            : Mathf.Max(0, GetEffectiveDamage(user));
+        int damage = unit != null
+            ? unit.GetEffectiveDamage(this)
+            : GetEffectiveDamage(user);
+
+        UpdateManager manager = UpdateManager.Instance;
+
+        if (manager != null)
+        {
+            int ringBonus = manager.GetPlayerRingBonus(
+                user,
+                RingStat.Damage
+            );
+
+            damage += ringBonus;
+
+            if (enableAttackDebug && debugDamage)
+            {
+                Debug.Log(
+                    "[FrontAttack DAMAGE] Runtime damage calculation\n" +
+                    "Base effective damage: " +
+                    (damage - ringBonus) + "\n" +
+                    "Melee Damage ring bonus: " + ringBonus + "\n" +
+                    "Final melee damage: " + damage
+                );
+            }
+        }
+
+        return Mathf.Max(0, damage);
     }
+
 
     // ==================================================
     // DIRECTIONAL ROTATION
@@ -323,14 +350,12 @@ public class FrontAttack : AbilitySO
         GridManager grid =
             Object.FindFirstObjectByType<GridManager>();
 
-        // Direction on the logical grid.
         Vector2Int gridDirection =
             GetDirectionToTarget(grid, userRoot, targetRoot);
 
         if (gridDirection == Vector2Int.zero)
             gridDirection = GetFacingDirection(userRoot);
 
-        // Direction as it appears in the rotated world.
         Vector2Int worldDirection =
             ConvertDirectionToWorldDirection(gridDirection);
 
@@ -591,7 +616,6 @@ public class FrontAttack : AbilitySO
 
         int range = GetRuntimeRange(user);
 
-        // Keep this direction in grid space for hitbox calculations.
         Vector2Int direction =
             GetDirectionToTarget(gridManager, user, target);
 
@@ -836,8 +860,6 @@ public class FrontAttack : AbilitySO
 
         if (spawnPoint != null)
         {
-            // Preserve the spawn point's distance from the caster,
-            // but place the effect along the actual world attack direction.
             float forwardDistance =
                 Vector3.Distance(
                     user.transform.position,
@@ -932,7 +954,6 @@ public class FrontAttack : AbilitySO
             return false;
         }
 
-        // Logical direction stays in grid space.
         Vector2Int attackDirection =
             GetDirectionToTarget(gridManager, userRoot, targetRoot);
 
@@ -1024,7 +1045,6 @@ public class FrontAttack : AbilitySO
 
         if (hitSomething && targetRoot != null)
         {
-            // Convert only the visual hit-effect direction.
             Vector2Int worldDirection =
                 ConvertDirectionToWorldDirection(attackDirection);
 
@@ -1072,17 +1092,38 @@ public class FrontAttack : AbilitySO
             userHealth != null &&
             targetHealth.GetTeam() == userHealth.GetTeam())
         {
+            // Current melee damage, including runtime upgrades.
+            int meleeDamage = GetRuntimeDamage(user);
+
+            // Base healing.
+            int baseHeal = meleeDamage;
+
+            // Bonus based on turret maximum HP.
+            int turretMaxHP = targetHealth.GetMaxHealth();
+
+            int maxHPBonus =
+                userData.GetMeleeTurretHealAmount(turretMaxHP);
+
+            // Bonus based on player's melee damage.
+            int meleeDamageBonus =
+                userData.GetMeleeTurretDamageHealAmount(meleeDamage);
+
+            // Combine all healing.
             int healAmount =
-                GetRuntimeDamage(user) +
-                userData.GetMeleeTurretHealAmount();
+                baseHeal + maxHPBonus + meleeDamageBonus;
 
             targetHealth.Heal(healAmount);
 
             if (enableAttackDebug && debugDamage)
             {
                 DebugLog(
-                    $"Healed friendly turret {target.name} " +
-                    $"for {healAmount}."
+                    $"Healed friendly turret: {target.name}\n" +
+                    $"Melee damage: {meleeDamage}\n" +
+                    $"Base healing: {baseHeal}\n" +
+                    $"Turret max HP: {turretMaxHP}\n" +
+                    $"Max HP bonus: {maxHPBonus}\n" +
+                    $"Melee damage bonus: {meleeDamageBonus}\n" +
+                    $"Total healing: {healAmount}"
                 );
             }
 

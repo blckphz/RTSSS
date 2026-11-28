@@ -101,10 +101,6 @@ public class MainMenuClassSelector : MonoBehaviour
 
         GameSession.Instance.SetSelectedSquad(selectedSquad);
 
-        Debug.Log(
-            "[MainMenuClassSelector] Starting new run with squad: " +
-            selectedSquad.name
-        );
 
         // --------------------------------------------------------
         // LOAD GAME SCENE

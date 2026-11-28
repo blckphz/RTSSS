@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ public class AttackUnit : MonoBehaviour
     [SerializeField] private DayNightManager dayNightManager;
 
     [Header("Attack Animation")]
-    [SerializeField] private bool useDirectionalEnemyAttackAnimation;
+    [SerializeField] private bool useDirectionalEnemyAttackAnimation;           
     [SerializeField] private string attackAnimatorLayerName = "attackLayer";
 
     [Header("AI Targeting")]
@@ -57,7 +58,6 @@ public class AttackUnit : MonoBehaviour
     private bool attackInProgress;
     private bool waitingForEggLanding;
 
-
     [Header("Encounter Settings")]
     [SerializeField] private bool countsTowardVictory = true;
 
@@ -65,8 +65,6 @@ public class AttackUnit : MonoBehaviour
     {
         return countsTowardVictory;
     }
-
-
 
     public enum DayNightType
     {
@@ -1186,36 +1184,126 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO == null)
             return 0;
 
-        int damage = abilitySO.GetDamage();
+        int baseDamage = abilitySO.GetDamage();
+        int damage = baseDamage;
 
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
+        int combatUpgradeBonus = 0;
+
         if (upgradeable != null)
-            damage += upgradeable.GetBonusDamage();
+        {
+            combatUpgradeBonus = upgradeable.GetBonusDamage();
+            damage += combatUpgradeBonus;
+        }
 
-        damage += GetDayNightDamageBonus();
+        int dayNightBonus = GetDayNightDamageBonus();
+        damage += dayNightBonus;
 
-        damage += abilitySO.GetAbilityDamageRingBonus(gameObject);
+        int abilityRingBonus =
+            abilitySO.GetAbilityDamageRingBonus(gameObject);
 
-        return Mathf.Max(0, damage);
+        damage += abilityRingBonus;
+
+        // Generic Player Melee Damage ring bonus.
+        // Only applies when this unit belongs to the current player UnitData.
+        int meleeDamageRingBonus = 0;
+
+        if (GetTeam() == Team.Player)
+        {
+            if (updateManager == null)
+                updateManager = FindFirstObjectByType<UpdateManager>();
+
+            if (updateManager != null)
+            {
+                meleeDamageRingBonus =
+                    updateManager.GetPlayerRingBonus(
+                        gameObject,
+                        RingStat.Damage
+                    );
+
+                damage += meleeDamageRingBonus;
+            }
+        }
+
+        damage = Mathf.Max(0, damage);
+
+        Debug.Log(
+            "[AttackUnit DAMAGE] " + gameObject.name + "\n" +
+            "Base damage: " + baseDamage + "\n" +
+            "Combat upgrade bonus: " + combatUpgradeBonus + "\n" +
+            "Day/night bonus: " + dayNightBonus + "\n" +
+            "Ability ring bonus: " + abilityRingBonus + "\n" +
+            "Melee Damage ring bonus: " + meleeDamageRingBonus + "\n" +
+            "Final damage: " + damage
+        );
+
+        return damage;
     }
+
 
     public int GetEffectiveRange(AbilitySO abilitySO)
     {
         if (abilitySO == null)
             return 0;
 
+        // Base ability range.
         int range = abilitySO.GetRange();
 
+        // Combat upgrade bonus.
         UpgradeableCombatUnit upgradeable =
             GetUpgradeableCombatUnit();
 
-        if (upgradeable != null)
-            range += upgradeable.GetBonusRange();
+        int combatUpgradeBonus = 0;
 
-        return range;
+        if (upgradeable != null)
+        {
+            combatUpgradeBonus = upgradeable.GetBonusRange();
+            range += combatUpgradeBonus;
+        }
+
+        // General player range ring bonus.
+        int generalRangeBonus = 0;
+
+        if (GetTeam() == Team.Player)
+        {
+            if (updateManager == null)
+                updateManager = FindFirstObjectByType<UpdateManager>();
+
+            if (updateManager != null)
+            {
+                generalRangeBonus =
+                    updateManager.GetPlayerRingBonus(
+                        gameObject,
+                        RingStat.Range
+                    );
+
+                range += generalRangeBonus;
+            }
+        }
+
+        // Ability-specific range ring bonus.
+        int abilityRangeBonus =
+            abilitySO.GetAbilityRangeRingBonus(gameObject);
+
+        range += abilityRangeBonus;
+
+        int finalRange = Mathf.Max(1, range);
+
+        Debug.Log(
+            "[AttackUnit RANGE] " + gameObject.name + "\n" +
+            "Ability: " + abilitySO.GetAbilityName() + "\n" +
+            "Base range: " + abilitySO.GetRange() + "\n" +
+            "Combat upgrade bonus: " + combatUpgradeBonus + "\n" +
+            "General range ring bonus: " + generalRangeBonus + "\n" +
+            "Ability range ring bonus: " + abilityRangeBonus + "\n" +
+            "Final range: " + finalRange
+        );
+
+        return finalRange;
     }
+
 
     // ============================================================
     // DAY / NIGHT BONUSES

@@ -92,27 +92,18 @@ public class CardManager : MonoBehaviour
 
     private void Awake()
     {
-        Debug.Log("[CardManager] Awake.");
-
         InitializeReferences();
         ValidateReferences();
     }
 
-    private void Start()
-    {
-        Debug.Log("[CardManager] Start.");
-    }
-
     private void OnEnable()
     {
-        Debug.Log("[CardManager] OnEnable.");
 
         if (spawnCardAction != null)
         {
             spawnCardAction.action.performed += OnSpawnCard;
             spawnCardAction.action.Enable();
 
-            Debug.Log("[CardManager] Spawn input enabled.");
         }
         else
         {
@@ -122,7 +113,6 @@ public class CardManager : MonoBehaviour
 
     private void OnDisable()
     {
-        Debug.Log("[CardManager] OnDisable.");
 
         if (spawnCardAction != null)
         {
@@ -197,7 +187,6 @@ public class CardManager : MonoBehaviour
 
     public void StartNewEncounterHand()
     {
-        Debug.Log("[CardManager] Starting new encounter hand.");
 
         cardBeingDragged = false;
 
@@ -219,7 +208,6 @@ public class CardManager : MonoBehaviour
 
     private void ClearHand()
     {
-        Debug.Log("[CardManager] Clearing hand. Cards: " + hand.Count);
 
         for (int i = hand.Count - 1; i >= 0; i--)
         {
@@ -231,7 +219,6 @@ public class CardManager : MonoBehaviour
 
         hand.Clear();
 
-        Debug.Log("[CardManager] Hand cleared.");
     }
 
 
@@ -241,14 +228,6 @@ public class CardManager : MonoBehaviour
 
     private void CreateSquadHand()
     {
-        Debug.Log("[CardManager] Creating squad hand.");
-
-        if (GameSession.Instance == null)
-        {
-            Debug.LogError("[CardManager] GameSession does not exist!", this);
-            return;
-        }
-
         SquadSO selectedSquad =
             GameSession.Instance.GetSelectedSquad();
 
@@ -286,13 +265,6 @@ public class CardManager : MonoBehaviour
 
     public void CreateCard(CharacterSO character)
     {
-        Debug.Log("[CardManager] CreateCard() called.");
-
-        if (cardPrefab == null || handArea == null || character == null)
-        {
-            Debug.LogError("[CardManager] Cannot create card. Missing reference or character.");
-            return;
-        }
 
         GameObject cardObject = Instantiate(
             cardPrefab,
@@ -376,12 +348,6 @@ public class CardManager : MonoBehaviour
             return;
         }
 
-        if (hand.Contains(card))
-        {
-            Debug.Log("[CardManager] Card already belongs to hand: " + card.name);
-            return;
-        }
-
         StopHandRipple();
 
         card.transform.SetParent(handArea, false);
@@ -434,7 +400,6 @@ public class CardManager : MonoBehaviour
             card.UpdateHandPosition();
         }
 
-        Debug.Log("[CardManager] Hand arranged from top to bottom. Cards: " + hand.Count);
     }
 
 
@@ -446,7 +411,6 @@ public class CardManager : MonoBehaviour
     {
         cardBeingDragged = true;
 
-        Debug.Log("[CardManager] Card drag started. Stopping ripple.");
 
         StopHandRipple();
     }
@@ -489,7 +453,6 @@ public class CardManager : MonoBehaviour
         if (hand.Count == 0)
             return;
 
-        Debug.Log("[CardManager] Starting continuous hand ripple.");
 
         rippleCoroutine = StartCoroutine(HandRippleRoutine());
     }
@@ -520,7 +483,6 @@ public class CardManager : MonoBehaviour
                 rect.anchoredPosition = card.GetHandPosition();
         }
 
-        Debug.Log("[CardManager] Ripple stopped.");
     }
 
 
@@ -530,8 +492,6 @@ public class CardManager : MonoBehaviour
 
     private IEnumerator HandRippleRoutine()
     {
-        Debug.Log("[CardManager] Continuous ripple routine started.");
-
         // WAIT BEFORE THE FIRST RIPPLE
         if (rippleStartDelay > 0f)
             yield return new WaitForSeconds(rippleStartDelay);

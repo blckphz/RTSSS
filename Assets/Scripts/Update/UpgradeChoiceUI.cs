@@ -21,6 +21,11 @@ public class UpgradeChoiceUI : MonoBehaviour
     [SerializeField] private TMP_Text[] upgradeRarities;
     [SerializeField] private Image[] Backgrounds;
 
+    [Header("Reroll")]
+    [SerializeField] private Button rerollButton;
+    [SerializeField] private TMP_Text rerollButtonText;
+    [SerializeField] private int rerollsPerSelection = 1;
+
     [Header("Dynamic Description Position")]
     [SerializeField] private float descriptionExtraSpacing = 5f;
     [SerializeField] private bool enableNameDebugLogs = true;
@@ -58,6 +63,16 @@ public class UpgradeChoiceUI : MonoBehaviour
     private bool selectionInProgress;
     private bool entranceAnimationFinished;
 
+    // REROLL DATA
+
+    private int remainingRerolls;
+
+    private List<UpgradeSO> excludedUpgrades =
+        new List<UpgradeSO>();
+
+    private UpgradeSO.Rarity currentRarity;
+    private bool currentRingsOnly;
+
     // =====================================================
     // UNITY
     // =====================================================
@@ -89,7 +104,13 @@ public class UpgradeChoiceUI : MonoBehaviour
             );
         }
 
-        Debug.Log("[UpgradeChoiceUI] Initialized successfully.");
+        if (rerollButton != null)
+        {
+            rerollButton.onClick.RemoveAllListeners();
+            rerollButton.onClick.AddListener(RerollChoices);
+            rerollButton.interactable = false;
+        }
+
     }
 
     private void Update()
@@ -243,7 +264,12 @@ public class UpgradeChoiceUI : MonoBehaviour
             return;
         }
 
-        ShowChoices(GetAvailableUpgrades(default, true), onSelected);
+        ShowChoices(
+            GetAvailableUpgrades(default, true),
+            onSelected,
+            default,
+            true
+        );
     }
 
     // =====================================================
@@ -265,7 +291,9 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         ShowChoices(
             GetAvailableUpgrades(UpgradeSO.Rarity.Artifact, false),
-            onSelected
+            onSelected,
+            UpgradeSO.Rarity.Artifact,
+            false
         );
     }
 
@@ -281,7 +309,12 @@ public class UpgradeChoiceUI : MonoBehaviour
             return;
         }
 
-        ShowChoices(GetAvailableUpgrades(default, true), onSelected);
+        ShowChoices(
+            GetAvailableUpgrades(default, true),
+            onSelected,
+            default,
+            true
+        );
     }
 
     // =====================================================
@@ -352,12 +385,23 @@ public class UpgradeChoiceUI : MonoBehaviour
     }
 
     // =====================================================
+    // GET UPGRADES FOR CURRENT SELECTION
+    // =====================================================
+
+    private List<UpgradeSO> GetAvailableUpgradesForCurrentSelection()
+    {
+        return GetAvailableUpgrades(currentRarity, currentRingsOnly);
+    }
+
+    // =====================================================
     // SHOW CHOICES
     // =====================================================
 
     private void ShowChoices(
         List<UpgradeSO> availableUpgrades,
-        Action onSelected)
+        Action onSelected,
+        UpgradeSO.Rarity rarity,
+        bool ringsOnly)
     {
         if (selectionInProgress)
         {
@@ -375,6 +419,12 @@ public class UpgradeChoiceUI : MonoBehaviour
         entranceAnimationFinished = false;
         onUpgradeSelected = onSelected;
 
+        currentRarity = rarity;
+        currentRingsOnly = ringsOnly;
+
+        remainingRerolls = Mathf.Max(0, rerollsPerSelection);
+        excludedUpgrades.Clear();
+
         ResetHoverStates();
         ClearCurrentChoices();
 
@@ -387,14 +437,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         List<UpgradeSO> shuffled = new List<UpgradeSO>(availableUpgrades);
 
-        for (int i = shuffled.Count - 1; i > 0; i--)
-        {
-            int randomIndex = UnityEngine.Random.Range(0, i + 1);
-
-            UpgradeSO temp = shuffled[i];
-            shuffled[i] = shuffled[randomIndex];
-            shuffled[randomIndex] = temp;
-        }
+        ShuffleUpgrades(shuffled);
 
         int count = Mathf.Min(CHOICE_COUNT, shuffled.Count);
 
@@ -406,6 +449,8 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (upgradeCanvas != null)
         {
             upgradeCanvas.SetActive(true);
+
+            UpdateRerollButton();
 
             if (descriptionCoroutine != null)
                 StopCoroutine(descriptionCoroutine);
@@ -419,6 +464,116 @@ public class UpgradeChoiceUI : MonoBehaviour
         {
             Debug.LogError("[UpgradeChoiceUI] Upgrade Canvas is missing!");
             CompleteSelection();
+        }
+    }
+
+    // =====================================================
+    // SHUFFLE
+    // =====================================================
+
+    private void ShuffleUpgrades(List<UpgradeSO> upgrades)
+    {
+        for (int i = upgrades.Count - 1; i > 0; i--)
+        {
+            int randomIndex = UnityEngine.Random.Range(0, i + 1);
+
+            UpgradeSO temp = upgrades[i];
+            upgrades[i] = upgrades[randomIndex];
+            upgrades[randomIndex] = temp;
+        }
+    }
+
+    // =====================================================
+    // REROLL
+    // =====================================================
+
+    private void RerollChoices()
+    {
+        if (!selectionInProgress)
+            return;
+
+        if (!entranceAnimationFinished)
+            return;
+
+        if (remainingRerolls <= 0)
+            return;
+
+        List<UpgradeSO> availableUpgrades =
+            GetAvailableUpgradesForCurrentSelection();
+
+        if (availableUpgrades == null)
+            return;
+
+        // Exclude every upgrade previously displayed.
+        foreach (UpgradeSO upgrade in currentChoices)
+        {
+            if (upgrade != null && !excludedUpgrades.Contains(upgrade))
+                excludedUpgrades.Add(upgrade);
+        }
+
+        availableUpgrades.RemoveAll(
+            upgrade => upgrade == null ||
+                       excludedUpgrades.Contains(upgrade)
+        );
+
+        if (availableUpgrades.Count == 0)
+        {
+            Debug.LogWarning(
+                "[UpgradeChoiceUI] No new upgrades available for reroll."
+            );
+
+            UpdateRerollButton();
+            return;
+        }
+
+        // Consume reroll only when new choices are available.
+        remainingRerolls--;
+
+        ShuffleUpgrades(availableUpgrades);
+
+        ClearCurrentChoices();
+
+        int count = Mathf.Min(CHOICE_COUNT, availableUpgrades.Count);
+
+        for (int i = 0; i < count; i++)
+            currentChoices[i] = availableUpgrades[i];
+
+        ResetHoverStates();
+
+        SetupButtons();
+
+        entranceAnimationFinished = false;
+
+        UpdateRerollButton();
+
+        if (descriptionCoroutine != null)
+            StopCoroutine(descriptionCoroutine);
+
+        descriptionCoroutine =
+            StartCoroutine(AdjustDescriptionsAfterLayout());
+
+        PlayChoiceAnimation();
+
+        Debug.Log(
+            $"[UpgradeChoiceUI] Rerolled successfully! " +
+            $"Remaining rerolls: {remainingRerolls}"
+        );
+    }
+
+    private void UpdateRerollButton()
+    {
+        if (rerollButton == null)
+            return;
+
+        rerollButton.interactable =
+            selectionInProgress &&
+            entranceAnimationFinished &&
+            remainingRerolls > 0;
+
+        if (rerollButtonText != null)
+        {
+            rerollButtonText.text =
+                $"REROLL ({remainingRerolls})";
         }
     }
 
@@ -447,6 +602,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             if (upgrade == null)
             {
                 upgradeCardParents[i].gameObject.SetActive(false);
+                upgradeButtons[i].interactable = false;
 
                 if (enableNameDebugLogs)
                     Debug.Log($"[UpgradeChoiceUI] Card {i + 1} hidden.");
@@ -472,14 +628,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             upgradeDescriptions[i].rectTransform.anchoredPosition =
                 originalDescriptionPositions[i];
-
-            if (enableNameDebugLogs)
-            {
-                Debug.Log(
-                    $"[UpgradeChoiceUI] Card {i + 1} setup. " +
-                    $"Name: {upgrade.UpgradeName} | Rarity: {rarity}"
-                );
-            }
         }
     }
 
@@ -504,7 +652,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         Canvas.ForceUpdateCanvases();
 
-        Debug.Log("[UpgradeChoiceUI] All description positions updated.");
 
         descriptionCoroutine = null;
     }
@@ -684,6 +831,8 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         entranceAnimationFinished = true;
         animationCoroutine = null;
+
+        UpdateRerollButton();
     }
 
     private float CalculateOvershootScale(float t)
@@ -715,6 +864,9 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!selectionInProgress)
             return;
 
+        if (!entranceAnimationFinished)
+            return;
+
         if (index < 0 || index >= CHOICE_COUNT)
             return;
 
@@ -731,6 +883,9 @@ public class UpgradeChoiceUI : MonoBehaviour
             if (button != null)
                 button.interactable = false;
         }
+
+        if (rerollButton != null)
+            rerollButton.interactable = false;
 
         ResetHoverStates();
 
@@ -769,6 +924,9 @@ public class UpgradeChoiceUI : MonoBehaviour
         ResetHoverStates();
         ResetChoiceScales();
 
+        if (rerollButton != null)
+            rerollButton.interactable = false;
+
         if (upgradeCanvas != null)
             upgradeCanvas.SetActive(false);
 
@@ -778,6 +936,7 @@ public class UpgradeChoiceUI : MonoBehaviour
         onUpgradeSelected = null;
 
         ClearCurrentChoices();
+        excludedUpgrades.Clear();
 
         Debug.Log("[UpgradeChoiceUI] Selection completed.");
 
@@ -826,6 +985,12 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         selectionInProgress = false;
         onUpgradeSelected = null;
+
+        remainingRerolls = 0;
+        excludedUpgrades.Clear();
+
+        if (rerollButton != null)
+            rerollButton.interactable = false;
 
         if (upgradeCanvas != null)
             upgradeCanvas.SetActive(false);

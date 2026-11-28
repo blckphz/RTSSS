@@ -66,10 +66,6 @@ public class GameSession : MonoBehaviour
         // Every new squad selection marks a new run as pending.
         NewRunPending = true;
 
-        Debug.Log(
-            "[GameSession] New run marked as pending. Squad: " +
-            squad.name
-        );
     }
 
 

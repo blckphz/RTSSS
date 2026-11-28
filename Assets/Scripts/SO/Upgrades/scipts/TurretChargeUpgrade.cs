@@ -7,7 +7,7 @@ using UnityEngine;
 )]
 public class TurretChargeUpgrade : UpgradeSO
 {
-    public void ApplyToTurret(turretbehav turret)
+    public bool ApplyToTurret(turretbehav turret)
     {
         if (turret == null)
         {
@@ -15,9 +15,17 @@ public class TurretChargeUpgrade : UpgradeSO
                 "[TurretChargeUpgrade] Cannot unlock Chain Lightning: " +
                 "turret reference is missing."
             );
-            return;
+
+            return false;
         }
 
         turret.UnlockChainLightning();
+
+        Debug.Log(
+            "[TurretChargeUpgrade] Chain Lightning unlocked on: " +
+            turret.gameObject.name
+        );
+
+        return true;
     }
 }

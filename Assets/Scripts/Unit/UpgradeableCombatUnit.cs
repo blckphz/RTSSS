@@ -15,6 +15,23 @@ public class UpgradeableCombatUnit : MonoBehaviour
         FindHealthManager();
     }
 
+    private void Start()
+    {
+        RegisterAsRingUpgradeTarget();
+    }
+
+    private void OnDestroy()
+    {
+        if (UpdateManager.Instance != null)
+        {
+            UpdateManager.Instance.UnregisterCombatUnit(this);
+        }
+    }
+
+    // =====================================================
+    // FIND HEALTH MANAGER
+    // =====================================================
+
     private void FindHealthManager()
     {
         healthManager = GetComponent<HealthManager>();
@@ -57,31 +74,42 @@ public class UpgradeableCombatUnit : MonoBehaviour
             return;
 
         RingUpgrade ring = (RingUpgrade)upgrade;
+
         int amount = ring.GetBonusAmount();
 
         switch (ring.GetStat())
         {
             case RingStat.Health:
+
                 bonusHealth += amount;
 
                 if (healthManager == null)
                     FindHealthManager();
 
                 if (healthManager != null)
+                {
                     healthManager.AddMaxHealth(amount);
+                }
                 else
+                {
                     Debug.LogWarning(
-                        "[UpgradeableCombatUnit] No HealthManager found."
+                        "[UpgradeableCombatUnit] No HealthManager found on " +
+                        gameObject.name
                     );
+                }
 
                 break;
 
             case RingStat.Damage:
+
                 bonusDamage += amount;
+
                 break;
 
             case RingStat.Range:
+
                 bonusRange += amount;
+
                 break;
         }
 
@@ -132,11 +160,13 @@ public class UpgradeableCombatUnit : MonoBehaviour
     // =====================================================
 
     public int GetBonusHealth() => bonusHealth;
+
     public int GetBonusDamage() => bonusDamage;
+
     public int GetBonusRange() => bonusRange;
 
     // =====================================================
-    // REGISTER TURRET
+    // REGISTER COMBAT UNIT
     // =====================================================
 
     public void RegisterAsRingUpgradeTarget()
@@ -146,13 +176,17 @@ public class UpgradeableCombatUnit : MonoBehaviour
             Debug.LogWarning(
                 "[UpgradeableCombatUnit] UpdateManager not found."
             );
+
             return;
         }
 
-        UpdateManager.Instance.RegisterRingUpgradeTarget(this);
+        UpdateManager.Instance.RegisterCombatUnit(this);
     }
 
-    // Compatibility with the previous registration method name.
+    // =====================================================
+    // COMPATIBILITY
+    // =====================================================
+
     public void RegisterAsFortressTarget()
     {
         RegisterAsRingUpgradeTarget();

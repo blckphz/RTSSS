@@ -122022,7 +122022,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1242, y: 1179.1237}
+  m_AnchoredPosition: {x: -1242, y: 1179.1243}
   m_SizeDelta: {x: 1232.0488, y: 1678.2026}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -125546,7 +125546,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Continue
+  m_text: 'Reroll Pick '
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
   m_sharedMaterial: {fileID: -1167126454935301970, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
@@ -127295,10 +127295,10 @@ MonoBehaviour:
   targetPulseSmoothSpeed: 12
   explosionPulseDuration: 0.12
   bombPreviewColor: {r: 0.6603774, g: 0.06250737, b: 0, a: 1}
-  bombPreviewMinAlpha: 0.602
+  bombPreviewMinAlpha: 0.951
   bombPreviewMaxAlpha: 1
-  bombPreviewRippleSpeed: 3
-  bombPreviewRippleFrequency: 2.5
+  bombPreviewRippleSpeed: 5
+  bombPreviewRippleFrequency: 4.37
 --- !u!114 &804482594
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -127728,7 +127728,7 @@ MonoBehaviour:
   iconPrefab: {fileID: 1784517331387123534, guid: 9d9e6953cba7fb1479b7869c4f527191, type: 3}
   linePrefab: {fileID: 1727385545579419359, guid: 54d127cf67a435942940785adb490e86, type: 3}
   defaultNodeIcon: {fileID: 21300000, guid: 89da09302b3410b48a3356f9780ace85, type: 3}
-  startEncounter: {fileID: 11400000, guid: 2e4b5488ead43db4f8f219b1a85b6ed5, type: 2}
+  startEncounter: {fileID: 11400000, guid: ca6ccdd4a43fcc24580381e073601757, type: 2}
   normalEncounters:
   - {fileID: 11400000, guid: ca6ccdd4a43fcc24580381e073601757, type: 2}
   - {fileID: 11400000, guid: a4c9c20bf4fdb394faed0030b13436e6, type: 2}
@@ -128106,8 +128106,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.00000035900712
-  m_Size: 0.5947755
+  m_Value: -0.0000014360285
+  m_Size: 0.5947769
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -199487,6 +199487,7 @@ GameObject:
   - component: {fileID: 1761333598}
   - component: {fileID: 1761333597}
   - component: {fileID: 1761333599}
+  - component: {fileID: 1761333600}
   m_Layer: 0
   m_Name: UpdateManager
   m_TagString: Untagged
@@ -199508,7 +199509,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   currentUnit: {fileID: 0}
   currentCharacter: {fileID: 11400000, guid: ad18bbb26e16b984498d916f39746623, type: 2}
-  turretTarget: {fileID: 0}
 --- !u!4 &1761333598
 Transform:
   m_ObjectHideFlags: 0
@@ -199566,6 +199566,9 @@ MonoBehaviour:
   - {fileID: 680565261}
   - {fileID: 1041811373}
   - {fileID: 1726921246}
+  rerollButton: {fileID: 2040668465}
+  rerollButtonText: {fileID: 601879818}
+  rerollsPerSelection: 1
   descriptionExtraSpacing: 5
   enableNameDebugLogs: 1
   normalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
@@ -199576,6 +199579,18 @@ MonoBehaviour:
   overshootScale: 1.08
   hoverScale: 1.08
   hoverSpeed: 12
+--- !u!114 &1761333600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1761333596}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4db465f6b7a54d48b37f74d5e2be7bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RerollManager
 --- !u!1 &1762064955
 GameObject:
   m_ObjectHideFlags: 0
@@ -234046,7 +234061,7 @@ RectTransform:
   m_GameObject: {fileID: 2040668463}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.6187, y: 1.6187, z: 1.6187}
+  m_LocalScale: {x: 1.7760377, y: 1.7760377, z: 1.7760377}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 601879817}
@@ -234054,7 +234069,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0, y: -486}
+  m_AnchoredPosition: {x: -1, y: -318.16}
   m_SizeDelta: {x: 160, y: 30}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2040668465
