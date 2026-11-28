@@ -3,12 +3,12 @@ using UnityEngine;
 
 public class UpgradeableCombatUnit : MonoBehaviour
 {
-    [Header("Runtime Ring Bonuses")]
+    private HealthManager healthManager;
+
+    [Header("Runtime Upgrade Bonuses")]
     [SerializeField] private int bonusHealth;
     [SerializeField] private int bonusDamage;
     [SerializeField] private int bonusRange;
-
-    private HealthManager healthManager;
 
     private void Awake()
     {
@@ -50,27 +50,15 @@ public class UpgradeableCombatUnit : MonoBehaviour
     }
 
     // =====================================================
-    // CHECK UPGRADE
-    // =====================================================
-
-    public bool CanApplyUpgrade(UpgradeSO upgrade)
-    {
-        if (!(upgrade is RingUpgrade ring))
-            return false;
-
-        if (ring.GetTarget() != UpgradeTarget.Turret)
-            return false;
-
-        return ring.GetStat() != RingStat.ChainBounce;
-    }
-
-    // =====================================================
-    // APPLY RING
+    // APPLY UPGRADE
     // =====================================================
 
     public void ApplyUpgrade(UpgradeSO upgrade)
     {
-        if (!CanApplyUpgrade(upgrade))
+        if (upgrade == null)
+            return;
+
+        if (!(upgrade is RingUpgrade))
             return;
 
         RingUpgrade ring = (RingUpgrade)upgrade;
@@ -100,11 +88,6 @@ public class UpgradeableCombatUnit : MonoBehaviour
 
                 break;
 
-            case RingStat.Damage:
-
-                bonusDamage += amount;
-
-                break;
 
             case RingStat.Range:
 
@@ -112,58 +95,46 @@ public class UpgradeableCombatUnit : MonoBehaviour
 
                 break;
         }
-
-        Debug.Log(
-            "[UpgradeableCombatUnit] " +
-            gameObject.name +
-            " received " + ring.GetStat() +
-            " ring bonus: +" + amount
-        );
     }
 
     // =====================================================
-    // EFFECTIVE DAMAGE
+    // CAN APPLY UPGRADE
     // =====================================================
 
-    public int GetEffectiveDamage(int baseDamage)
+    public bool CanApplyUpgrade(UpgradeSO upgrade)
     {
-        return Mathf.Max(0, baseDamage + bonusDamage);
+        if (upgrade == null)
+            return false;
+
+        if (!(upgrade is RingUpgrade))
+            return false;
+
+        RingUpgrade ring = (RingUpgrade)upgrade;
+
+        if (ring.GetTarget() != UpgradeTarget.Turret)
+            return false;
+
+        return true;
     }
 
-    public int GetEffectiveDamage(AbilitySO ability)
+    // =====================================================
+    // GET BONUS VALUES
+    // =====================================================
+
+    public int GetBonusHealth()
     {
-        if (ability == null)
-            return Mathf.Max(0, bonusDamage);
-
-        return GetEffectiveDamage(ability.GetDamage());
+        return bonusHealth;
     }
 
-    // =====================================================
-    // EFFECTIVE RANGE
-    // =====================================================
-
-    public int GetEffectiveRange(int baseRange)
+    public int GetBonusDamage()
     {
-        return Mathf.Max(1, baseRange + bonusRange);
+        return bonusDamage;
     }
 
-    public int GetEffectiveRange(AbilitySO ability)
+    public int GetBonusRange()
     {
-        if (ability == null)
-            return GetEffectiveRange(0);
-
-        return GetEffectiveRange(ability.GetRange());
+        return bonusRange;
     }
-
-    // =====================================================
-    // GET BONUSES
-    // =====================================================
-
-    public int GetBonusHealth() => bonusHealth;
-
-    public int GetBonusDamage() => bonusDamage;
-
-    public int GetBonusRange() => bonusRange;
 
     // =====================================================
     // REGISTER COMBAT UNIT
@@ -191,4 +162,30 @@ public class UpgradeableCombatUnit : MonoBehaviour
     {
         RegisterAsRingUpgradeTarget();
     }
+
+
+    // =====================================================
+    // EFFECTIVE DAMAGE
+    // =====================================================
+
+    public int GetEffectiveDamage(AbilitySO ability)
+    {
+        if (ability == null)
+            return 0;
+
+        return Mathf.Max(0, ability.GetDamage() + bonusDamage);
+    }
+
+    // =====================================================
+    // EFFECTIVE RANGE
+    // =====================================================
+
+    public int GetEffectiveRange(AbilitySO ability)
+    {
+        if (ability == null)
+            return 1;
+
+        return Mathf.Max(1, ability.GetRange() + bonusRange);
+    }
+
 }

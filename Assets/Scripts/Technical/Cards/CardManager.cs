@@ -296,9 +296,6 @@ public class CardManager : MonoBehaviour
 
         hand.Add(card);
 
-        Debug.Log("[CardManager] Card registered: " + card.name +
-                  " | Total tracked cards: " + hand.Count);
-
         ArrangeHand();
     }
 
@@ -424,7 +421,6 @@ public class CardManager : MonoBehaviour
     {
         cardBeingDragged = false;
 
-        Debug.Log("[CardManager] Card drag ended.");
 
         if (returnedToHand && hand.Count > 0)
         {

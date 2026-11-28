@@ -2,7 +2,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "FrontAttack", menuName = "Combat/Abilities/FrontAttack")]
+[CreateAssetMenu(
+    fileName = "FrontAttack",
+    menuName = "Combat/Abilities/FrontAttack"
+)]
 public class FrontAttack : AbilitySO
 {
     [Header("Front Attack Effect")]
@@ -25,49 +28,6 @@ public class FrontAttack : AbilitySO
     [SerializeField] private float rightRotation = -90f;
     [SerializeField] private float downRotation = 180f;
     [SerializeField] private float leftRotation = 90f;
-
-    [Header("Attack Debug")]
-    [SerializeField] private bool enableAttackDebug = false;
-    [SerializeField] private bool debugHitbox = true;
-    [SerializeField] private bool debugTargetValidation = true;
-    [SerializeField] private bool debugDamage = true;
-
-    [Header("Ability Spawn Point Debug")]
-    [SerializeField] private bool debugAbilitySpawnPoint = true;
-    [SerializeField] private bool debugAllSpawnPoints = true;
-
-    // ==================================================
-    // DEBUG
-    // ==================================================
-
-    private void DebugLog(string message)
-    {
-        if (enableAttackDebug)
-            Debug.Log($"[FrontAttack] {message}");
-    }
-
-    private void SpawnDebug(string message)
-    {
-        if (debugAbilitySpawnPoint)
-            Debug.Log($"[FrontAttack SPAWN] {message}");
-    }
-
-    private string GetHierarchyPath(Transform target)
-    {
-        if (target == null)
-            return "NULL";
-
-        string path = target.name;
-        Transform parent = target.parent;
-
-        while (parent != null)
-        {
-            path = parent.name + "/" + path;
-            parent = parent.parent;
-        }
-
-        return path;
-    }
 
     // ==================================================
     // UNIT HELPERS
@@ -180,6 +140,9 @@ public class FrontAttack : AbilitySO
             : Mathf.Max(1, GetEffectiveRange(user));
     }
 
+    // ==================================================
+    // RUNTIME DAMAGE
+    // ==================================================
 
     private int GetRuntimeDamage(GameObject user)
     {
@@ -189,32 +152,8 @@ public class FrontAttack : AbilitySO
             ? unit.GetEffectiveDamage(this)
             : GetEffectiveDamage(user);
 
-        UpdateManager manager = UpdateManager.Instance;
-
-        if (manager != null)
-        {
-            int ringBonus = manager.GetPlayerRingBonus(
-                user,
-                RingStat.Damage
-            );
-
-            damage += ringBonus;
-
-            if (enableAttackDebug && debugDamage)
-            {
-                Debug.Log(
-                    "[FrontAttack DAMAGE] Runtime damage calculation\n" +
-                    "Base effective damage: " +
-                    (damage - ringBonus) + "\n" +
-                    "Melee Damage ring bonus: " + ringBonus + "\n" +
-                    "Final melee damage: " + damage
-                );
-            }
-        }
-
         return Mathf.Max(0, damage);
     }
-
 
     // ==================================================
     // DIRECTIONAL ROTATION
@@ -253,8 +192,7 @@ public class FrontAttack : AbilitySO
         if (board == null)
             return direction;
 
-        float boardRotation =
-            board.GetCurrentRotation();
+        float boardRotation = board.GetCurrentRotation();
 
         Vector3 logicalDirection = new Vector3(
             direction.x,
@@ -330,22 +268,14 @@ public class FrontAttack : AbilitySO
 
     public void PlayAttackStart(GameObject user, GameObject target)
     {
-        SpawnDebug("========== ATTACK START ==========");
-
         if (user == null)
-        {
-            SpawnDebug("ERROR: Original caster argument is NULL.");
             return;
-        }
 
         GameObject userRoot = GetUnitRoot(user);
         GameObject targetRoot = GetUnitRoot(target);
 
         if (userRoot == null)
-        {
-            SpawnDebug("ERROR: Unit root is NULL.");
             return;
-        }
 
         GridManager grid =
             Object.FindFirstObjectByType<GridManager>();
@@ -362,23 +292,9 @@ public class FrontAttack : AbilitySO
         if (worldDirection == Vector2Int.zero)
             worldDirection = Vector2Int.up;
 
-        int boardRotation =
-            BoardViewController.Instance != null
-                ? BoardViewController.Instance.GetCurrentRotation()
-                : 0;
-
-        SpawnDebug(
-            $"Caster: {userRoot.name}\n" +
-            $"Grid direction: {gridDirection}\n" +
-            $"World direction: {worldDirection}\n" +
-            $"Board rotation: {boardRotation}"
-        );
-
         RotateTowardsDirection(userRoot, worldDirection);
 
         PlayAttackStartEffect(userRoot, worldDirection);
-
-        SpawnDebug("========== ATTACK START COMPLETE ==========");
     }
 
     private void RotateTowardsDirection(
@@ -401,10 +317,6 @@ public class FrontAttack : AbilitySO
 
         spriteTransform.rotation =
             Quaternion.Euler(0f, 0f, angle + rotationOffset);
-
-        DebugLog(
-            $"Rotating {user.name} towards world direction {direction}"
-        );
     }
 
     // ==================================================
@@ -414,63 +326,18 @@ public class FrontAttack : AbilitySO
     private Transform FindAbilitySpawnPoint(GameObject user)
     {
         if (user == null)
-        {
-            SpawnDebug("ERROR: Cannot search. Caster is NULL.");
             return null;
-        }
 
         Transform[] children =
             user.GetComponentsInChildren<Transform>(true);
 
-        Transform found = null;
-        int count = 0;
-
         foreach (Transform child in children)
         {
-            if (child.name != "AbilitySpawnPoint")
-                continue;
-
-            count++;
-
-            if (debugAbilitySpawnPoint && debugAllSpawnPoints)
-            {
-                Debug.Log(
-                    $"[FrontAttack SPAWN] FOUND #{count}\n" +
-                    $"Name: {child.name}\n" +
-                    $"Hierarchy: {GetHierarchyPath(child)}\n" +
-                    $"World Position: {child.position}\n" +
-                    $"Local Position: {child.localPosition}\n" +
-                    $"Rotation: {child.eulerAngles}\n" +
-                    $"Parent: {(child.parent != null ? child.parent.name : "NONE")}\n" +
-                    $"Active: {child.gameObject.activeInHierarchy}",
-                    child.gameObject
-                );
-            }
-
-            if (found == null)
-                found = child;
+            if (child.name == "AbilitySpawnPoint")
+                return child;
         }
 
-        if (found == null)
-        {
-            Debug.LogWarning(
-                $"[FrontAttack SPAWN] NO AbilitySpawnPoint FOUND!\n" +
-                $"Caster: {user.name}\n" +
-                $"Hierarchy searched: {GetHierarchyPath(user.transform)}",
-                user
-            );
-
-            return null;
-        }
-
-        SpawnDebug(
-            $"SELECTED SPAWN POINT\n" +
-            $"Hierarchy: {GetHierarchyPath(found)}\n" +
-            $"World position: {found.position}\n" +
-            $"Local position: {found.localPosition}"
-        );
-
-        return found;
+        return null;
     }
 
     // ==================================================
@@ -636,11 +503,6 @@ public class FrontAttack : AbilitySO
         Vector2Int hitboxOrigin =
             origin + forwardOffset;
 
-        DebugLog(
-            $"Attack direction: {direction} | Origin: {origin} | " +
-            $"Hitbox origin: {hitboxOrigin}"
-        );
-
         for (int distance = 1; distance <= range; distance++)
         {
             Vector2Int center =
@@ -649,14 +511,6 @@ public class FrontAttack : AbilitySO
             AddValidTile(gridManager, tiles, center - sideDirection);
             AddValidTile(gridManager, tiles, center);
             AddValidTile(gridManager, tiles, center + sideDirection);
-        }
-
-        if (enableAttackDebug && debugHitbox)
-        {
-            DebugLog(
-                $"Generated hitbox ({tiles.Count} tiles): " +
-                string.Join(", ", tiles)
-            );
         }
 
         return tiles;
@@ -704,42 +558,19 @@ public class FrontAttack : AbilitySO
         if (NeedsEnemy() &&
             !friendlyTurretHeal &&
             !CanTargetObject(userRoot, targetRoot))
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: invalid target/team.");
-
             return false;
-        }
 
         HealthManager targetHealth =
             FindHealthManager(targetRoot);
 
-        if (targetHealth == null)
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: no HealthManager found.");
-
+        if (targetHealth == null || targetHealth.IsDead())
             return false;
-        }
-
-        if (targetHealth.IsDead())
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: target is dead.");
-
-            return false;
-        }
 
         List<Vector2Int> targetTiles =
             GetOccupiedTiles(gridManager, targetRoot);
 
         if (targetTiles.Count == 0)
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: no occupied grid tiles.");
-
             return false;
-        }
 
         Vector2Int userPosition =
             GetLogicalPosition(gridManager, userRoot);
@@ -754,42 +585,12 @@ public class FrontAttack : AbilitySO
 
         if (closestDistance < minDistance ||
             closestDistance > range)
-        {
-            if (enableAttackDebug && debugTargetValidation)
-            {
-                DebugLog(
-                    $"Rejected {targetRoot.name}: distance {closestDistance}, " +
-                    $"allowed {minDistance}-{range}."
-                );
-            }
-
             return false;
-        }
 
         List<Vector2Int> hitbox =
             GetHitboxTiles(gridManager, userRoot, targetRoot);
 
-        bool intersects =
-            TilesIntersect(hitbox, targetTiles);
-
-        if (!intersects)
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: outside melee hitbox.");
-
-            return false;
-        }
-
-        if (enableAttackDebug && debugTargetValidation)
-        {
-            DebugLog(
-                friendlyTurretHeal
-                    ? $"CanHit accepted friendly turret: {targetRoot.name}"
-                    : $"CanHit accepted target: {targetRoot.name}"
-            );
-        }
-
-        return true;
+        return TilesIntersect(hitbox, targetTiles);
     }
 
     // ==================================================
@@ -825,13 +626,7 @@ public class FrontAttack : AbilitySO
             targetHealth.IsDead())
             return false;
 
-        bool sameTeam =
-            userHealth.GetTeam() == targetHealth.GetTeam();
-
-        if (!sameTeam)
-            return false;
-
-        return true;
+        return userHealth.GetTeam() == targetHealth.GetTeam();
     }
 
     // ==================================================
@@ -842,17 +637,8 @@ public class FrontAttack : AbilitySO
         GameObject user,
         Vector2Int worldDirection)
     {
-        if (attackStartPrefab == null)
-        {
-            SpawnDebug("ERROR: attackStartPrefab is not assigned!");
+        if (attackStartPrefab == null || user == null)
             return;
-        }
-
-        if (user == null)
-        {
-            SpawnDebug("ERROR: Caster is NULL!");
-            return;
-        }
 
         Transform spawnPoint = FindAbilitySpawnPoint(user);
 
@@ -884,36 +670,11 @@ public class FrontAttack : AbilitySO
             {
                 position = spawnPoint.position;
             }
-
-            SpawnDebug(
-                $"CORRECTED SPAWN POSITION\n" +
-                $"Original spawn point: {spawnPoint.position}\n" +
-                $"Caster position: {user.transform.position}\n" +
-                $"Forward distance: {forwardDistance}\n" +
-                $"World direction: {worldDirection}\n" +
-                $"Corrected position: {position}"
-            );
-        }
-        else
-        {
-            SpawnDebug(
-                $"WARNING: No AbilitySpawnPoint found. " +
-                $"Using caster position: {position}"
-            );
         }
 
         position += attackStartOffset;
 
         float rotation = GetMeleeRotation(worldDirection);
-
-        SpawnDebug(
-            $"FINAL EFFECT SPAWN DATA\n" +
-            $"Caster: {user.name}\n" +
-            $"World direction: {worldDirection}\n" +
-            $"Rotation: {rotation}\n" +
-            $"Offset: {attackStartOffset}\n" +
-            $"Final Position: {position}"
-        );
 
         GameObject effect = Object.Instantiate(
             attackStartPrefab,
@@ -922,15 +683,7 @@ public class FrontAttack : AbilitySO
         );
 
         if (effect != null)
-        {
-            SpawnDebug(
-                $"EFFECT SUCCESSFULLY CREATED\n" +
-                $"Effect: {effect.name}\n" +
-                $"Actual Position: {effect.transform.position}"
-            );
-
             Object.Destroy(effect, attackStartDuration);
-        }
     }
 
     // ==================================================
@@ -949,10 +702,7 @@ public class FrontAttack : AbilitySO
             Object.FindFirstObjectByType<GridManager>();
 
         if (gridManager == null)
-        {
-            DebugLog("Attack failed: no GridManager found.");
             return false;
-        }
 
         Vector2Int attackDirection =
             GetDirectionToTarget(gridManager, userRoot, targetRoot);
@@ -964,10 +714,7 @@ public class FrontAttack : AbilitySO
             GetHitboxTiles(gridManager, userRoot, targetRoot);
 
         if (hitbox.Count == 0)
-        {
-            DebugLog("Attack failed: hitbox contains no valid tiles.");
             return false;
-        }
 
         HashSet<GameObject> candidates =
             new HashSet<GameObject>();
@@ -1051,11 +798,6 @@ public class FrontAttack : AbilitySO
             PlayHitEffect(targetRoot, worldDirection);
         }
 
-        DebugLog(
-            $"Attack finished. Candidates: {candidates.Count}, " +
-            $"Successful hits: {hitSomething}"
-        );
-
         return hitSomething;
     }
 
@@ -1092,40 +834,22 @@ public class FrontAttack : AbilitySO
             userHealth != null &&
             targetHealth.GetTeam() == userHealth.GetTeam())
         {
-            // Current melee damage, including runtime upgrades.
             int meleeDamage = GetRuntimeDamage(user);
 
-            // Base healing.
             int baseHeal = meleeDamage;
 
-            // Bonus based on turret maximum HP.
             int turretMaxHP = targetHealth.GetMaxHealth();
 
             int maxHPBonus =
                 userData.GetMeleeTurretHealAmount(turretMaxHP);
 
-            // Bonus based on player's melee damage.
             int meleeDamageBonus =
                 userData.GetMeleeTurretDamageHealAmount(meleeDamage);
 
-            // Combine all healing.
             int healAmount =
                 baseHeal + maxHPBonus + meleeDamageBonus;
 
             targetHealth.Heal(healAmount);
-
-            if (enableAttackDebug && debugDamage)
-            {
-                DebugLog(
-                    $"Healed friendly turret: {target.name}\n" +
-                    $"Melee damage: {meleeDamage}\n" +
-                    $"Base healing: {baseHeal}\n" +
-                    $"Turret max HP: {turretMaxHP}\n" +
-                    $"Max HP bonus: {maxHPBonus}\n" +
-                    $"Melee damage bonus: {meleeDamageBonus}\n" +
-                    $"Total healing: {healAmount}"
-                );
-            }
 
             return true;
         }
@@ -1133,12 +857,7 @@ public class FrontAttack : AbilitySO
         // NEVER DAMAGE A FRIENDLY UNIT
         if (userHealth != null &&
             targetHealth.GetTeam() == userHealth.GetTeam())
-        {
-            if (enableAttackDebug && debugDamage)
-                DebugLog($"Ignored friendly unit: {target.name}");
-
             return false;
-        }
 
         // NORMAL ENEMY DAMAGE
         int damage = GetRuntimeDamage(user);
@@ -1147,9 +866,6 @@ public class FrontAttack : AbilitySO
             return false;
 
         targetHealth.TakeDamage(damage);
-
-        if (enableAttackDebug && debugDamage)
-            DebugLog($"Damaged {target.name} for {damage}.");
 
         return true;
     }

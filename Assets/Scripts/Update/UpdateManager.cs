@@ -83,22 +83,12 @@ public class UpdateManager : MonoBehaviour
     public void RefreshPlayerUpgradesAfterInitialization(UnitData unit)
     {
         if (unit == null)
-        {
-            Debug.LogError(
-                "[UpgradeManager] Cannot refresh upgrades: UnitData is NULL."
-            );
             return;
-        }
 
         CharacterSO character = unit.GetCharacter();
 
         if (character == null)
-        {
-            Debug.LogError(
-                "[UpgradeManager] Cannot refresh upgrades: CharacterSO is NULL."
-            );
             return;
-        }
 
         if (!character.isPlayerCharacter &&
             character.team != Team.Player)
@@ -174,14 +164,7 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (purchasedUpgrades.Contains(upgrade))
-        {
-            Debug.LogWarning(
-                "[UpgradeManager] Upgrade already purchased: " +
-                upgrade.UpgradeName
-            );
-
             return;
-        }
 
         purchasedUpgrades.Add(upgrade);
 
@@ -215,28 +198,12 @@ public class UpdateManager : MonoBehaviour
         {
             ApplyUnitUpgrade(upgrade, currentUnit);
         }
-        else
-        {
-            Debug.Log(
-                "[UpgradeManager] UnitData not registered yet. " +
-                upgrade.UpgradeName +
-                " will be applied when the player spawns."
-            );
-        }
 
         // PLAYER CHARACTER
 
         if (currentCharacter != null)
         {
             ApplyCharacterUpgrade(upgrade, currentCharacter);
-        }
-        else
-        {
-            Debug.Log(
-                "[UpgradeManager] Character not registered yet. " +
-                upgrade.UpgradeName +
-                " will be applied when the player spawns."
-            );
         }
     }
 
@@ -276,14 +243,7 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!combatUnits.Contains(target))
-        {
             combatUnits.Add(target);
-
-            Debug.Log(
-                "[UpgradeManager] Combat unit registered: " +
-                target.gameObject.name
-            );
-        }
 
         if (!appliedToCombatUnits.ContainsKey(target))
         {
@@ -308,11 +268,6 @@ public class UpdateManager : MonoBehaviour
 
         combatUnits.Remove(target);
         appliedToCombatUnits.Remove(target);
-
-        Debug.Log(
-            "[UpgradeManager] Combat unit unregistered: " +
-            target.gameObject.name
-        );
     }
 
     // APPLY STORED COMBAT UNIT UPGRADES
@@ -365,27 +320,11 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!target.CanApplyUpgrade(ring))
-        {
-            Debug.LogWarning(
-                "[UpgradeManager] Combat unit rejected ring upgrade: " +
-                ring.UpgradeName +
-                " | Unit: " + target.gameObject.name
-            );
-
             return;
-        }
 
         target.ApplyUpgrade(ring);
 
         appliedToCombatUnits[target].Add(ring);
-
-        Debug.Log(
-            "[UpgradeManager] Combat unit ring applied: " +
-            ring.UpgradeName +
-            " | Unit: " + target.gameObject.name +
-            " | Stat: " + ring.GetStat() +
-            " | Bonus: +" + ring.GetBonusAmount()
-        );
     }
 
     // APPLY TURRET CHARGE
@@ -409,24 +348,11 @@ public class UpdateManager : MonoBehaviour
         turretbehav turret = FindTurretBehaviour(target);
 
         if (turret == null)
-        {
-            Debug.LogWarning(
-                "[UpgradeManager] Could not apply Turret Charge: " +
-                "no turretbehav found on " +
-                target.gameObject.name
-            );
-
             return;
-        }
 
         chargeUpgrade.ApplyToTurret(turret);
 
         appliedToCombatUnits[target].Add(chargeUpgrade);
-
-        Debug.Log(
-            "[UpgradeManager] Turret Charge applied to: " +
-            turret.gameObject.name
-        );
     }
 
     // FIND TURRET BEHAVIOUR
@@ -467,13 +393,6 @@ public class UpdateManager : MonoBehaviour
         upgrade.ApplyToUnit(unit);
 
         appliedToUnits[unit].Add(upgrade);
-
-        Debug.Log(
-            "[UpgradeManager] Applied " +
-            upgrade.UpgradeName +
-            " to " +
-            unit.gameObject.name
-        );
     }
 
     // APPLY STORED UNIT UPGRADES
@@ -580,22 +499,11 @@ public class UpdateManager : MonoBehaviour
                     }
 
                     if (healthManager == null)
-                    {
-                        Debug.LogWarning(
-                            "[UpgradeManager] Player Health ring: " +
-                            "no HealthManager found."
-                        );
                         return;
-                    }
 
                     healthManager.AddMaxHealth(amount);
 
                     appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[UpgradeManager] Player Health ring applied: +" +
-                        amount
-                    );
 
                     break;
                 }
@@ -611,12 +519,7 @@ public class UpdateManager : MonoBehaviour
                         character.GetAbility<ChainLightning>();
 
                     if (chainLightning == null)
-                    {
-                        Debug.LogWarning(
-                            "[UpgradeManager] ChainLightning not found."
-                        );
                         return;
-                    }
 
                     if (!appliedChainBounce.ContainsKey(currentUnit))
                     {
@@ -635,11 +538,6 @@ public class UpdateManager : MonoBehaviour
                     appliedChainBounce[currentUnit].Add(ring);
                     appliedPlayerRings[currentUnit].Add(ring);
 
-                    Debug.Log(
-                        "[UpgradeManager] Player Chain Bounce: +" +
-                        amount
-                    );
-
                     break;
                 }
 
@@ -654,12 +552,7 @@ public class UpdateManager : MonoBehaviour
                         character.GetAbility<ChainLightning>();
 
                     if (chainLightning == null)
-                    {
-                        Debug.LogWarning(
-                            "[UpgradeManager] ChainLightning not found."
-                        );
                         return;
-                    }
 
                     currentUnit.AddBonusBounceRange(
                         chainLightning,
@@ -667,23 +560,6 @@ public class UpdateManager : MonoBehaviour
                     );
 
                     appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[UpgradeManager] Player Bounce Range: +" +
-                        amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.Damage:
-                {
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[UpgradeManager] Player Damage ring registered: +" +
-                        amount
-                    );
 
                     break;
                 }
@@ -696,20 +572,20 @@ public class UpdateManager : MonoBehaviour
                 {
                     appliedPlayerRings[currentUnit].Add(ring);
 
-                    Debug.Log(
-                        "[UpgradeManager] Player ring registered: " +
-                        ring.GetStat() +
-                        " | Bonus: +" + amount
-                    );
-
                     break;
                 }
 
             case RingStat.Range:
                 {
-                    Debug.LogWarning(
-                        "[UpgradeManager] Player Range ring not implemented."
-                    );
+                    break;
+                }
+
+            case RingStat.Ability1Range:
+            case RingStat.Ability2Range:
+            case RingStat.Ability3Range:
+            case RingStat.Ability4Range:
+                {
+                    appliedPlayerRings[currentUnit].Add(ring);
 
                     break;
                 }
@@ -779,10 +655,6 @@ public class UpdateManager : MonoBehaviour
 
         currentUnit = null;
         currentCharacter = null;
-
-        Debug.Log(
-            "[UpgradeManager] Runtime upgrades cleared."
-        );
     }
 
     public void ResetAllUpgrades()
@@ -792,10 +664,6 @@ public class UpdateManager : MonoBehaviour
 
     public void BeginNewRun()
     {
-        Debug.Log(
-            "[UpgradeManager] Starting a new run."
-        );
-
         ResetRuntimeUpgrades();
     }
 }
