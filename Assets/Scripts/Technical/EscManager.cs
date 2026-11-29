@@ -1,7 +1,6 @@
 
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class EscManager : MonoBehaviour
@@ -13,23 +12,11 @@ public class EscManager : MonoBehaviour
     [Header("Pause UI")]
     [SerializeField] private GameObject pauseMenu;
 
-    // ============================================================
-    // MAIN MENU
-    // ============================================================
-
-    [Header("Main Menu")]
-    [SerializeField] private string mainMenuSceneName = "MainMenu";
-
-    // ============================================================
-    // INPUT
-    // ============================================================
+    [Header("Transition")]
+    private TransitionManager transitionManager;
 
     [Header("Input")]
     [SerializeField] private InputActionReference pauseAction;
-
-    // ============================================================
-    // GAME SPEED
-    // ============================================================
 
     [Header("Game Speed")]
     [SerializeField] private Image speedButtonImage;
@@ -42,18 +29,30 @@ public class EscManager : MonoBehaviour
 
     public static bool isPaused = false;
 
-    private bool isFastSpeed;
+    private bool isFastSpeed = false;
 
     // ============================================================
-    // UNITY
+    // AWAKE
     // ============================================================
 
     private void Awake()
     {
-        Time.timeScale = 1f;
+        Debug.Log("[EscManager] Awake called.");
 
+        Time.timeScale = 1f;
         isPaused = false;
         isFastSpeed = false;
+
+        transitionManager = FindFirstObjectByType<TransitionManager>();
+
+        if (transitionManager == null)
+        {
+            Debug.LogError("[EscManager] TransitionManager not found!");
+        }
+        else
+        {
+            Debug.Log("[EscManager] TransitionManager found.");
+        }
 
         if (pauseMenu != null)
         {
@@ -61,20 +60,18 @@ public class EscManager : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning(
-                "[EscManager] Pause Menu is not assigned.", this);
+            Debug.LogWarning("[EscManager] Pause Menu is not assigned.");
         }
 
         if (speedButtonImage != null)
         {
             speedButtonImage.sprite = normalSpeedSprite;
         }
-        else
-        {
-            Debug.LogWarning(
-                "[EscManager] Speed Button Image is not assigned.", this);
-        }
     }
+
+    // ============================================================
+    // INPUT
+    // ============================================================
 
     private void OnEnable()
     {
@@ -94,10 +91,6 @@ public class EscManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // PAUSE INPUT
-    // ============================================================
-
     private void OnPausePressed(InputAction.CallbackContext context)
     {
         TogglePause();
@@ -110,13 +103,9 @@ public class EscManager : MonoBehaviour
     public void TogglePause()
     {
         if (isPaused)
-        {
             ResumeGame();
-        }
         else
-        {
             PauseGame();
-        }
     }
 
     // ============================================================
@@ -133,9 +122,9 @@ public class EscManager : MonoBehaviour
         Time.timeScale = 0f;
 
         if (pauseMenu != null)
-        {
             pauseMenu.SetActive(true);
-        }
+
+        Debug.Log("[EscManager] Game paused.");
     }
 
     // ============================================================
@@ -149,19 +138,12 @@ public class EscManager : MonoBehaviour
 
         isPaused = false;
 
-        if (isFastSpeed)
-        {
-            Time.timeScale = 1.5f;
-        }
-        else
-        {
-            Time.timeScale = 1f;
-        }
+        Time.timeScale = isFastSpeed ? 1.5f : 1f;
 
         if (pauseMenu != null)
-        {
             pauseMenu.SetActive(false);
-        }
+
+        Debug.Log("[EscManager] Game resumed.");
     }
 
     // ============================================================
@@ -172,37 +154,49 @@ public class EscManager : MonoBehaviour
     {
         isFastSpeed = !isFastSpeed;
 
-        if (isFastSpeed)
+        if (!isPaused)
         {
-            if (!isPaused)
-                Time.timeScale = 1.5f;
-
-            if (speedButtonImage != null)
-                speedButtonImage.sprite = fastSpeedSprite;
-
-            Debug.Log("[EscManager] Game Speed: 1.5x");
+            Time.timeScale = isFastSpeed ? 1.5f : 1f;
         }
-        else
+
+        if (speedButtonImage != null)
         {
-            if (!isPaused)
-                Time.timeScale = 1f;
-
-            if (speedButtonImage != null)
-                speedButtonImage.sprite = normalSpeedSprite;
-
-            Debug.Log("[EscManager] Game Speed: 1x");
+            speedButtonImage.sprite =
+                isFastSpeed ? fastSpeedSprite : normalSpeedSprite;
         }
+
+        Debug.Log("[EscManager] Game Speed: " +
+                  (isFastSpeed ? "1.5x" : "1x"));
     }
 
     // ============================================================
-    // MAIN MENU
+    // RETURN TO MAIN MENU
     // ============================================================
 
     public void GoToMainMenu()
     {
+        Debug.Log("[EscManager] GoToMainMenu called.");
+
         Time.timeScale = 1f;
         isPaused = false;
 
-        SceneManager.LoadScene(mainMenuSceneName);
+        if (pauseMenu != null)
+            pauseMenu.SetActive(false);
+
+        if (transitionManager == null)
+        {
+            transitionManager = FindFirstObjectByType<TransitionManager>();
+        }
+
+        if (transitionManager != null)
+        {
+            Debug.Log("[EscManager] Starting return transition.");
+
+            transitionManager.PlayBackTransition();
+        }
+        else
+        {
+            Debug.LogError("[EscManager] Cannot return. TransitionManager missing!");
+        }
     }
 }

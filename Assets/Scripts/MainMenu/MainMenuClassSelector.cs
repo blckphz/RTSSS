@@ -9,6 +9,7 @@ public class MainMenuClassSelector : MonoBehaviour
 
     [Header("Selected Squad")]
     public SquadSO selectedSquad;
+    public TransitionManager transitionmanager;
 
     // ============================================================
     // UI
@@ -17,13 +18,6 @@ public class MainMenuClassSelector : MonoBehaviour
     [Header("UI")]
     public GameObject squadSelectionCanvas;
 
-    // ============================================================
-    // SCENE
-    // ============================================================
-
-    [Header("Scene")]
-    [SerializeField]
-    private string gameSceneName = "GameScene";
 
     // ============================================================
     // PLAY BUTTON
@@ -61,6 +55,13 @@ public class MainMenuClassSelector : MonoBehaviour
 
     public void StartGamePressed()
     {
+
+        // --------------------------------------------------------
+        // SAVE SELECTED SQUAD
+        // --------------------------------------------------------
+
+        GameSession.Instance.SetSelectedSquad(selectedSquad);
+
         if (selectedSquad == null)
         {
             Debug.LogWarning(
@@ -95,17 +96,13 @@ public class MainMenuClassSelector : MonoBehaviour
             );
         }
 
-        // --------------------------------------------------------
-        // SAVE SELECTED SQUAD
-        // --------------------------------------------------------
-
-        GameSession.Instance.SetSelectedSquad(selectedSquad);
+      
 
 
         // --------------------------------------------------------
         // LOAD GAME SCENE
         // --------------------------------------------------------
 
-        SceneManager.LoadScene(gameSceneName);
+        transitionmanager.MoveScene();
     }
 }

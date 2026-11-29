@@ -624,16 +624,16 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 775605212}
-        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
-        m_MethodName: SetActive
-        m_Mode: 6
+      - m_Target: {fileID: 554483966}
+        m_TargetAssemblyTypeName: UnityEngine.Animator, UnityEngine
+        m_MethodName: Play
+        m_Mode: 5
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
-          m_StringArgument: 
+          m_StringArgument: Transition
           m_BoolArgument: 1
         m_CallState: 2
 --- !u!222 &246534921
@@ -1876,6 +1876,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TransitionManager
   mainMenuClassSelector: {fileID: 671790446}
   transitionAnimator: {fileID: 554483966}
+  mainMenuScene: MainMenuScene
+  gameScene: GameScene
 --- !u!1 &615822504
 GameObject:
   m_ObjectHideFlags: 0
@@ -45139,8 +45141,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuClassSelector
   selectedSquad: {fileID: 0}
+  transitionmanager: {fileID: 0}
   squadSelectionCanvas: {fileID: 0}
-  gameSceneName: GameScene
 --- !u!1 &736888215
 GameObject:
   m_ObjectHideFlags: 0
@@ -45327,7 +45329,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &775605215
 Transform:
   m_ObjectHideFlags: 0

@@ -85,21 +85,9 @@ public class GameSession : MonoBehaviour
 
     public void StartNewRun()
     {
-        if (SelectedSquad == null)
-        {
-            Debug.LogWarning(
-                "[GameSession] Cannot start new run. No squad selected."
-            );
-
-            return;
-        }
 
         NewRunPending = true;
 
-        Debug.Log(
-            "[GameSession] Starting new run with squad: " +
-            SelectedSquad.name
-        );
     }
 
 
