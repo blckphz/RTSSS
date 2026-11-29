@@ -13,14 +13,12 @@ public class CardManager : MonoBehaviour
     [Header("References")]
     [SerializeField] private GridManager gridManager;
 
-
     // ==================================================
     // CARD SETTINGS
     // ==================================================
 
     [Header("Card Settings")]
     [SerializeField] private GameObject cardPrefab;
-
 
     // ==================================================
     // HAND SETTINGS
@@ -31,14 +29,12 @@ public class CardManager : MonoBehaviour
 
     [SerializeField] private float cardSpacing = 120f;
 
-
     // ==================================================
     // GRID PLACEMENT
     // ==================================================
 
     [Header("Grid Placement")]
     [SerializeField] private Camera mainCamera;
-
 
     // ==================================================
     // RUNTIME CARD TEST
@@ -47,7 +43,6 @@ public class CardManager : MonoBehaviour
     [Header("Runtime Card Test")]
     [SerializeField] private CharacterSO testCharacter;
 
-
     // ==================================================
     // INPUT
     // ==================================================
@@ -55,25 +50,17 @@ public class CardManager : MonoBehaviour
     [Header("Input")]
     [SerializeField] private InputActionReference spawnCardAction;
 
-
     // ==================================================
     // HAND RIPPLE ANIMATION
     // ==================================================
 
     [Header("Hand Ripple Animation")]
-
     [SerializeField] private float rippleDistance = 25f;
-
     [SerializeField] private float rippleDuration = 0.3f;
-
     [SerializeField] private float rippleDelay = 0.06f;
-
     [SerializeField] private float rippleCooldown = 1.5f;
-
     [SerializeField] private float rippleStartDelay = 2f;
-
     [SerializeField] private bool continuousRipple = true;
-
 
     // ==================================================
     // RUNTIME
@@ -84,7 +71,6 @@ public class CardManager : MonoBehaviour
     private Coroutine rippleCoroutine;
 
     private bool cardBeingDragged;
-
 
     // ==================================================
     // UNITY
@@ -98,12 +84,10 @@ public class CardManager : MonoBehaviour
 
     private void OnEnable()
     {
-
         if (spawnCardAction != null)
         {
             spawnCardAction.action.performed += OnSpawnCard;
             spawnCardAction.action.Enable();
-
         }
         else
         {
@@ -113,7 +97,6 @@ public class CardManager : MonoBehaviour
 
     private void OnDisable()
     {
-
         if (spawnCardAction != null)
         {
             spawnCardAction.action.performed -= OnSpawnCard;
@@ -122,7 +105,6 @@ public class CardManager : MonoBehaviour
 
         StopHandRipple();
     }
-
 
     // ==================================================
     // INPUT
@@ -143,7 +125,6 @@ public class CardManager : MonoBehaviour
         PlayHandRipple();
     }
 
-
     // ==================================================
     // INITIALIZATION
     // ==================================================
@@ -156,7 +137,6 @@ public class CardManager : MonoBehaviour
         if (mainCamera == null)
             mainCamera = Camera.main;
     }
-
 
     // ==================================================
     // VALIDATION
@@ -180,14 +160,12 @@ public class CardManager : MonoBehaviour
             Debug.LogWarning("[CardManager] Spawn Card Input Action is not assigned.", this);
     }
 
-
     // ==================================================
     // START NEW ENCOUNTER HAND
     // ==================================================
 
     public void StartNewEncounterHand()
     {
-
         cardBeingDragged = false;
 
         StopHandRipple();
@@ -201,14 +179,12 @@ public class CardManager : MonoBehaviour
         PlayHandRipple();
     }
 
-
     // ==================================================
     // CLEAR HAND
     // ==================================================
 
     private void ClearHand()
     {
-
         for (int i = hand.Count - 1; i >= 0; i--)
         {
             CardUI card = hand[i];
@@ -218,9 +194,7 @@ public class CardManager : MonoBehaviour
         }
 
         hand.Clear();
-
     }
-
 
     // ==================================================
     // CREATE SQUAD HAND
@@ -258,13 +232,14 @@ public class CardManager : MonoBehaviour
         Debug.Log("[CardManager] Squad hand created. Total cards: " + hand.Count);
     }
 
-
     // ==================================================
     // CREATE CARD
     // ==================================================
 
     public void CreateCard(CharacterSO character)
     {
+        if (character == null || cardPrefab == null || handArea == null)
+            return;
 
         GameObject cardObject = Instantiate(
             cardPrefab,
@@ -296,12 +271,11 @@ public class CardManager : MonoBehaviour
 
         hand.Add(card);
 
+        ArrangeHand();
+
         Debug.Log("[CardManager] Card registered: " + card.name +
                   " | Total tracked cards: " + hand.Count);
-
-        ArrangeHand();
     }
-
 
     // ==================================================
     // REMOVE CARD
@@ -310,18 +284,7 @@ public class CardManager : MonoBehaviour
     public void RemoveCard(CardUI card)
     {
         if (card == null)
-        {
-            Debug.LogWarning("[CardManager] Tried to remove a null card.");
             return;
-        }
-
-        if (!hand.Contains(card))
-        {
-            Debug.LogWarning("[CardManager] Card was not tracked: " + card.name);
-            return;
-        }
-
-        Debug.Log("[CardManager] Removing card: " + card.name);
 
         StopHandRipple();
 
@@ -334,7 +297,6 @@ public class CardManager : MonoBehaviour
         if (hand.Count > 0)
             PlayHandRipple();
     }
-
 
     // ==================================================
     // RETURN CARD TO HAND
@@ -350,17 +312,23 @@ public class CardManager : MonoBehaviour
 
         StopHandRipple();
 
+        // Reparent before arranging.
         card.transform.SetParent(handArea, false);
 
-        hand.Add(card);
+        // Prevent duplicates.
+        if (!hand.Contains(card))
+            hand.Add(card);
+
+        // Restore scale.
+        card.transform.localScale = Vector3.one;
+
+        // Arrange all cards.
+        ArrangeHand();
 
         Debug.Log("[CardManager] Card returned to hand: " + card.name);
 
-        ArrangeHand();
-
         PlayHandRipple();
     }
-
 
     // ==================================================
     // ARRANGE HAND
@@ -375,8 +343,6 @@ public class CardManager : MonoBehaviour
         if (count == 0)
             return;
 
-        float startY = 0f;
-
         for (int i = 0; i < count; i++)
         {
             CardUI card = hand[i];
@@ -384,24 +350,22 @@ public class CardManager : MonoBehaviour
             if (card == null)
                 continue;
 
-            RectTransform rect = card.GetComponent<RectTransform>();
+            RectTransform rect =
+                card.GetComponent<RectTransform>();
 
             if (rect == null)
                 continue;
 
-            float yPosition = startY - (i * cardSpacing);
+            float yPosition = -(i * cardSpacing);
 
-            Vector2 newPosition = new Vector2(0f, yPosition);
-
-            rect.anchoredPosition = newPosition;
+            rect.anchoredPosition = new Vector2(0f, yPosition);
 
             rect.SetSiblingIndex(i);
 
+            // Save the NEW correct hand position.
             card.UpdateHandPosition();
         }
-
     }
-
 
     // ==================================================
     // CARD DRAG STARTED
@@ -411,10 +375,8 @@ public class CardManager : MonoBehaviour
     {
         cardBeingDragged = true;
 
-
         StopHandRipple();
     }
-
 
     // ==================================================
     // CARD DRAG ENDED
@@ -434,7 +396,6 @@ public class CardManager : MonoBehaviour
         }
     }
 
-
     // ==================================================
     // PLAY HAND RIPPLE
     // ==================================================
@@ -453,10 +414,8 @@ public class CardManager : MonoBehaviour
         if (hand.Count == 0)
             return;
 
-
         rippleCoroutine = StartCoroutine(HandRippleRoutine());
     }
-
 
     // ==================================================
     // STOP HAND RIPPLE
@@ -470,21 +429,18 @@ public class CardManager : MonoBehaviour
             rippleCoroutine = null;
         }
 
-        StopAllCoroutines();
-
         foreach (CardUI card in hand)
         {
             if (card == null)
                 continue;
 
-            RectTransform rect = card.GetComponent<RectTransform>();
+            RectTransform rect =
+                card.GetComponent<RectTransform>();
 
             if (rect != null)
                 rect.anchoredPosition = card.GetHandPosition();
         }
-
     }
-
 
     // ==================================================
     // CONTINUOUS HAND RIPPLE
@@ -492,7 +448,6 @@ public class CardManager : MonoBehaviour
 
     private IEnumerator HandRippleRoutine()
     {
-        // WAIT BEFORE THE FIRST RIPPLE
         if (rippleStartDelay > 0f)
             yield return new WaitForSeconds(rippleStartDelay);
 
@@ -504,7 +459,6 @@ public class CardManager : MonoBehaviour
                 break;
 
             List<RectTransform> cards = new List<RectTransform>();
-
             List<Vector2> originalPositions = new List<Vector2>();
 
             foreach (CardUI card in hand)
@@ -518,14 +472,11 @@ public class CardManager : MonoBehaviour
                     continue;
 
                 cards.Add(rect);
-
                 originalPositions.Add(card.GetHandPosition());
             }
 
             if (cards.Count == 0)
                 break;
-
-            // START EACH CARD INDEPENDENTLY
 
             for (int i = 0; i < cards.Count; i++)
             {
@@ -555,8 +506,6 @@ public class CardManager : MonoBehaviour
             if (cardBeingDragged)
                 break;
 
-            // WAIT FOR ENTIRE WAVE
-
             float waveDuration =
                 rippleDuration * 2f +
                 Mathf.Max(0, cards.Count - 1) * rippleDelay;
@@ -566,17 +515,12 @@ public class CardManager : MonoBehaviour
             if (cardBeingDragged)
                 break;
 
-            // COOLDOWN
-
             if (rippleCooldown > 0f)
                 yield return new WaitForSeconds(rippleCooldown);
         }
 
-        Debug.Log("[CardManager] Continuous ripple routine finished.");
-
         rippleCoroutine = null;
     }
-
 
     // ==================================================
     // INDEPENDENT CARD RIPPLE ANIMATION
@@ -591,8 +535,6 @@ public class CardManager : MonoBehaviour
             yield break;
 
         float duration = Mathf.Max(0.001f, rippleDuration);
-
-        // MOVE LEFT
 
         float elapsed = 0f;
 
@@ -618,9 +560,6 @@ public class CardManager : MonoBehaviour
 
         rect.anchoredPosition = leftPosition;
 
-
-        // MOVE BACK
-
         elapsed = 0f;
 
         while (elapsed < duration)
@@ -643,7 +582,6 @@ public class CardManager : MonoBehaviour
         if (rect != null && !cardBeingDragged)
             rect.anchoredPosition = original;
     }
-
 
     // ==================================================
     // GETTERS

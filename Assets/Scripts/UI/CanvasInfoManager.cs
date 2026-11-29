@@ -219,8 +219,6 @@ public class CanvasInfoManager : MonoBehaviour
         CheckStealthDisplay();
         CheckWaterDisplay();
 
-        // Automatically deselect an ability if the day/night
-        // transition makes it unavailable.
         if (selectedAbility != null &&
             !selectedAbility.CanUseDuringCurrentTime())
         {
@@ -838,8 +836,6 @@ public class CanvasInfoManager : MonoBehaviour
 
         List<AbilitySO> abilities = character.GetAbilities();
 
-        // Clear selection if the selected ability is unavailable
-        // during the current day/night cycle.
         if (selectedAbility != null &&
             !selectedAbility.CanUseDuringCurrentTime())
         {
@@ -871,13 +867,9 @@ public class CanvasInfoManager : MonoBehaviour
                 if (ability == null)
                     continue;
 
-                // DAY/NIGHT FILTER:
-                // Skip abilities unavailable at the current time.
                 if (!ability.CanUseDuringCurrentTime())
                     continue;
 
-                // Only show the Abilities heading if at least one
-                // ability is available.
                 if (!hasAvailableAbilities)
                 {
                     textBuilder.AppendLine("<b>Abilities</b>\n");
@@ -935,25 +927,45 @@ public class CanvasInfoManager : MonoBehaviour
                     );
                 }
 
+                // ====================================================
+                // CHAIN LIGHTNING DISPLAY
+                // ====================================================
+
                 if (ability is ChainLightning chainLightning)
                 {
+                    GameObject userObject =
+                        activeUnit != null
+                            ? activeUnit.gameObject
+                            : null;
+
                     int effectiveBounces =
-                        chainLightning.GetEffectiveMaxJumps(
-                            activeUnit != null
-                                ? activeUnit.gameObject
-                                : null
+                        chainLightning.GetEffectiveMaxJumps(userObject);
+
+                    int detectionRange =
+                        chainLightning.GetEffectiveBounceDetectionRangeForDisplay(
+                            userObject
                         );
 
                     textBuilder.AppendLine(
                         $"Bounces: {effectiveBounces}"
                     );
+
+                    string detectionText = detectionRange < 0
+                        ? "Unlimited"
+                        : $"{detectionRange} tiles";
+
+                    textBuilder.AppendLine(
+                        $"Bounce Detection: {detectionText}"
+                    );
                 }
                 else if (ability is BombAttack bombAttack)
                 {
                     int effectiveRadius =
-      bombAttack.GetEffectiveExplosionRadius(
-          activeUnit != null ? activeUnit.gameObject : null
-      );
+                        bombAttack.GetEffectiveExplosionRadius(
+                            activeUnit != null
+                                ? activeUnit.gameObject
+                                : null
+                        );
 
                     if (activeUnit != null &&
                         UpdateManager.Instance != null)

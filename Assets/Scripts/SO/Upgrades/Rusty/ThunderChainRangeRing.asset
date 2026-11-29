@@ -17,5 +17,5 @@ MonoBehaviour:
   Icon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
   rarity: 0
   target: 0
-  stat: 9
+  stat: 8
   bonusAmount: 1

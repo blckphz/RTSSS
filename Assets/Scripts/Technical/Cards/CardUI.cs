@@ -34,11 +34,10 @@ public class CardUI :
 
     private GameObject ghostObject;
 
-    // Latest saved hand position.
     private Vector2 originalAnchoredPosition;
-
     private Transform originalParent;
     private Vector3 originalScale;
+
     private Vector2Int currentGridPosition;
 
     private bool dragging;
@@ -59,9 +58,7 @@ public class CardUI :
             cardImage = GetComponentInChildren<Image>(true);
 
         if (cardImage == null)
-        {
             Debug.LogError("[CardUI] No Image component found.", this);
-        }
 
         originalScale = transform.localScale;
     }
@@ -98,13 +95,6 @@ public class CardUI :
                 cardImage.enabled = true;
                 cardImage.type = Image.Type.Simple;
             }
-            else
-            {
-                Debug.LogWarning(
-                    "[CardUI] Character has no icon: " + character.characterName,
-                    this
-                );
-            }
         }
 
         if (cardManager != null)
@@ -124,13 +114,9 @@ public class CardUI :
         canvas = GetComponentInParent<Canvas>();
 
         originalParent = transform.parent;
-
-        RectTransform rect = GetComponent<RectTransform>();
-
-        if (rect != null)
-            originalAnchoredPosition = rect.anchoredPosition;
-
         originalScale = transform.localScale;
+
+        UpdateHandPosition();
     }
 
 
@@ -242,8 +228,6 @@ public class CardUI :
         }
         else
         {
-            DestroyGhost();
-
             ReturnCardToHand();
         }
 
@@ -312,7 +296,8 @@ public class CardUI :
         if (rect == null)
             return;
 
-        RectTransform canvasRect = canvas.GetComponent<RectTransform>();
+        RectTransform canvasRect =
+            canvas.GetComponent<RectTransform>();
 
         if (canvasRect == null)
             return;
@@ -328,7 +313,7 @@ public class CardUI :
             eventCamera,
             out Vector2 localPosition))
         {
-            rect.localPosition = localPosition;
+            rect.position = canvasRect.TransformPoint(localPosition);
         }
     }
 
@@ -388,12 +373,11 @@ public class CardUI :
             return;
         }
 
-        if (character.icon == null)
-            return;
-
-        spriteRenderer.sprite = character.icon;
-
-        spriteRenderer.color = Color.white;
+        if (character.icon != null)
+        {
+            spriteRenderer.sprite = character.icon;
+            spriteRenderer.color = Color.white;
+        }
     }
 
 
@@ -406,7 +390,8 @@ public class CardUI :
         if (ghostObject == null)
             return;
 
-        AttackUnit attackUnit = ghostObject.GetComponent<AttackUnit>();
+        AttackUnit attackUnit =
+            ghostObject.GetComponent<AttackUnit>();
 
         if (attackUnit != null)
             attackUnit.enabled = false;
@@ -452,12 +437,12 @@ public class CardUI :
 
         Ray ray = mainCamera.ScreenPointToRay(screenPosition);
 
-        Plane gameplayPlane = new Plane(Vector3.forward, Vector3.zero);
+        Plane gameplayPlane =
+            new Plane(Vector3.forward, Vector3.zero);
 
         if (!gameplayPlane.Raycast(ray, out float distance))
         {
             SetInvalidPlacement();
-
             return;
         }
 
@@ -473,7 +458,6 @@ public class CardUI :
             SetInvalidPlacement();
 
             ghostObject.transform.position = worldPosition;
-
             ghostObject.transform.rotation = Quaternion.identity;
 
             return;
@@ -516,20 +500,14 @@ public class CardUI :
             character == null ||
             character.prefabToSpawn == null)
         {
-            DestroyGhost();
-
             ReturnCardToHand();
-
             return false;
         }
 
         if (encounterManager != null &&
             !encounterManager.IsPreparing())
         {
-            DestroyGhost();
-
             ReturnCardToHand();
-
             return false;
         }
 
@@ -547,12 +525,10 @@ public class CardUI :
         if (placedObject == null)
         {
             ReturnCardToHand();
-
             return false;
         }
 
         placedObject.name = character.characterName;
-
 
         // CHARACTER SPRITE
 
@@ -573,16 +549,15 @@ public class CardUI :
             placedSprite.color = Color.white;
         }
 
-
         // UNIT DATA
 
-        UnitData unitData = placedObject.GetComponent<UnitData>();
+        UnitData unitData =
+            placedObject.GetComponent<UnitData>();
 
         if (unitData == null)
             unitData = placedObject.AddComponent<UnitData>();
 
         unitData.Initialize(character);
-
 
         // HEALTH
 
@@ -597,12 +572,10 @@ public class CardUI :
             );
 
             Destroy(placedObject);
-
             ReturnCardToHand();
 
             return false;
         }
-
 
         // ATTACK
 
@@ -617,19 +590,15 @@ public class CardUI :
             );
 
             Destroy(placedObject);
-
             ReturnCardToHand();
 
             return false;
         }
 
-
         // INITIALIZE COMPONENTS
 
         healthManager.Initialize(character);
-
         attackUnit.Initialize(character);
-
 
         // REGISTER PLAYER AND APPLY PURCHASED UPGRADES
 
@@ -644,12 +613,10 @@ public class CardUI :
             else
             {
                 Debug.LogError(
-                    "[CardUI] UpdateManager.Instance is NULL. " +
-                    "Player upgrades could not be refreshed."
+                    "[CardUI] UpdateManager.Instance is NULL."
                 );
             }
         }
-
 
         // GRID PLACEMENT
 
@@ -666,14 +633,12 @@ public class CardUI :
             );
 
             Destroy(placedObject);
-
             ReturnCardToHand();
 
             return false;
         }
 
         attackUnit.SetLogicalGridPosition(currentGridPosition);
-
 
         // RING UPGRADE TARGET REGISTRATION
 
@@ -682,7 +647,6 @@ public class CardUI :
 
         if (upgradeableCombatUnit != null)
             upgradeableCombatUnit.RegisterAsRingUpgradeTarget();
-
 
         // ENABLE NEXT ROUND BUTTON
 
@@ -693,7 +657,6 @@ public class CardUI :
             nextRoundButton.EnableNextRoundButton();
         else
             Debug.LogWarning("[CardUI] NextRoundButtonManager not found.");
-
 
         // REMOVE CARD FROM HAND
 

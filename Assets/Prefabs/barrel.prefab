@@ -774,7 +774,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealthManager
   team: 3
   isPlayerCharacter: 0
-  maxHealth: 1
+  maxHealth: 30
   health: 1
   healthBarFill: {fileID: 0}
   overhealBarFill: {fileID: 0}

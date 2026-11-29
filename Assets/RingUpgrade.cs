@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public enum UpgradeTarget
@@ -12,6 +13,7 @@ public enum RingStat
     Range,
     ChainBounce,
     BounceRange,
+    BounceDetection,
     ExplosionSize,
 
     Ability1Damage,
@@ -34,10 +36,12 @@ public enum RingStat
 public class RingUpgrade : UpgradeSO
 {
     [Header("Upgrade Target")]
-    [SerializeField] private UpgradeTarget target;
+    [SerializeField]
+    private UpgradeTarget target;
 
     [Header("Ring Bonus")]
-    [SerializeField] private RingStat stat;
+    [SerializeField]
+    private RingStat stat;
 
     [SerializeField, Min(1)]
     private int bonusAmount = 1;
