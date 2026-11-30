@@ -1,16 +1,33 @@
-using UnityEngine;
 
-public class GameSaveData : MonoBehaviour
+using System;
+using System.Collections.Generic;
+
+[Serializable]
+public class GameSaveData
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    public int saveVersion = 1;
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+    public string selectedSquadId;
+
+    public List<SavedNode> nodes = new List<SavedNode>();
+
+    public List<string> purchasedUpgradeIds =
+        new List<string>();
+}
+
+[Serializable]
+public class SavedNode
+{
+    public int row;
+    public int column;
+
+    public float x;
+    public float y;
+
+    public string encounterName;
+
+    public bool isUnlocked;
+    public bool isCompleted;
+
+    public List<int> nextNodes = new List<int>();
 }

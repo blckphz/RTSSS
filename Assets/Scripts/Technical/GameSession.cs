@@ -3,101 +3,92 @@ using UnityEngine;
 
 public class GameSession : MonoBehaviour
 {
-    // ============================================================
-    // SINGLETON
-    // ============================================================
-
     public static GameSession Instance { get; private set; }
-
-
-    // ============================================================
-    // SELECTED SQUAD
-    // ============================================================
 
     public SquadSO SelectedSquad { get; private set; }
 
-
-    // ============================================================
-    // NEW RUN
-    // ============================================================
-
     public bool NewRunPending { get; private set; }
-
-
-    // ============================================================
-    // AWAKE
-    // ============================================================
+    public bool IsLoadingSavedRun { get; private set; }
 
     private void Awake()
     {
-        // Check for an existing session.
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
             return;
         }
 
-        // Set singleton instance.
         Instance = this;
-
-        // Keep session between scenes.
         DontDestroyOnLoad(gameObject);
-
     }
 
-
-    // ============================================================
-    // SET SELECTED SQUAD
-    // ============================================================
-
+    // NEW GAME
     public void SetSelectedSquad(SquadSO squad)
     {
         if (squad == null)
-        {
-            Debug.LogWarning(
-                "[GameSession] Cannot start run. Selected squad is null."
-            );
-
             return;
-        }
 
         SelectedSquad = squad;
-
-        // Every new squad selection marks a new run as pending.
         NewRunPending = true;
-
+        IsLoadingSavedRun = false;
     }
 
+    // LOAD GAME
+    public void BeginLoadingSavedRun()
+    {
+        NewRunPending = true;
+        IsLoadingSavedRun = true;
+    }
 
-    // ============================================================
-    // GET SELECTED SQUAD
-    // ============================================================
+    public void RestoreSelectedSquad(SquadSO squad)
+    {
+        if (squad == null)
+            return;
+
+        SelectedSquad = squad;
+        NewRunPending = false;
+        IsLoadingSavedRun = true;
+    }
+
+    public void FinishLoadingSavedRun()
+    {
+        NewRunPending = false;
+        IsLoadingSavedRun = false;
+    }
 
     public SquadSO GetSelectedSquad()
     {
         return SelectedSquad;
     }
 
-
-    // ============================================================
     // START NEW RUN
-    // ============================================================
-
     public void StartNewRun()
     {
+        if (SelectedSquad == null)
+            return;
 
         NewRunPending = true;
-
+        IsLoadingSavedRun = false;
     }
 
-
-    // ============================================================
-    // STARTING UPGRADES COMPLETE
-    // ============================================================
-
+    // FINISH STARTING UPGRADES
     public void StartingUpgradesComplete()
     {
         NewRunPending = false;
+        IsLoadingSavedRun = false;
+    }
 
+    // CLEAR SESSION
+    public void ClearSelectedSquad()
+    {
+        SelectedSquad = null;
+        NewRunPending = false;
+        IsLoadingSavedRun = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 }

@@ -245,12 +245,6 @@ public class BoardViewController : MonoBehaviour
 
         if (selection == null)
         {
-            if (selectionDebugLogs)
-            {
-                Debug.Log(
-                    "[Selection Debug] No object selected before rotation."
-                );
-            }
 
             return;
         }

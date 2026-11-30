@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: be18dae1e14640f46adbb79f97e84ad8, type: 3}
-  m_Name: MeleeDmgRing
+  m_Name: ChainThunderDmgRing
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
-  UpgradeName: Melee Damage
+  UpgradeName: Chain Damage
+  saveId: 005
   Description: 
-  Icon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
-  rarity: 0
+  Icon: {fileID: 0}
+  rarity: 1
   target: 0
-  stat: 5
+  stat: 8
   bonusAmount: 100

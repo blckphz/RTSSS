@@ -9,13 +9,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: be18dae1e14640f46adbb79f97e84ad8, type: 3}
-  m_Name: ExplosionSizeRing
-  m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
-  UpgradeName: ExplosionSize
-  Description: 
+  m_Script: {fileID: 11500000, guid: 04de0c41f79f8564cb4bdf28c89ac34a, type: 3}
+  m_Name: ExplosionKnockbackArtifact
+  m_EditorClassIdentifier: Assembly-CSharp::ExplosionKnockbackUpgrade
+  UpgradeName: Knockback Blast
+  saveId: 102
+  Description: 'Pushes Player and Enemy depending on blast radius.  '
   Icon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
-  rarity: 1
-  target: 0
-  stat: 5
-  bonusAmount: 1
+  rarity: 2

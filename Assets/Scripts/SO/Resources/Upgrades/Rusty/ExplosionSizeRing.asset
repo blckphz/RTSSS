@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: be18dae1e14640f46adbb79f97e84ad8, type: 3}
-  m_Name: ThunderChainRangeRing
+  m_Name: ExplosionSizeRing
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
-  UpgradeName: 'Chainlightning Range '
-  Description: Increases Chainlightning attack Range
-  Icon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
-  rarity: 0
+  UpgradeName: ExplosionSize
+  saveId: 006
+  Description: 
+  Icon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
+  rarity: 1
   target: 0
-  stat: 8
+  stat: 5
   bonusAmount: 1

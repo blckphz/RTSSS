@@ -906,7 +906,6 @@ public class UpdateManager : MonoBehaviour
         appliedChainBounce.Clear();
 
         currentUnit = null;
-        currentCharacter = null;
 
         Debug.Log(
             "[UPGRADE RESET] Runtime upgrades cleared."
@@ -926,4 +925,115 @@ public class UpdateManager : MonoBehaviour
 
         ResetRuntimeUpgrades();
     }
+
+
+    // =====================================================
+    // SAVE PURCHASED UPGRADE IDS
+    // =====================================================
+
+    public List<string> GetPurchasedUpgradeIds()
+    {
+        List<string> ids = new List<string>();
+
+        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        {
+            if (upgrade == null)
+                continue;
+
+            string id = upgrade.name;
+
+            if (!ids.Contains(id))
+                ids.Add(id);
+        }
+
+        return ids;
+    }
+
+    // =====================================================
+    // RESTORE PURCHASED UPGRADES
+    // =====================================================
+
+    public void RestorePurchasedUpgrades(List<string> savedIds)
+    {
+        if (savedIds == null)
+        {
+            Debug.LogWarning(
+                "[UpdateManager] No saved upgrade IDs."
+            );
+
+            return;
+        }
+
+        purchasedUpgrades.Clear();
+
+        appliedToUnits.Clear();
+        appliedToCharacters.Clear();
+        appliedToCombatUnits.Clear();
+        appliedPlayerRings.Clear();
+        appliedChainBounce.Clear();
+
+        foreach (string id in savedIds)
+        {
+            if (string.IsNullOrEmpty(id))
+                continue;
+
+            UpgradeSO upgrade = FindUpgradeById(id);
+
+            if (upgrade == null)
+            {
+                Debug.LogWarning(
+                    "[UpdateManager] Upgrade not found: " + id
+                );
+
+                continue;
+            }
+
+            if (!purchasedUpgrades.Contains(upgrade))
+                purchasedUpgrades.Add(upgrade);
+        }
+
+        Debug.Log(
+            "[UpdateManager] Restored " +
+            purchasedUpgrades.Count +
+            " purchased upgrades."
+        );
+
+        // Apply upgrades to the player if already registered.
+        if (currentUnit != null)
+        {
+            ApplyStoredUnitUpgrades();
+            ApplyStoredCharacterUpgrades();
+            ApplyPlayerRingUpgrades();
+        }
+
+        // Apply upgrades to registered combat units.
+        foreach (UpgradeableCombatUnit unit in combatUnits)
+        {
+            if (unit != null)
+                ApplyStoredCombatUnitUpgrades(unit);
+        }
+    }
+
+    // =====================================================
+    // FIND UPGRADE ASSET
+    // =====================================================
+
+    private UpgradeSO FindUpgradeById(string id)
+    {
+        UpgradeSO[] allUpgrades =
+            Resources.LoadAll<UpgradeSO>("");
+
+        foreach (UpgradeSO upgrade in allUpgrades)
+        {
+            if (upgrade == null)
+                continue;
+
+            if (upgrade.name == id)
+                return upgrade;
+        }
+
+        return null;
+    }
+
+
 }

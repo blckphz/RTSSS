@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using TMPro;
 using System.Collections;
@@ -32,10 +33,15 @@ public class squadsetter : MonoBehaviour
     private SpriteRenderer petspriterenderer;
 
     private Vector3 originalContainerScale = Vector3.one;
+
     private Coroutine popCoroutine;
 
 
-    void Start()
+    // ============================================================
+    // START
+    // ============================================================
+
+    private void Start()
     {
         if (PlayerWorld != null)
         {
@@ -55,24 +61,65 @@ public class squadsetter : MonoBehaviour
                 popTargetTransform.localScale;
         }
 
-        // Listen for pet name changes
+        // Listen for pet name changes.
         if (petNameInputField != null)
         {
             petNameInputField.onValueChanged.AddListener(ChangePetName);
         }
 
+        // Initialize squad selection.
         if (availablesquads != null &&
             availablesquads.Length > 0)
         {
             currentSquadIndex = 0;
             RefreshGrid();
         }
+        else
+        {
+            Debug.LogWarning(
+                "[squadsetter] No available squads assigned!"
+            );
+        }
     }
 
 
+    // ============================================================
+    // SET CHARACTER / CONFIRM SQUAD
+    // ============================================================
+
     public void SetChar()
     {
-        mmcs.selectedSquad = selectedSquad;
+        if (selectedSquad == null)
+        {
+            Debug.LogError(
+                "[squadsetter] Cannot start. No squad selected!"
+            );
+
+            return;
+        }
+
+        // Update main menu selector.
+        if (mmcs != null)
+        {
+            mmcs.selectedSquad = selectedSquad;
+        }
+
+        // IMPORTANT:
+        // Save selected squad into persistent GameSession.
+        if (GameSession.Instance == null)
+        {
+            Debug.LogError(
+                "[squadsetter] GameSession Instance does not exist!"
+            );
+
+            return;
+        }
+
+        GameSession.Instance.SetSelectedSquad(selectedSquad);
+
+        Debug.Log(
+            "[squadsetter] Squad confirmed: " + selectedSquad.name
+        );
     }
 
 
@@ -117,6 +164,7 @@ public class squadsetter : MonoBehaviour
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.5f, 0.1f);
+
         TriggerPopEffect();
     }
 
@@ -135,28 +183,38 @@ public class squadsetter : MonoBehaviour
 
         currentSquadIndex =
             (currentSquadIndex - 1 +
-             availablesquads.Length) %
+            availablesquads.Length) %
             availablesquads.Length;
 
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.3f, 0.1f);
+
         TriggerPopEffect();
     }
 
 
     // ============================================================
-    // REFRESH
+    // REFRESH GRID
     // ============================================================
 
     private void RefreshGrid()
     {
+        if (availablesquads == null ||
+            availablesquads.Length == 0)
+        {
+            return;
+        }
+
         selectedSquad =
             availablesquads[currentSquadIndex];
 
         if (selectedSquad == null)
         {
-            Debug.LogWarning("Selected squad is NULL.");
+            Debug.LogWarning(
+                "[squadsetter] Selected squad is NULL."
+            );
+
             return;
         }
 
@@ -164,7 +222,7 @@ public class squadsetter : MonoBehaviour
             selectedSquad.squadMembers.Length < 2)
         {
             Debug.LogWarning(
-                "Selected squad needs at least 2 members."
+                "[squadsetter] Squad needs at least 2 members."
             );
 
             return;
@@ -179,7 +237,7 @@ public class squadsetter : MonoBehaviour
         if (firstCharacter == null)
         {
             Debug.LogWarning(
-                "First character in squad is NULL."
+                "[squadsetter] First character is NULL."
             );
 
             return;
@@ -188,14 +246,14 @@ public class squadsetter : MonoBehaviour
         if (firstCharacterPet == null)
         {
             Debug.LogWarning(
-                "Pet in squad is NULL."
+                "[squadsetter] Pet is NULL."
             );
 
             return;
         }
 
 
-        // Player sprite
+        // Player sprite.
         if (playerSpriteRenderer != null)
         {
             playerSpriteRenderer.sprite =
@@ -203,7 +261,7 @@ public class squadsetter : MonoBehaviour
         }
 
 
-        // Pet sprite
+        // Pet sprite.
         if (petspriterenderer != null)
         {
             petspriterenderer.sprite =
@@ -211,7 +269,7 @@ public class squadsetter : MonoBehaviour
         }
 
 
-        // Player name
+        // Player name.
         if (characterNameText != null)
         {
             characterNameText.text =
@@ -219,13 +277,17 @@ public class squadsetter : MonoBehaviour
         }
 
 
-        // Pet name input
+        // Pet name input.
         if (petNameInputField != null)
         {
             petNameInputField.SetTextWithoutNotify(
                 firstCharacterPet.characterName
             );
         }
+
+        Debug.Log(
+            "[squadsetter] Displaying squad: " + selectedSquad.name
+        );
     }
 
 
@@ -243,26 +305,26 @@ public class squadsetter : MonoBehaviour
             StopCoroutine(popCoroutine);
         }
 
-        popCoroutine =
-            StartCoroutine(PopRoutine());
+        popCoroutine = StartCoroutine(PopRoutine());
     }
 
 
     private IEnumerator PopRoutine()
     {
         float elapsed = 0f;
+
         float halfDuration = popDuration * 0.5f;
 
         Vector3 peakScale =
-            originalContainerScale *
-            popScaleMultiplier;
+            originalContainerScale * popScaleMultiplier;
 
+
+        // Scale up.
         while (elapsed < halfDuration)
         {
             elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                elapsed / halfDuration;
+            float t = elapsed / halfDuration;
 
             popTargetTransform.localScale =
                 Vector3.Lerp(
@@ -273,15 +335,17 @@ public class squadsetter : MonoBehaviour
 
             yield return null;
         }
+
 
         elapsed = 0f;
 
+
+        // Scale down.
         while (elapsed < halfDuration)
         {
             elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                elapsed / halfDuration;
+            float t = elapsed / halfDuration;
 
             popTargetTransform.localScale =
                 Vector3.Lerp(
@@ -292,10 +356,24 @@ public class squadsetter : MonoBehaviour
 
             yield return null;
         }
+
 
         popTargetTransform.localScale =
             originalContainerScale;
 
         popCoroutine = null;
+    }
+
+
+    // ============================================================
+    // CLEANUP
+    // ============================================================
+
+    private void OnDestroy()
+    {
+        if (petNameInputField != null)
+        {
+            petNameInputField.onValueChanged.RemoveListener(ChangePetName);
+        }
     }
 }

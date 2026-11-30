@@ -28,9 +28,6 @@ public class LevelNode
         Row = row;
         Column = column;
         Encounter = encounter;
-
-        IsCompleted = false;
-        IsUnlocked = false;
     }
 }
 
@@ -50,26 +47,15 @@ public class LevelMapManager : MonoBehaviour
     [Header("Default Node Icon")]
     [SerializeField] private Sprite defaultNodeIcon;
 
-    [Header("Start")]
+    [Header("Encounters")]
     [SerializeField] private EncounterDefinition startEncounter;
-
-    [Header("Normal Encounters")]
-    [SerializeField]
-    private List<EncounterDefinition> normalEncounters =
-        new List<EncounterDefinition>();
-
-    [Header("Elite Encounters")]
-    [SerializeField]
-    private List<EncounterDefinition> eliteEncounters =
-        new List<EncounterDefinition>();
-
-    [Header("Boss")]
+    [SerializeField] private List<EncounterDefinition> normalEncounters = new List<EncounterDefinition>();
+    [SerializeField] private List<EncounterDefinition> eliteEncounters = new List<EncounterDefinition>();
     [SerializeField] private EncounterDefinition bossEncounter;
 
     [Header("Encounter Selection")]
     [Range(0f, 1f)]
     [SerializeField] private float eliteChance = 0.2f;
-
     [SerializeField] private bool allowEncounterRepeats = true;
 
     [Header("Map Settings")]
@@ -85,7 +71,7 @@ public class LevelMapManager : MonoBehaviour
 
     [Header("2D World Spacing")]
     [SerializeField] private float horizontalSpacing = 2.5f;
-    [SerializeField] private float verticalSpacing = 2.0f;
+    [SerializeField] private float verticalSpacing = 2f;
     [SerializeField] private float spawnWidthOffset = 0f;
 
     [Header("Image Connection Settings")]
@@ -106,23 +92,31 @@ public class LevelMapManager : MonoBehaviour
     [SerializeField] private UpgradeChoiceUI upgradeChoiceUI;
     [SerializeField] private VictoryManager victoryManager;
 
-    private List<List<LevelNode>> mapNodes =
-        new List<List<LevelNode>>();
+    [Header("Squad Save / Load")]
+    [SerializeField] private SquadSO[] availableSquads;
 
-    private List<Image> linePool =
-        new List<Image>();
+    private readonly List<List<LevelNode>> mapNodes = new List<List<LevelNode>>();
+    private readonly List<Image> linePool = new List<Image>();
 
     private LevelNode currentNode;
-
     private bool mapGenerated;
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Start()
     {
-        GenerateMap();
+        GameSession session = GameSession.Instance;
+
+        if (session != null &&
+            session.NewRunPending &&
+            !session.IsLoadingSavedRun)
+        {
+            if (UpdateManager.Instance != null)
+                UpdateManager.Instance.BeginNewRun();
+
+            GenerateMap();
+            return;
+        }
+
+        LoadMapOrGenerate();
     }
 
     private void OnEnable()
@@ -135,9 +129,15 @@ public class LevelMapManager : MonoBehaviour
         EncounterManager.OnEncounterVictory -= HandleEncounterVictory;
     }
 
-    // ============================================================
+    // LOAD OR GENERATE
+
+    private void LoadMapOrGenerate()
+    {
+        if (!LoadMap())
+            GenerateMap();
+    }
+
     // MAP GENERATION
-    // ============================================================
 
     [ContextMenu("Regenerate Map")]
     public void GenerateMap()
@@ -155,35 +155,21 @@ public class LevelMapManager : MonoBehaviour
         mapGenerated = true;
 
         ShowMap();
+        SaveMap();
+
+        if (GameSession.Instance != null &&
+            GameSession.Instance.NewRunPending &&
+            !GameSession.Instance.IsLoadingSavedRun)
+        {
+            GameSession.Instance.StartingUpgradesComplete();
+        }
     }
 
     private bool ValidateMapSettings()
     {
-        bool valid = true;
-
-        if (iconPrefab == null)
-        {
-            Debug.LogError("[LevelMapManager] Icon Prefab is missing!", this);
-            valid = false;
-        }
-
-        if (linePrefab == null)
-        {
-            Debug.LogError("[LevelMapManager] Line Prefab is missing!", this);
-            valid = false;
-        }
-
-        if (iconParent == null)
-        {
-            Debug.LogError("[LevelMapManager] Icon Parent is missing!", this);
-            valid = false;
-        }
-
-        if (lineParent == null)
-        {
-            Debug.LogError("[LevelMapManager] Line Parent is missing!", this);
-            valid = false;
-        }
+        if (iconPrefab == null || linePrefab == null ||
+            iconParent == null || lineParent == null)
+            return false;
 
         rows = Mathf.Max(2, rows);
         minNodesPerRow = Mathf.Max(1, minNodesPerRow);
@@ -191,39 +177,24 @@ public class LevelMapManager : MonoBehaviour
 
         lineWidth = Mathf.Max(0.001f, lineWidth);
         lineEndPadding = Mathf.Max(0f, lineEndPadding);
-
         minNodeDistance = Mathf.Max(0f, minNodeDistance);
         maxPositionAttempts = Mathf.Max(1, maxPositionAttempts);
 
-        return valid;
+        return true;
     }
-
-    // ============================================================
-    // SPAWN NODES
-    // ============================================================
 
     private void SpawnNodes()
     {
-        Vector2 baseOrigin =
-            transform.position + Vector3.up * spawnHeightOffset;
+        Vector2 baseOrigin = (Vector2)transform.position +
+                             Vector2.up * spawnHeightOffset;
 
         for (int row = 0; row < rows; row++)
         {
             List<LevelNode> currentRow = new List<LevelNode>();
 
-            int countInRow;
-
-            if (row == 0 || row == rows - 1)
-            {
-                countInRow = 1;
-            }
-            else
-            {
-                countInRow = Random.Range(
-                    minNodesPerRow,
-                    maxNodesPerRow + 1
-                );
-            }
+            int countInRow = row == 0 || row == rows - 1
+                ? 1
+                : Random.Range(minNodesPerRow, maxNodesPerRow + 1);
 
             for (int column = 0; column < countInRow; column++)
             {
@@ -235,48 +206,76 @@ public class LevelMapManager : MonoBehaviour
                     currentRow
                 );
 
-                EncounterDefinition encounter =
-                    GetEncounterForNode(row, column);
+                EncounterDefinition encounter = GetEncounterForNode(row);
 
-                GameObject icon = Instantiate(
-                    iconPrefab,
-                    position,
-                    Quaternion.identity,
-                    iconParent
-                );
-
-                icon.name = GetNodeName(row, column, encounter);
-
-                SetNodeIconSprite(icon, encounter);
-
-                IconBehav iconBehaviour =
-                    icon.GetComponent<IconBehav>();
-
-                if (iconBehaviour == null)
-                    iconBehaviour = icon.AddComponent<IconBehav>();
-
-                iconBehaviour.SetMapManager(this);
-                iconBehaviour.SetEncounter(encounter);
-                iconBehaviour.SetNodeState(false, false);
-
-                LevelNode node = new LevelNode(
-                    icon.transform,
-                    position,
+                LevelNode node = CreateNode(
                     row,
                     column,
-                    encounter
+                    position,
+                    encounter,
+                    false,
+                    false
                 );
 
-                currentRow.Add(node);
+                if (node != null)
+                    currentRow.Add(node);
             }
 
             mapNodes.Add(currentRow);
         }
     }
 
-    // ============================================================
-    // MINIMUM NODE DISTANCE
-    // ============================================================
+    private LevelNode CreateNode(
+        int row,
+        int column,
+        Vector2 position,
+        EncounterDefinition encounter,
+        bool isUnlocked,
+        bool isCompleted)
+    {
+        if (iconPrefab == null || iconParent == null)
+            return null;
+
+        GameObject icon = Instantiate(
+            iconPrefab,
+            position,
+            Quaternion.identity,
+            iconParent
+        );
+
+        if (icon == null)
+            return null;
+
+        icon.name = GetNodeName(row, column, encounter);
+
+        SetNodeIconSprite(icon, encounter);
+
+        IconBehav behaviour = icon.GetComponent<IconBehav>();
+
+        if (behaviour == null)
+            behaviour = icon.AddComponent<IconBehav>();
+
+        behaviour.SetMapManager(this);
+        behaviour.SetEncounter(encounter);
+        behaviour.SetNodeState(isUnlocked, isCompleted);
+
+        LevelNode node = new LevelNode(
+            icon.transform,
+            position,
+            row,
+            column,
+            encounter
+        );
+
+        node.IsUnlocked = isUnlocked;
+        node.IsCompleted = isCompleted;
+
+        UpdateIconState(node);
+
+        return node;
+    }
+
+    // NODE POSITIONING
 
     private Vector2 GetValidNodePosition(
         Vector2 baseOrigin,
@@ -285,101 +284,57 @@ public class LevelMapManager : MonoBehaviour
         int countInRow,
         List<LevelNode> currentRow)
     {
-        float x =
-            (column - (countInRow - 1) / 2f) *
-            horizontalSpacing;
-
+        float x = (column - (countInRow - 1) / 2f) * horizontalSpacing;
         x += spawnWidthOffset;
 
         float y = row * verticalSpacing;
 
         Vector2 position = baseOrigin + new Vector2(x, y);
 
-        // Start and boss nodes keep their fixed positions.
         if (row == 0 || row == rows - 1)
             return position;
 
-        // Try multiple random positions until minimum distance is met.
         for (int attempt = 0; attempt < maxPositionAttempts; attempt++)
         {
-            float randomX = Random.Range(
-                -maxRandomOffset,
-                maxRandomOffset
-            );
-
-            float randomY = Random.Range(
-                -maxRandomOffset / 2f,
-                maxRandomOffset / 2f
-            );
-
             position = baseOrigin + new Vector2(
-                x + randomX,
-                y + randomY
+                x + Random.Range(-maxRandomOffset, maxRandomOffset),
+                y + Random.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f)
             );
 
-            bool validPosition = true;
-
-            // Check all previously spawned rows.
-            foreach (List<LevelNode> existingRow in mapNodes)
-            {
-                foreach (LevelNode existingNode in existingRow)
-                {
-                    if (existingNode == null)
-                        continue;
-
-                    float distance = Vector2.Distance(
-                        position,
-                        existingNode.Position
-                    );
-
-                    if (distance < minNodeDistance)
-                    {
-                        validPosition = false;
-                        break;
-                    }
-                }
-
-                if (!validPosition)
-                    break;
-            }
-
-            // Check nodes already spawned in the current row.
-            if (validPosition)
-            {
-                foreach (LevelNode existingNode in currentRow)
-                {
-                    if (existingNode == null)
-                        continue;
-
-                    float distance = Vector2.Distance(
-                        position,
-                        existingNode.Position
-                    );
-
-                    if (distance < minNodeDistance)
-                    {
-                        validPosition = false;
-                        break;
-                    }
-                }
-            }
-
-            if (validPosition)
+            if (IsPositionValid(position, currentRow))
                 return position;
         }
-
-        Debug.LogWarning(
-            $"[LevelMapManager] Could not find a valid position for Row {row}, Column {column}. " +
-            "Consider increasing spacing or maxPositionAttempts.",
-            this
-        );
 
         return position;
     }
 
-    // ============================================================
+    private bool IsPositionValid(
+        Vector2 position,
+        List<LevelNode> currentRow)
+    {
+        float minDistanceSqr = minNodeDistance * minNodeDistance;
+
+        foreach (List<LevelNode> row in mapNodes)
+        {
+            foreach (LevelNode node in row)
+            {
+                if (node != null &&
+                    (position - node.Position).sqrMagnitude < minDistanceSqr)
+                    return false;
+            }
+        }
+
+        foreach (LevelNode node in currentRow)
+        {
+            if (node != null &&
+                (position - node.Position).sqrMagnitude < minDistanceSqr)
+                return false;
+        }
+
+        return true;
+    }
+
     // NODE ICON
-    // ============================================================
 
     private void SetNodeIconSprite(
         GameObject iconObject,
@@ -396,22 +351,18 @@ public class LevelMapManager : MonoBehaviour
         if (image == null)
             return;
 
-        Sprite spriteToUse = defaultNodeIcon;
+        Sprite sprite = defaultNodeIcon;
 
         if (encounter != null && encounter.mapNodeIcon != null)
-            spriteToUse = encounter.mapNodeIcon;
+            sprite = encounter.mapNodeIcon;
 
-        if (spriteToUse != null)
-            image.sprite = spriteToUse;
+        if (sprite != null)
+            image.sprite = sprite;
     }
 
-    // ============================================================
     // ENCOUNTER SELECTION
-    // ============================================================
 
-    private EncounterDefinition GetEncounterForNode(
-        int row,
-        int column)
+    private EncounterDefinition GetEncounterForNode(int row)
     {
         if (row == 0)
             return startEncounter;
@@ -419,13 +370,10 @@ public class LevelMapManager : MonoBehaviour
         if (row == rows - 1)
             return bossEncounter;
 
-        bool chooseElite = Random.value < eliteChance;
-
-        if (chooseElite && eliteEncounters != null &&
+        if (Random.value < eliteChance &&
+            eliteEncounters != null &&
             eliteEncounters.Count > 0)
-        {
             return GetRandomEncounter(eliteEncounters);
-        }
 
         if (normalEncounters != null && normalEncounters.Count > 0)
             return GetRandomEncounter(normalEncounters);
@@ -443,30 +391,22 @@ public class LevelMapManager : MonoBehaviour
             return null;
 
         if (allowEncounterRepeats)
-        {
             return pool[Random.Range(0, pool.Count)];
-        }
 
-        List<EncounterDefinition> unused =
-            new List<EncounterDefinition>();
+        List<EncounterDefinition> unused = new List<EncounterDefinition>();
 
         foreach (EncounterDefinition candidate in pool)
         {
-            if (candidate == null)
-                continue;
-
-            if (!IsEncounterAlreadyUsed(candidate))
+            if (candidate != null && !IsEncounterAlreadyUsed(candidate))
                 unused.Add(candidate);
         }
 
-        if (unused.Count > 0)
-            return unused[Random.Range(0, unused.Count)];
-
-        return pool[Random.Range(0, pool.Count)];
+        return unused.Count > 0
+            ? unused[Random.Range(0, unused.Count)]
+            : pool[Random.Range(0, pool.Count)];
     }
 
-    private bool IsEncounterAlreadyUsed(
-        EncounterDefinition encounter)
+    private bool IsEncounterAlreadyUsed(EncounterDefinition encounter)
     {
         foreach (List<LevelNode> row in mapNodes)
         {
@@ -485,17 +425,243 @@ public class LevelMapManager : MonoBehaviour
         int column,
         EncounterDefinition encounter)
     {
-        if (encounter == null)
-        {
-            return $"LevelNode_Row{row}_Column{column}_NO_ENCOUNTER";
-        }
+        string encounterName = encounter != null
+            ? encounter.encounterName
+            : "NO_ENCOUNTER";
 
-        return $"LevelNode_Row{row}_Column{column}_{encounter.encounterName}";
+        return $"LevelNode_Row{row}_Column{column}_{encounterName}";
     }
 
-    // ============================================================
+    private EncounterDefinition FindEncounterByName(string encounterName)
+    {
+        if (string.IsNullOrEmpty(encounterName))
+            return null;
+
+        if (startEncounter != null &&
+            startEncounter.encounterName == encounterName)
+            return startEncounter;
+
+        if (bossEncounter != null &&
+            bossEncounter.encounterName == encounterName)
+            return bossEncounter;
+
+        foreach (EncounterDefinition encounter in normalEncounters)
+        {
+            if (encounter != null &&
+                encounter.encounterName == encounterName)
+                return encounter;
+        }
+
+        foreach (EncounterDefinition encounter in eliteEncounters)
+        {
+            if (encounter != null &&
+                encounter.encounterName == encounterName)
+                return encounter;
+        }
+
+        return null;
+    }
+
+    // SQUAD SAVE / LOAD
+
+    private string GetSelectedSquadId()
+    {
+        if (GameSession.Instance == null)
+            return "";
+
+        SquadSO squad = GameSession.Instance.GetSelectedSquad();
+
+        return squad != null ? squad.squadId : "";
+    }
+
+    private void RestoreSelectedSquad(string squadId)
+    {
+        if (string.IsNullOrEmpty(squadId) ||
+            availableSquads == null ||
+            GameSession.Instance == null)
+            return;
+
+        foreach (SquadSO squad in availableSquads)
+        {
+            if (squad != null && squad.squadId == squadId)
+            {
+                GameSession.Instance.RestoreSelectedSquad(squad);
+                return;
+            }
+        }
+    }
+
+    // SAVE MAP
+
+    public void SaveMap()
+    {
+        if (GameSaverScript.Instance == null)
+            return;
+
+        GameSaveData saveData = new GameSaveData();
+        saveData.selectedSquadId = GetSelectedSquadId();
+
+        Dictionary<LevelNode, int> nodeIndices =
+            new Dictionary<LevelNode, int>();
+
+        List<LevelNode> allNodes = new List<LevelNode>();
+
+        foreach (List<LevelNode> row in mapNodes)
+        {
+            foreach (LevelNode node in row)
+            {
+                if (node == null)
+                    continue;
+
+                nodeIndices[node] = allNodes.Count;
+                allNodes.Add(node);
+            }
+        }
+
+        foreach (LevelNode node in allNodes)
+        {
+            SavedNode savedNode = new SavedNode
+            {
+                row = node.Row,
+                column = node.Column,
+                x = node.Position.x,
+                y = node.Position.y,
+                encounterName = node.Encounter != null
+                    ? node.Encounter.encounterName
+                    : "",
+                isUnlocked = node.IsUnlocked,
+                isCompleted = node.IsCompleted,
+                nextNodes = new List<int>()
+            };
+
+            foreach (LevelNode nextNode in node.NextNodes)
+            {
+                if (nextNode != null &&
+                    nodeIndices.TryGetValue(nextNode, out int index))
+                    savedNode.nextNodes.Add(index);
+            }
+
+            saveData.nodes.Add(savedNode);
+        }
+
+        GameSaveData previousSave = GameSaverScript.Instance.LoadGame();
+
+        if (UpdateManager.Instance != null)
+        {
+            saveData.purchasedUpgradeIds =
+                UpdateManager.Instance.GetPurchasedUpgradeIds();
+        }
+        else if (previousSave != null &&
+                 previousSave.purchasedUpgradeIds != null)
+        {
+            saveData.purchasedUpgradeIds =
+                new List<string>(previousSave.purchasedUpgradeIds);
+        }
+
+        if (saveData.purchasedUpgradeIds == null)
+            saveData.purchasedUpgradeIds = new List<string>();
+
+        GameSaverScript.Instance.SaveGame(saveData);
+    }
+
+    // LOAD MAP
+
+    public bool LoadMap()
+    {
+        if (GameSaverScript.Instance == null)
+            return false;
+
+        GameSaveData data = GameSaverScript.Instance.LoadGame();
+
+        if (data == null || data.nodes == null || data.nodes.Count == 0)
+            return false;
+
+        RestoreSelectedSquad(data.selectedSquadId);
+
+        ClearMap();
+
+        int maxRow = 0;
+
+        foreach (SavedNode savedNode in data.nodes)
+        {
+            if (savedNode != null)
+                maxRow = Mathf.Max(maxRow, savedNode.row);
+        }
+
+        for (int i = 0; i <= maxRow; i++)
+            mapNodes.Add(new List<LevelNode>());
+
+        LevelNode[] loadedNodes = new LevelNode[data.nodes.Count];
+
+        for (int i = 0; i < data.nodes.Count; i++)
+        {
+            SavedNode savedNode = data.nodes[i];
+
+            if (savedNode == null ||
+                savedNode.row < 0 ||
+                savedNode.row >= mapNodes.Count)
+                continue;
+
+            EncounterDefinition encounter =
+                FindEncounterByName(savedNode.encounterName);
+
+            LevelNode node = CreateNode(
+                savedNode.row,
+                savedNode.column,
+                new Vector2(savedNode.x, savedNode.y),
+                encounter,
+                savedNode.isUnlocked,
+                savedNode.isCompleted
+            );
+
+            if (node == null)
+                continue;
+
+            loadedNodes[i] = node;
+            mapNodes[savedNode.row].Add(node);
+        }
+
+        foreach (List<LevelNode> row in mapNodes)
+            row.Sort((a, b) => a.Column.CompareTo(b.Column));
+
+        for (int i = 0; i < data.nodes.Count; i++)
+        {
+            SavedNode savedNode = data.nodes[i];
+
+            if (savedNode == null ||
+                loadedNodes[i] == null ||
+                savedNode.nextNodes == null)
+                continue;
+
+            foreach (int nextIndex in savedNode.nextNodes)
+            {
+                if (nextIndex >= 0 &&
+                    nextIndex < loadedNodes.Length)
+                    AddConnection(loadedNodes[i], loadedNodes[nextIndex]);
+            }
+        }
+
+        DrawLines2D();
+
+        mapGenerated = true;
+        currentNode = null;
+
+        ShowMap();
+
+        if (UpdateManager.Instance != null)
+        {
+            UpdateManager.Instance.RestorePurchasedUpgrades(
+                data.purchasedUpgradeIds ?? new List<string>()
+            );
+        }
+
+        if (GameSession.Instance != null)
+            GameSession.Instance.FinishLoadingSavedRun();
+
+        return true;
+    }
+
     // PATH GENERATION
-    // ============================================================
 
     private void GeneratePaths()
     {
@@ -507,24 +673,15 @@ public class LevelMapManager : MonoBehaviour
             List<LevelNode> current = mapNodes[row];
             List<LevelNode> next = mapNodes[row + 1];
 
+            if (current.Count == 0 || next.Count == 0)
+                continue;
+
             for (int i = 0; i < current.Count; i++)
             {
-                LevelNode node = current[i];
+                int targetIndex = GetPrimaryTargetIndex(
+                    i, current.Count, next.Count);
 
-                float ratio =
-                    (float)i / Mathf.Max(1, current.Count - 1);
-
-                int targetIndex = Mathf.RoundToInt(
-                    ratio * (next.Count - 1)
-                );
-
-                targetIndex = Mathf.Clamp(
-                    targetIndex,
-                    0,
-                    next.Count - 1
-                );
-
-                AddConnection(node, next[targetIndex]);
+                AddConnection(current[i], next[targetIndex]);
             }
         }
 
@@ -533,18 +690,16 @@ public class LevelMapManager : MonoBehaviour
             List<LevelNode> current = mapNodes[row];
             List<LevelNode> next = mapNodes[row + 1];
 
+            if (current.Count == 0 || next.Count < 2)
+                continue;
+
             for (int i = 0; i < current.Count; i++)
             {
-                LevelNode node = current[i];
-
                 if (Random.value > 0.5f)
                     continue;
 
                 int mainTarget = GetPrimaryTargetIndex(
-                    i,
-                    current.Count,
-                    next.Count
-                );
+                    i, current.Count, next.Count);
 
                 int direction = Random.value > 0.5f ? 1 : -1;
                 int extraIndex = mainTarget + direction;
@@ -557,16 +712,14 @@ public class LevelMapManager : MonoBehaviour
 
                 LevelNode extraTarget = next[extraIndex];
 
-                if (node.NextNodes.Contains(extraTarget))
+                if (current[i].NextNodes.Contains(extraTarget))
                     continue;
 
                 bool causesCross = false;
 
                 if (i > 0)
                 {
-                    LevelNode previous = current[i - 1];
-
-                    foreach (LevelNode previousTarget in previous.NextNodes)
+                    foreach (LevelNode previousTarget in current[i - 1].NextNodes)
                     {
                         if (previousTarget.Column > extraTarget.Column)
                         {
@@ -577,7 +730,7 @@ public class LevelMapManager : MonoBehaviour
                 }
 
                 if (!causesCross)
-                    AddConnection(node, extraTarget);
+                    AddConnection(current[i], extraTarget);
             }
         }
 
@@ -604,22 +757,20 @@ public class LevelMapManager : MonoBehaviour
         int currentCount,
         int nextCount)
     {
-        float ratio =
-            (float)currentIndex / Mathf.Max(1, currentCount - 1);
+        float ratio = (float)currentIndex /
+                      Mathf.Max(1, currentCount - 1);
 
-        int targetIndex = Mathf.RoundToInt(
-            ratio * (nextCount - 1)
+        return Mathf.Clamp(
+            Mathf.RoundToInt(ratio * (nextCount - 1)),
+            0,
+            nextCount - 1
         );
-
-        return Mathf.Clamp(targetIndex, 0, nextCount - 1);
     }
 
     private void AddConnection(LevelNode from, LevelNode to)
     {
-        if (from == null || to == null)
-            return;
-
-        if (!from.NextNodes.Contains(to))
+        if (from != null && to != null &&
+            !from.NextNodes.Contains(to))
             from.NextNodes.Add(to);
     }
 
@@ -629,16 +780,14 @@ public class LevelMapManager : MonoBehaviour
     {
         foreach (LevelNode node in previousRow)
         {
-            if (node.NextNodes.Contains(target))
+            if (node != null && node.NextNodes.Contains(target))
                 return true;
         }
 
         return false;
     }
 
-    // ============================================================
     // LINE DRAWING
-    // ============================================================
 
     private void DrawLines2D()
     {
@@ -654,20 +803,18 @@ public class LevelMapManager : MonoBehaviour
         {
             foreach (LevelNode node in row)
             {
+                if (node == null)
+                    continue;
+
                 foreach (LevelNode nextNode in node.NextNodes)
                 {
-                    Image line = GetOrCreateLine(lineIndex++);
-
-                    if (line == null)
+                    if (nextNode == null)
                         continue;
 
-                    SetupLineImage(
-                        line,
-                        node.Position,
-                        nextNode.Position
-                    );
+                    Image line = GetOrCreateLine(lineIndex++);
 
-                    line.gameObject.SetActive(true);
+                    if (line != null)
+                        SetupLineImage(line, node.Position, nextNode.Position);
                 }
             }
         }
@@ -683,9 +830,6 @@ public class LevelMapManager : MonoBehaviour
 
         RectTransform rect = line.rectTransform;
 
-        if (rect == null)
-            return;
-
         Vector2 direction = end - start;
         float distance = direction.magnitude;
 
@@ -695,13 +839,10 @@ public class LevelMapManager : MonoBehaviour
             return;
         }
 
-        Vector2 normalizedDirection = direction.normalized;
+        Vector2 normalizedDirection = direction / distance;
 
-        Vector2 paddedStart =
-            start + normalizedDirection * lineEndPadding;
-
-        Vector2 paddedEnd =
-            end - normalizedDirection * lineEndPadding;
+        Vector2 paddedStart = start + normalizedDirection * lineEndPadding;
+        Vector2 paddedEnd = end - normalizedDirection * lineEndPadding;
 
         Vector2 finalDirection = paddedEnd - paddedStart;
         float finalDistance = finalDirection.magnitude;
@@ -730,7 +871,6 @@ public class LevelMapManager : MonoBehaviour
         ) * Mathf.Rad2Deg;
 
         rect.rotation = Quaternion.Euler(0f, 0f, angle);
-
         line.gameObject.SetActive(true);
     }
 
@@ -738,6 +878,9 @@ public class LevelMapManager : MonoBehaviour
     {
         if (index < linePool.Count)
             return linePool[index];
+
+        if (linePrefab == null || lineParent == null)
+            return null;
 
         GameObject obj = Instantiate(linePrefab, lineParent);
 
@@ -758,16 +901,12 @@ public class LevelMapManager : MonoBehaviour
         return image;
     }
 
-    // ============================================================
     // START NODE
-    // ============================================================
 
     private void UnlockStartNode()
     {
-        if (mapNodes.Count == 0 || mapNodes[0].Count == 0)
-            return;
-
-        UnlockNode(mapNodes[0][0]);
+        if (mapNodes.Count > 0 && mapNodes[0].Count > 0)
+            UnlockNode(mapNodes[0][0]);
     }
 
     private void UnlockNode(LevelNode node)
@@ -779,9 +918,7 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(node);
     }
 
-    // ============================================================
-    // SELECT CURRENT NODE
-    // ============================================================
+    // NODE SELECTION
 
     public void SetCurrentNode(IconBehav icon)
     {
@@ -790,40 +927,50 @@ public class LevelMapManager : MonoBehaviour
 
         LevelNode node = FindNode(icon.transform);
 
-        if (node == null)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] Could not find clicked IconBehav in map nodes.",
-                this
-            );
+        if (!IsNodeSelectable(node))
             return;
-        }
-
-        if (!node.IsUnlocked || node.IsCompleted)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] Tried to select a locked or completed node.",
-                this
-            );
-            return;
-        }
-
-        if (node.Encounter == null)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] Selected node has no encounter.",
-                this
-            );
-            return;
-        }
 
         SelectRoute(node);
         currentNode = node;
+        SaveMap();
     }
 
-    // ============================================================
-    // ROUTE SELECTION
-    // ============================================================
+    public void HandleNodeClicked(IconBehav icon)
+    {
+        if (icon == null)
+            return;
+
+        LevelNode node = FindNode(icon.transform);
+
+        if (!IsNodeSelectable(node))
+            return;
+
+        EncounterManager encounterManager =
+            FindFirstObjectByType<EncounterManager>();
+
+        if (encounterManager == null ||
+            encounterManager.IsEncounterRunning())
+            return;
+
+        SelectRoute(node);
+        currentNode = node;
+
+        SaveMap();
+
+        if (hideMapDuringEncounter)
+            HideMap();
+
+        encounterManager.SetCurrentEncounter(node.Encounter);
+        encounterManager.StartEncounter();
+    }
+
+    private bool IsNodeSelectable(LevelNode node)
+    {
+        return node != null &&
+               node.IsUnlocked &&
+               !node.IsCompleted &&
+               node.Encounter != null;
+    }
 
     private void SelectRoute(LevelNode selectedNode)
     {
@@ -834,7 +981,9 @@ public class LevelMapManager : MonoBehaviour
         {
             foreach (LevelNode node in row)
             {
-                if (node == null || node == selectedNode || node.IsCompleted)
+                if (node == null ||
+                    node == selectedNode ||
+                    node.IsCompleted)
                     continue;
 
                 node.IsUnlocked = false;
@@ -846,57 +995,13 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(selectedNode);
     }
 
-    // ============================================================
-    // OLD DIRECT CLICK METHOD
-    // ============================================================
-
-    public void HandleNodeClicked(IconBehav icon)
-    {
-        if (icon == null)
-            return;
-
-        LevelNode node = FindNode(icon.transform);
-
-        if (node == null || !node.IsUnlocked ||
-            node.IsCompleted || node.Encounter == null)
-            return;
-
-        EncounterManager encounterManager =
-            FindFirstObjectByType<EncounterManager>();
-
-        if (encounterManager == null || encounterManager.IsEncounterRunning())
-            return;
-
-        SelectRoute(node);
-        currentNode = node;
-
-        if (hideMapDuringEncounter)
-            HideMap();
-
-        encounterManager.SetCurrentEncounter(node.Encounter);
-        encounterManager.StartEncounter();
-    }
-
-    // ============================================================
     // VICTORY AND REWARDS
-    // ============================================================
 
     private void HandleEncounterVictory(
         EncounterDefinition completedEncounter)
     {
         if (currentNode == null)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] Victory received, but currentNode is NULL!",
-                this
-            );
             return;
-        }
-
-        Debug.Log(
-            $"[LevelMapManager] Victory received for node Row {currentNode.Row}, Column {currentNode.Column}.",
-            this
-        );
 
         bool isBoss =
             currentNode.Encounter == bossEncounter ||
@@ -914,23 +1019,12 @@ public class LevelMapManager : MonoBehaviour
             victoryManager.SetContinueButtonInteractable(false);
 
         if (upgradeChoiceUI == null)
-        {
-            Debug.LogError(
-                "[LevelMapManager] UpgradeChoiceUI reference is missing!",
-                this
-            );
-
             return;
-        }
 
         if (isBoss)
-        {
             upgradeChoiceUI.ShowArtifactChoices(OnRewardSelected);
-        }
         else
-        {
             upgradeChoiceUI.ShowRingChoices(OnRewardSelected);
-        }
     }
 
     private void OnRewardSelected()
@@ -940,6 +1034,8 @@ public class LevelMapManager : MonoBehaviour
 
         if (victoryManager != null)
             victoryManager.SetContinueButtonInteractable(true);
+
+        SaveMap();
     }
 
     private void CompleteCurrentNode()
@@ -954,30 +1050,17 @@ public class LevelMapManager : MonoBehaviour
 
         UpdateIconState(completedNode);
 
-        Debug.Log(
-            $"[LevelMapManager] Completed node: Row {completedNode.Row}, Column {completedNode.Column}",
-            this
-        );
-
         foreach (LevelNode nextNode in completedNode.NextNodes)
         {
-            if (nextNode == null || nextNode.IsCompleted)
-                continue;
-
-            UnlockNode(nextNode);
-
-            Debug.Log(
-                $"[LevelMapManager] UNLOCKED next node: Row {nextNode.Row}, Column {nextNode.Column}",
-                this
-            );
+            if (nextNode != null && !nextNode.IsCompleted)
+                UnlockNode(nextNode);
         }
 
         currentNode = null;
+        SaveMap();
     }
 
-    // ============================================================
     // MAP VISIBILITY
-    // ============================================================
 
     public void HideMap()
     {
@@ -1011,30 +1094,17 @@ public class LevelMapManager : MonoBehaviour
 
     public void ToggleMap()
     {
-        if (mapCanvas != null)
-        {
-            if (mapCanvas.activeSelf)
-                HideMap();
-            else
-                ShowMap();
+        bool visible = mapCanvas != null
+            ? mapCanvas.activeSelf
+            : iconParent != null && iconParent.gameObject.activeSelf;
 
-            return;
-        }
-
-        bool currentlyVisible = true;
-
-        if (iconParent != null)
-            currentlyVisible = iconParent.gameObject.activeSelf;
-
-        if (currentlyVisible)
+        if (visible)
             HideMap();
         else
             ShowMap();
     }
 
-    // ============================================================
     // FIND NODE
-    // ============================================================
 
     private LevelNode FindNode(Transform target)
     {
@@ -1053,9 +1123,7 @@ public class LevelMapManager : MonoBehaviour
         return null;
     }
 
-    // ============================================================
     // UPDATE ICON
-    // ============================================================
 
     private void UpdateIconState(LevelNode node)
     {
@@ -1065,12 +1133,7 @@ public class LevelMapManager : MonoBehaviour
         IconBehav icon = node.Transform.GetComponent<IconBehav>();
 
         if (icon != null)
-        {
-            icon.SetNodeState(
-                node.IsUnlocked,
-                node.IsCompleted
-            );
-        }
+            icon.SetNodeState(node.IsUnlocked, node.IsCompleted);
 
         SpriteRenderer sprite =
             node.Transform.GetComponent<SpriteRenderer>();
@@ -1079,12 +1142,11 @@ public class LevelMapManager : MonoBehaviour
         {
             sprite.sortingLayerName = iconSortingLayerName;
 
-            if (node.IsCompleted)
-                sprite.sortingOrder = completedIconSortingOrder;
-            else if (node.IsUnlocked)
-                sprite.sortingOrder = unlockedIconSortingOrder;
-            else
-                sprite.sortingOrder = lockedIconSortingOrder;
+            sprite.sortingOrder = node.IsCompleted
+                ? completedIconSortingOrder
+                : node.IsUnlocked
+                    ? unlockedIconSortingOrder
+                    : lockedIconSortingOrder;
         }
 
         Image image = node.Transform.GetComponent<Image>();
@@ -1092,37 +1154,35 @@ public class LevelMapManager : MonoBehaviour
         if (image == null)
             image = node.Transform.GetComponentInChildren<Image>();
 
-        if (image != null && node.Encounter != null &&
+        if (image != null &&
+            node.Encounter != null &&
             node.Encounter.mapNodeIcon != null)
-        {
             image.sprite = node.Encounter.mapNodeIcon;
-        }
     }
 
-    // ============================================================
     // CLOSEST NODE
-    // ============================================================
 
     private LevelNode GetClosestNode(
         LevelNode target,
         List<LevelNode> pool)
     {
+        if (target == null || pool == null || pool.Count == 0)
+            return null;
+
         LevelNode closest = null;
-        float minDistance = float.MaxValue;
+        float minDistanceSqr = float.MaxValue;
 
         foreach (LevelNode candidate in pool)
         {
             if (candidate == null)
                 continue;
 
-            float distance = Vector2.Distance(
-                target.Position,
-                candidate.Position
-            );
+            float distanceSqr =
+                (target.Position - candidate.Position).sqrMagnitude;
 
-            if (distance < minDistance)
+            if (distanceSqr < minDistanceSqr)
             {
-                minDistance = distance;
+                minDistanceSqr = distanceSqr;
                 closest = candidate;
             }
         }
@@ -1130,9 +1190,7 @@ public class LevelMapManager : MonoBehaviour
         return closest;
     }
 
-    // ============================================================
     // CLEAR MAP
-    // ============================================================
 
     private void ClearMap()
     {
@@ -1158,9 +1216,7 @@ public class LevelMapManager : MonoBehaviour
         mapGenerated = false;
     }
 
-    // ============================================================
     // GETTERS
-    // ============================================================
 
     public List<List<LevelNode>> GetMapNodes()
     {
@@ -1179,13 +1235,12 @@ public class LevelMapManager : MonoBehaviour
 
     public bool IsNodeUnlocked(int row, int column)
     {
-        if (row < 0 || row >= mapNodes.Count)
+        if (row < 0 || row >= mapNodes.Count ||
+            column < 0 || column >= mapNodes[row].Count)
             return false;
 
-        if (column < 0 || column >= mapNodes[row].Count)
-            return false;
-
-        return mapNodes[row][column].IsUnlocked;
+        return mapNodes[row][column] != null &&
+               mapNodes[row][column].IsUnlocked;
     }
 
     public bool IsMapVisible()
@@ -1193,10 +1248,8 @@ public class LevelMapManager : MonoBehaviour
         if (mapCanvas != null)
             return mapCanvas.activeSelf;
 
-        if (iconParent == null)
-            return false;
-
-        return iconParent.gameObject.activeSelf;
+        return iconParent != null &&
+               iconParent.gameObject.activeSelf;
     }
 
     public void RegenerateMap()

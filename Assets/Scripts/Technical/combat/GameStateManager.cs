@@ -4,10 +4,6 @@ using UnityEngine;
 
 public class GameStateManager : MonoBehaviour
 {
-    // ============================================================
-    // GAME STATES
-    // ============================================================
-
     public enum GameState
     {
         MainMenu,
@@ -20,42 +16,19 @@ public class GameStateManager : MonoBehaviour
         GameOver
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     [Header("References")]
     [SerializeField] private EncounterManager encounterManager;
     [SerializeField] private UpgradeChoiceUI upgradeChoiceUI;
-
-    // ============================================================
-    // INITIAL STATE
-    // ============================================================
+    [SerializeField] private UpdateManager updateManager;
 
     [Header("Initial State")]
     [SerializeField] private GameState startingState = GameState.MainMenu;
 
-    // ============================================================
-    // INTERNAL STATE
-    // ============================================================
-
     private GameState currentState;
-
-    // ============================================================
-    // PUBLIC STATE
-    // ============================================================
 
     public GameState CurrentState => currentState;
 
-    // ============================================================
-    // EVENTS
-    // ============================================================
-
     public event Action<GameState> OnGameStateChanged;
-
-    // ============================================================
-    // AWAKE
-    // ============================================================
 
     private void Awake()
     {
@@ -65,25 +38,43 @@ public class GameStateManager : MonoBehaviour
         if (upgradeChoiceUI == null)
             upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
 
+        if (updateManager == null)
+            updateManager = FindFirstObjectByType<UpdateManager>();
+
         currentState = startingState;
     }
 
-    // ============================================================
-    // START
-    // ============================================================
-
     private void Start()
     {
-        if (GameSession.Instance != null &&
-            GameSession.Instance.NewRunPending)
-        {
-            ShowStartingUpgrades();
-        }
-    }
+        GameSession session = GameSession.Instance;
 
-    // ============================================================
-    // SET GAME STATE
-    // ============================================================
+        if (session == null)
+            return;
+
+        if (!session.NewRunPending)
+            return;
+
+        // A loaded game must not reset its upgrades or show starting choices.
+        if (session.IsLoadingSavedRun)
+            return;
+
+        // Reset upgrades BEFORE displaying any starting upgrade choices.
+        if (updateManager == null)
+            updateManager = FindFirstObjectByType<UpdateManager>();
+
+        if (updateManager == null)
+        {
+            Debug.LogError(
+                "[GameStateManager] UpdateManager missing. Cannot initialize new run.",
+                this
+            );
+            return;
+        }
+
+        updateManager.BeginNewRun();
+
+        ShowStartingUpgrades();
+    }
 
     public void SetGameState(GameState newState)
     {
@@ -91,13 +82,8 @@ public class GameStateManager : MonoBehaviour
             return;
 
         currentState = newState;
-
         OnGameStateChanged?.Invoke(currentState);
     }
-
-    // ============================================================
-    // STARTING UPGRADES
-    // ============================================================
 
     private void ShowStartingUpgrades()
     {
@@ -118,10 +104,6 @@ public class GameStateManager : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // STARTING UPGRADE SELECTED
-    // ============================================================
-
     private void OnStartingUpgradeSelected()
     {
         if (GameSession.Instance != null)
@@ -130,18 +112,10 @@ public class GameStateManager : MonoBehaviour
         SetGameState(GameState.Map);
     }
 
-    // ============================================================
-    // ENTER MAP
-    // ============================================================
-
     public void EnterMap()
     {
         SetGameState(GameState.Map);
     }
-
-    // ============================================================
-    // START COMBAT
-    // ============================================================
 
     public void StartCombat()
     {
@@ -166,49 +140,28 @@ public class GameStateManager : MonoBehaviour
         }
 
         SetGameState(GameState.PreparingEncounter);
-
         encounterManager.StartEncounter();
     }
-
-    // ============================================================
-    // ENCOUNTER STARTED
-    // ============================================================
 
     public void EncounterStarted()
     {
         SetGameState(GameState.Combat);
     }
 
-    // ============================================================
-    // ENCOUNTER VICTORY
-    // ============================================================
-
     public void EncounterVictory()
     {
         SetGameState(GameState.Victory);
     }
-
-    // ============================================================
-    // ENCOUNTER DEFEAT
-    // ============================================================
 
     public void EncounterDefeat()
     {
         SetGameState(GameState.Defeat);
     }
 
-    // ============================================================
-    // REWARDS
-    // ============================================================
-
     public void OpenRewards()
     {
         SetGameState(GameState.Rewards);
     }
-
-    // ============================================================
-    // GAME OVER
-    // ============================================================
 
     public void GameOver()
     {

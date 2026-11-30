@@ -1,10 +1,14 @@
-
 using UnityEngine;
 
 public abstract class UpgradeSO : ScriptableObject
 {
     [Header("Upgrade Information")]
     public string UpgradeName;
+
+    [SerializeField]
+    private string saveId;
+
+    public string SaveId => saveId;
 
     [TextArea]
     public string Description;

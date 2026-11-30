@@ -77556,7 +77556,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -9
+  m_SortingOrder: -11
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0, y: 0, z: 0}
@@ -77596,7 +77596,7 @@ TilemapCollider2D:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 32
   m_LayerOverridePriority: 0
   m_ForceSendLayers:
     serializedVersion: 2
@@ -77606,10 +77606,10 @@ TilemapCollider2D:
     m_Bits: 4294967295
   m_ContactCaptureLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 23
   m_CallbackLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 23
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_CompositeOperation: 0
@@ -122022,8 +122022,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1242, y: 1179.1234}
-  m_SizeDelta: {x: 1232.0488, y: 1678.2026}
+  m_AnchoredPosition: {x: -1242, y: 1179.121}
+  m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
 GameObject:
@@ -122836,7 +122836,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   pauseMenu: {fileID: 1696100292}
-  mainMenuSceneName: MainMenuScene
   pauseAction: {fileID: 8552009983319716431, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   speedButtonImage: {fileID: 1354021640}
   normalSpeedSprite: {fileID: -6889612621173809252, guid: 5e86e57e63fd10248b193ecd4286a4e0, type: 3}
@@ -127757,6 +127756,9 @@ MonoBehaviour:
   hideMapDuringEncounter: 1
   upgradeChoiceUI: {fileID: 0}
   victoryManager: {fileID: 0}
+  availableSquads:
+  - {fileID: 11400000, guid: ccb6c8735d5b38b46b42a6f74028dfc5, type: 2}
+  - {fileID: 11400000, guid: 00aa6aa5afefc604c9095486696d4547, type: 2}
 --- !u!114 &819778748
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -128106,8 +128108,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: 0
-  m_Size: 0.5947749
+  m_Value: -0.00000035900854
+  m_Size: 0.5946349
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -220743,7 +220745,7 @@ GameObject:
   - component: {fileID: 2033833688}
   - component: {fileID: 2033833690}
   - component: {fileID: 2033833691}
-  m_Layer: 0
+  m_Layer: 4
   m_Name: Earth
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -220759,7 +220761,7 @@ Transform:
   m_GameObject: {fileID: 2033833686}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -220812,7 +220814,7 @@ TilemapRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: -8
+  m_SortingOrder: -10
   m_MaskInteraction: 0
   m_ChunkSize: {x: 32, y: 32, z: 32}
   m_ChunkCullingBounds: {x: 0, y: 0, z: 0}
@@ -233998,7 +234000,7 @@ TilemapCollider2D:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 32
   m_LayerOverridePriority: 0
   m_ForceSendLayers:
     serializedVersion: 2
@@ -234008,10 +234010,10 @@ TilemapCollider2D:
     m_Bits: 4294967295
   m_ContactCaptureLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 23
   m_CallbackLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 23
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_CompositeOperation: 0

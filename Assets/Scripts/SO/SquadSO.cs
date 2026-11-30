@@ -1,14 +1,10 @@
 using UnityEngine;
 
-[CreateAssetMenu(
-    fileName = "SQUAD",
-    menuName = "SQUAD/NEWSQUAD"
-)]
-
-
-
+[CreateAssetMenu(fileName = "SQUAD", menuName = "SQUAD/NEWSQUAD")]
 public class SquadSO : ScriptableObject
 {
-    public CharacterSO[] squadMembers;
+    [Header("Save Settings")]
+    public string squadId;
 
+    public CharacterSO[] squadMembers;
 }
