@@ -229,6 +229,27 @@ public class ExplosionAttack : MonoBehaviour
     }
 
     // ============================================================
+    // OWNER UNIT DATA
+    // ============================================================
+
+    private UnitData GetOwnerUnitData()
+    {
+        if (owner == null)
+            return null;
+
+        UnitData unitData =
+            owner.GetComponent<UnitData>();
+
+        if (unitData == null)
+            unitData = owner.GetComponentInParent<UnitData>();
+
+        if (unitData == null)
+            unitData = owner.GetComponentInChildren<UnitData>();
+
+        return unitData;
+    }
+
+    // ============================================================
     // UPGRADE CHECK
     // ============================================================
 
@@ -237,13 +258,7 @@ public class ExplosionAttack : MonoBehaviour
         if (!applyKnockback || owner == null)
             return false;
 
-        UnitData unitData = owner.GetComponent<UnitData>();
-
-        if (unitData == null)
-            unitData = owner.GetComponentInParent<UnitData>();
-
-        if (unitData == null)
-            unitData = owner.GetComponentInChildren<UnitData>();
+        UnitData unitData = GetOwnerUnitData();
 
         if (unitData == null)
         {
@@ -576,8 +591,40 @@ public class ExplosionAttack : MonoBehaviour
             }
         }
 
+        // Damage and bomb stun artifact.
         if (targetHealth != null && tileDamage > 0)
+        {
             targetHealth.TakeDamage(tileDamage);
+
+            // Only enemies can be stunned by this artifact.
+            if (!isPlayer)
+            {
+                UnitData ownerData = GetOwnerUnitData();
+
+                if (ownerData != null &&
+                    ownerData.HasBombStunUpgrade())
+                {
+                    float stunChance =
+                        ownerData.GetBombStunChance();
+
+                    int stunDuration =
+                        ownerData.GetBombStunDuration();
+
+                    if (Random.value < stunChance)
+                    {
+                        ConditionManager.ApplyStun(
+                            target,
+                            stunDuration
+                        );
+
+                        Debug.Log(
+                            $"[ExplosionAttack] {target.name} " +
+                            $"was stunned by the bomb!"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     // ============================================================

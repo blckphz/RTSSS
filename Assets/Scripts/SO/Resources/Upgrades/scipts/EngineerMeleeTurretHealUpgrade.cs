@@ -3,7 +3,7 @@ using UnityEngine;
 
 [CreateAssetMenu(
     fileName = "EngineerMeleeTurretHealUpgrade",
-    menuName = "Upgrades/Engineer Melee Turret Heal"
+    menuName = "Upgrades/Artifacts/Rusty/Engineer Melee Turret Heal"
 )]
 public class EngineerMeleeTurretHealUpgrade : UpgradeSO
 {

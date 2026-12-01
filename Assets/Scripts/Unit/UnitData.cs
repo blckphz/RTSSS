@@ -344,4 +344,37 @@ public class UnitData : MonoBehaviour
     {
         ResetRuntimeUpgrades();
     }
+
+    private bool bombStunUpgradeUnlocked;
+
+    private float bombStunChance;
+
+    private int bombStunDuration;
+
+    public void UnlockBombStunUpgrade(
+        float chance,
+        int duration)
+    {
+        bombStunUpgradeUnlocked = true;
+
+        bombStunChance = Mathf.Clamp01(chance);
+
+        bombStunDuration = Mathf.Max(1, duration);
+    }
+
+    public bool HasBombStunUpgrade()
+    {
+        return bombStunUpgradeUnlocked;
+    }
+
+    public float GetBombStunChance()
+    {
+        return bombStunChance;
+    }
+
+    public int GetBombStunDuration()
+    {
+        return bombStunDuration;
+    }
+
 }

@@ -14,8 +14,17 @@ public class tooltipManager : MonoBehaviour
     [SerializeField] private CanvasGroup canvasGroup;
 
     [Header("Tooltip Background Padding")]
-    [SerializeField] private float backgroundPaddingX = 30f;
     [SerializeField] private float backgroundPaddingY = 20f;
+
+    [Header("Tooltip Background Width")]
+    [SerializeField] private float backgroundWidth = 320f;
+
+    [Header("Exponential Background Scaling")]
+    [SerializeField] private float backgroundSizeMultiplier = 1.05f;
+    [SerializeField] private float textLengthFactor = 1f;
+
+    [Header("Debug")]
+    [SerializeField] private bool debugMode = false;
 
     [Header("Tooltip Position")]
     [SerializeField]
@@ -199,6 +208,9 @@ public class tooltipManager : MonoBehaviour
 
     public void HideTooltip()
     {
+        if (!isShowing)
+            return;
+
         isShowing = false;
 
         if (canvasGroup != null)
@@ -206,6 +218,16 @@ public class tooltipManager : MonoBehaviour
 
         if (tooltipObject != null)
             tooltipObject.SetActive(false);
+
+        if (debugMode)
+        {
+            Debug.Log(
+                "[Tooltip] Hidden.\n" +
+                $"Previous Text: {tooltipText.text}\n" +
+                $"Frame: {Time.frameCount}",
+                this
+            );
+        }
     }
 
     private void HideTooltipImmediate()
@@ -224,6 +246,8 @@ public class tooltipManager : MonoBehaviour
 
     // =========================================================
     // UPDATE BACKGROUND SIZE
+    // X = FIXED INSPECTOR VALUE
+    // Y = EXPONENTIAL
     // =========================================================
 
     private void UpdateTooltipSize()
@@ -233,36 +257,61 @@ public class tooltipManager : MonoBehaviour
 
         tooltipText.ForceMeshUpdate();
 
-        RectTransform textRect = tooltipText.rectTransform;
-
-        // Get the actual preferred text dimensions
         Vector2 preferredSize = tooltipText.GetPreferredValues(
             tooltipText.text,
-            1000f,
+            backgroundWidth,
             1000f
         );
 
-        float width = preferredSize.x + backgroundPaddingX;
-        float height = preferredSize.y + backgroundPaddingY;
+        // X stays at the Inspector-defined width.
+        float width = backgroundWidth;
+
+        // Y starts with the preferred text height plus padding.
+        float baseHeight = preferredSize.y + backgroundPaddingY;
+
+        // Exponential growth based on character count.
+        float textFactor = tooltipText.text.Length / 50f;
+
+        float exponentialMultiplier = Mathf.Pow(
+            Mathf.Max(0.01f, backgroundSizeMultiplier),
+            textFactor * textLengthFactor
+        );
+
+        float height = baseHeight * exponentialMultiplier;
 
         Vector2 newSize = new Vector2(width, height);
 
-        // Resize both backgrounds
+        // Resize both backgrounds.
         if (tooltipBackground != null)
-            tooltipBackground.SetSizeWithCurrentAnchors(
-                RectTransform.Axis.Horizontal, newSize.x);
-
-        if (tooltipBackground != null)
-            tooltipBackground.SetSizeWithCurrentAnchors(
-                RectTransform.Axis.Vertical, newSize.y);
+            tooltipBackground.sizeDelta = newSize;
 
         if (tooltipBackground2 != null)
-            tooltipBackground2.SetSizeWithCurrentAnchors(
-                RectTransform.Axis.Horizontal, newSize.x);
+            tooltipBackground2.sizeDelta = newSize;
 
-        if (tooltipBackground2 != null)
-            tooltipBackground2.SetSizeWithCurrentAnchors(
-                RectTransform.Axis.Vertical, newSize.y);
+        // DEBUG INFORMATION
+        if (debugMode)
+        {
+            Debug.Log(
+                "[Tooltip Size Debug]\n" +
+                "--------------------------------\n" +
+                $"Text: {tooltipText.text}\n" +
+                $"Character Count: {tooltipText.text.Length}\n" +
+                $"Preferred Width: {preferredSize.x:F2}\n" +
+                $"Preferred Height: {preferredSize.y:F2}\n" +
+                $"Inspector Background Width: {backgroundWidth:F2}\n" +
+                $"Base Height: {baseHeight:F2}\n" +
+                $"Text Factor: {textFactor:F2}\n" +
+                $"Background Multiplier: {backgroundSizeMultiplier:F2}\n" +
+                $"Text Length Factor: {textLengthFactor:F2}\n" +
+                $"Exponential Multiplier: {exponentialMultiplier:F3}\n" +
+                $"FINAL WIDTH: {width:F2}\n" +
+                $"FINAL HEIGHT: {height:F2}\n" +
+                $"Background 1 Assigned: {tooltipBackground != null}\n" +
+                $"Background 2 Assigned: {tooltipBackground2 != null}\n" +
+                "--------------------------------",
+                this
+            );
+        }
     }
 
     // =========================================================

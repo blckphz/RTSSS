@@ -77958,7 +77958,7 @@ RectTransform:
   m_GameObject: {fileID: 75261765}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.6984069, y: 0.6984069, z: 0.6984069}
+  m_LocalScale: {x: 1.3125015, y: 0.5131551, z: 0.9130446}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 761463028}
@@ -122111,7 +122111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1242, y: 1179.1273}
+  m_AnchoredPosition: {x: -1242, y: 1179.1244}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -126762,9 +126762,12 @@ MonoBehaviour:
   tooltipBackground: {fileID: 75261766}
   tooltipBackground2: {fileID: 814805546}
   canvasGroup: {fileID: 733581653}
-  backgroundPaddingX: 0
-  backgroundPaddingY: 0
-  mouseOffset: {x: 100, y: -161.5}
+  backgroundPaddingY: 90
+  backgroundWidth: 200
+  backgroundSizeMultiplier: 1.13
+  textLengthFactor: 2
+  debugMode: 0
+  mouseOffset: {x: 140, y: -80}
   fadeSpeed: 19
   popInScale: 1
 --- !u!225 &733581653
@@ -127733,7 +127736,7 @@ RectTransform:
   m_GameObject: {fileID: 814805545}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.64796734, y: 0.64796734, z: 0.64796734}
+  m_LocalScale: {x: 1.2177117, y: 0.47609463, z: 0.8471037}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 761463028}
@@ -128316,8 +128319,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.000009693231
-  m_Size: 0.59477454
+  m_Value: -0.000005385128
+  m_Size: 0.59477574
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -199134,7 +199137,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 108.900024, y: -57}
+  m_AnchoredPosition: {x: 110.2, y: -121.5}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1654851311
@@ -199192,7 +199195,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 2
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -199223,7 +199226,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 7.566719, y: 12.164917, z: -29.884125, w: -164.32309}
+  m_margin: {x: 7.566719, y: -11.204834, z: -29.884125, w: -17.211945}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
