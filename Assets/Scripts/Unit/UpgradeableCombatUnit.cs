@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public class UpgradeableCombatUnit : MonoBehaviour
@@ -22,50 +23,31 @@ public class UpgradeableCombatUnit : MonoBehaviour
     private void OnDestroy()
     {
         if (UpdateManager.Instance != null)
-        {
             UpdateManager.Instance.UnregisterCombatUnit(this);
-        }
     }
-
-    // =====================================================
-    // FIND HEALTH MANAGER
-    // =====================================================
 
     private void FindHealthManager()
     {
+        if (healthManager != null)
+            return;
+
         healthManager = GetComponent<HealthManager>();
 
         if (healthManager == null)
-        {
-            healthManager =
-                GetComponentInChildren<HealthManager>(true);
-        }
+            healthManager = GetComponentInChildren<HealthManager>(true);
 
         if (healthManager == null)
-        {
-            healthManager =
-                GetComponentInParent<HealthManager>();
-        }
+            healthManager = GetComponentInParent<HealthManager>();
     }
-
-    // =====================================================
-    // CHECK UPGRADE
-    // =====================================================
 
     public bool CanApplyUpgrade(UpgradeSO upgrade)
     {
         if (!(upgrade is RingUpgrade ring))
             return false;
 
-        if (ring.GetTarget() != UpgradeTarget.Turret)
-            return false;
-
-        return ring.GetStat() != RingStat.ChainBounce;
+        return ring.GetTarget() == UpgradeTarget.Turret &&
+               ring.GetStat() != RingStat.ChainBounce;
     }
-
-    // =====================================================
-    // APPLY RING
-    // =====================================================
 
     public void ApplyUpgrade(UpgradeSO upgrade)
     {
@@ -73,51 +55,25 @@ public class UpgradeableCombatUnit : MonoBehaviour
             return;
 
         RingUpgrade ring = (RingUpgrade)upgrade;
-
         int amount = ring.GetBonusAmount();
 
         switch (ring.GetStat())
         {
             case RingStat.Health:
-
                 bonusHealth += amount;
 
-                if (healthManager == null)
-                    FindHealthManager();
+                FindHealthManager();
 
                 if (healthManager != null)
-                {
                     healthManager.AddMaxHealth(amount);
-                }
-                else
-                {
-                    Debug.LogWarning(
-                        "[RING WARNING] No HealthManager found on " +
-                        gameObject.name
-                    );
-                }
 
                 break;
-
 
             case RingStat.Range:
-
                 bonusRange += amount;
-
                 break;
         }
-
-        Debug.Log(
-            "[TURRET RING APPLIED] " +
-            gameObject.name +
-            " | Stat: " + ring.GetStat() +
-            " | Bonus: +" + amount
-        );
     }
-
-    // =====================================================
-    // EFFECTIVE DAMAGE
-    // =====================================================
 
     public int GetEffectiveDamage(int baseDamage)
     {
@@ -126,15 +82,10 @@ public class UpgradeableCombatUnit : MonoBehaviour
 
     public int GetEffectiveDamage(AbilitySO ability)
     {
-        if (ability == null)
-            return Mathf.Max(0, bonusDamage);
-
-        return GetEffectiveDamage(ability.GetDamage());
+        return ability == null
+            ? Mathf.Max(0, bonusDamage)
+            : GetEffectiveDamage(ability.GetDamage());
     }
-
-    // =====================================================
-    // EFFECTIVE RANGE
-    // =====================================================
 
     public int GetEffectiveRange(int baseRange)
     {
@@ -143,43 +94,20 @@ public class UpgradeableCombatUnit : MonoBehaviour
 
     public int GetEffectiveRange(AbilitySO ability)
     {
-        if (ability == null)
-            return GetEffectiveRange(0);
-
-        return GetEffectiveRange(ability.GetRange());
+        return ability == null
+            ? GetEffectiveRange(0)
+            : GetEffectiveRange(ability.GetRange());
     }
 
-    // =====================================================
-    // GET BONUSES
-    // =====================================================
-
     public int GetBonusHealth() => bonusHealth;
-
     public int GetBonusDamage() => bonusDamage;
-
     public int GetBonusRange() => bonusRange;
-
-    // =====================================================
-    // REGISTER COMBAT UNIT
-    // =====================================================
 
     public void RegisterAsRingUpgradeTarget()
     {
-        if (UpdateManager.Instance == null)
-        {
-            Debug.LogWarning(
-                "[RING WARNING] UpdateManager not found."
-            );
-
-            return;
-        }
-
-        UpdateManager.Instance.RegisterCombatUnit(this);
+        if (UpdateManager.Instance != null)
+            UpdateManager.Instance.RegisterCombatUnit(this);
     }
-
-    // =====================================================
-    // COMPATIBILITY
-    // =====================================================
 
     public void RegisterAsFortressTarget()
     {

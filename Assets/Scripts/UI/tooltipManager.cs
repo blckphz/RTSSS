@@ -75,7 +75,7 @@ public class tooltipManager : MonoBehaviour
     }
 
     // =========================================================
-    // SHOW TOOLTIP
+    // STATUS TOOLTIP
     // =========================================================
 
     public void ShowStatusTooltip(
@@ -87,65 +87,97 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null)
             return;
 
-        if (tooltipObject != null)
-            tooltipObject.SetActive(true);
-
-        isShowing = true;
+        ShowTooltipObject();
 
         switch (statusId.ToLower())
         {
             case "stun":
-
                 tooltipText.text =
                     "<b>STUN</b>\n" +
                     "Cannot move or attack.\n" +
                     $"Chance: {stunChance:0}%\n" +
                     $"Duration: {stunDuration} turn" +
                     (stunDuration == 1 ? "" : "s");
-
                 break;
 
             case "burn":
-
                 tooltipText.text =
                     "<b>BURN</b>\n" +
                     "Takes damage over time.\n" +
                     "Duration: 2 turns";
-
                 break;
 
             case "slow":
-
                 tooltipText.text =
                     "<b>SLOW</b>\n" +
                     "Movement range is reduced.";
-
                 break;
 
             case "poison":
-
                 tooltipText.text =
                     "<b>POISON</b>\n" +
                     "Takes damage over time.";
-
                 break;
 
             case "water":
-
                 tooltipText.text =
                     "<b>ON WATER</b>\n" +
                     "This unit is currently standing on water.";
-
                 break;
 
             default:
-
                 tooltipText.text = "";
-
                 break;
         }
 
+        PrepareTooltip();
+    }
+
+    // =========================================================
+    // ARTIFACT TOOLTIP
+    // =========================================================
+
+    public void ShowArtifactTooltip(string artifactName)
+    {
+        if (tooltipText == null)
+            return;
+
+        ShowTooltipObject();
+
+        tooltipText.text = $"<b>{artifactName}</b>";
+
+        PrepareTooltip();
+    }
+
+    // =========================================================
+    // SHOW TOOLTIP OBJECT AND BACKGROUNDS
+    // =========================================================
+
+    private void ShowTooltipObject()
+    {
+        if (tooltipObject != null)
+            tooltipObject.SetActive(true);
+
+        if (tooltipBackground != null)
+            tooltipBackground.gameObject.SetActive(true);
+
+        if (tooltipBackground2 != null)
+            tooltipBackground2.gameObject.SetActive(true);
+
+        isShowing = true;
+    }
+
+    // =========================================================
+    // PREPARE TOOLTIP
+    // =========================================================
+
+    private void PrepareTooltip()
+    {
+        if (tooltipText == null)
+            return;
+
         tooltipText.ForceMeshUpdate();
+
         Canvas.ForceUpdateCanvases();
 
         UpdateTooltipSize();
@@ -191,7 +223,7 @@ public class tooltipManager : MonoBehaviour
     }
 
     // =========================================================
-    // TOOLTIP SIZE - BOTH BACKGROUNDS
+    // UPDATE BACKGROUND SIZE
     // =========================================================
 
     private void UpdateTooltipSize()
@@ -201,20 +233,36 @@ public class tooltipManager : MonoBehaviour
 
         tooltipText.ForceMeshUpdate();
 
-        Vector2 preferredSize = tooltipText.GetPreferredValues();
+        RectTransform textRect = tooltipText.rectTransform;
+
+        // Get the actual preferred text dimensions
+        Vector2 preferredSize = tooltipText.GetPreferredValues(
+            tooltipText.text,
+            1000f,
+            1000f
+        );
 
         float width = preferredSize.x + backgroundPaddingX;
         float height = preferredSize.y + backgroundPaddingY;
 
         Vector2 newSize = new Vector2(width, height);
 
-        // Resize first background
+        // Resize both backgrounds
         if (tooltipBackground != null)
-            tooltipBackground.sizeDelta = newSize;
+            tooltipBackground.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Horizontal, newSize.x);
 
-        // Resize second background
+        if (tooltipBackground != null)
+            tooltipBackground.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Vertical, newSize.y);
+
         if (tooltipBackground2 != null)
-            tooltipBackground2.sizeDelta = newSize;
+            tooltipBackground2.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Horizontal, newSize.x);
+
+        if (tooltipBackground2 != null)
+            tooltipBackground2.SetSizeWithCurrentAnchors(
+                RectTransform.Axis.Vertical, newSize.y);
     }
 
     // =========================================================

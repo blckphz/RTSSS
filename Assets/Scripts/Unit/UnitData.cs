@@ -7,11 +7,12 @@ public class UnitData : MonoBehaviour
     [SerializeField] private CharacterSO character;
 
     // Runtime upgrades
-    private Dictionary<AbilitySO, int> abilityBonusJumps =
-        new Dictionary<AbilitySO, int>();
+    private readonly Dictionary<AbilitySO, int> abilityBonusJumps = new();
 
-    private Dictionary<AbilitySO, float> abilityBonusBounceRange =
-        new Dictionary<AbilitySO, float>();
+    private readonly Dictionary<AbilitySO, float> abilityBonusBounceRange = new();
+
+    // Cached reference
+    private AttackUnit cachedAttackUnit;
 
     // Engineer turret heal upgrade
     private float meleeTurretHealPercentage;
@@ -23,6 +24,10 @@ public class UnitData : MonoBehaviour
     // Boss settings
     [Header("Boss Settings")]
     [SerializeField] private bool isBoss = false;
+
+    // ============================================================
+    // INITIALIZATION
+    // ============================================================
 
     public void Initialize(CharacterSO characterData)
     {
@@ -54,15 +59,18 @@ public class UnitData : MonoBehaviour
 
     private AttackUnit GetAttackUnit()
     {
-        AttackUnit attackUnit = GetComponent<AttackUnit>();
+        if (cachedAttackUnit != null)
+            return cachedAttackUnit;
 
-        if (attackUnit == null)
-            attackUnit = GetComponentInParent<AttackUnit>();
+        cachedAttackUnit = GetComponent<AttackUnit>();
 
-        if (attackUnit == null)
-            attackUnit = GetComponentInChildren<AttackUnit>();
+        if (cachedAttackUnit == null)
+            cachedAttackUnit = GetComponentInParent<AttackUnit>();
 
-        return attackUnit;
+        if (cachedAttackUnit == null)
+            cachedAttackUnit = GetComponentInChildren<AttackUnit>();
+
+        return cachedAttackUnit;
     }
 
     // ============================================================
@@ -89,10 +97,7 @@ public class UnitData : MonoBehaviour
         {
             AbilityData data = runtimeAbilities[i];
 
-            if (data == null)
-                continue;
-
-            if (data.GetAbilitySO() == ability)
+            if (data != null && data.GetAbilitySO() == ability)
                 return data;
         }
 
@@ -108,20 +113,15 @@ public class UnitData : MonoBehaviour
     {
         AbilityData data = GetAbilityData(ability);
 
-        if (data == null)
-            return 0;
-
-        return data.GetCooldownRemaining();
+        return data != null ? data.GetCooldownRemaining() : 0;
     }
 
     public void SetAbilityCooldown(AbilitySO ability, int cooldown)
     {
         AbilityData data = GetAbilityData(ability);
 
-        if (data == null)
-            return;
-
-        data.SetCooldown(cooldown);
+        if (data != null)
+            data.SetCooldown(cooldown);
     }
 
     public void ReduceAbilityCooldowns()
@@ -141,10 +141,8 @@ public class UnitData : MonoBehaviour
         {
             AbilityData data = runtimeAbilities[i];
 
-            if (data == null)
-                continue;
-
-            data.ReduceCooldown();
+            if (data != null)
+                data.ReduceCooldown();
         }
     }
 
@@ -155,7 +153,7 @@ public class UnitData : MonoBehaviour
         if (data == null)
             return 0;
 
-        if (ability != null && ability.GetUsesPerTurn() <= 0)
+        if (ability.GetUsesPerTurn() <= 0)
             return 0;
 
         return data.GetUsesRemaining();
@@ -165,20 +163,14 @@ public class UnitData : MonoBehaviour
     {
         AbilityData data = GetAbilityData(ability);
 
-        if (data == null)
-            return false;
-
-        return data.CanUse();
+        return data != null && data.CanUse();
     }
 
     public bool ConsumeAbilityUse(AbilitySO ability)
     {
         AbilityData data = GetAbilityData(ability);
 
-        if (data == null)
-            return false;
-
-        return data.ConsumeUse();
+        return data != null && data.ConsumeUse();
     }
 
     public void ResetAbilityUses()
@@ -198,10 +190,8 @@ public class UnitData : MonoBehaviour
         {
             AbilityData data = runtimeAbilities[i];
 
-            if (data == null)
-                continue;
-
-            data.ResetUses();
+            if (data != null)
+                data.ResetUses();
         }
     }
 
@@ -214,10 +204,9 @@ public class UnitData : MonoBehaviour
         if (ability == null || amount <= 0)
             return;
 
-        if (!abilityBonusJumps.ContainsKey(ability))
-            abilityBonusJumps[ability] = 0;
+        abilityBonusJumps.TryGetValue(ability, out int currentBonus);
 
-        abilityBonusJumps[ability] += amount;
+        abilityBonusJumps[ability] = currentBonus + amount;
     }
 
     public int GetBonusJumps(AbilitySO ability)
@@ -225,10 +214,9 @@ public class UnitData : MonoBehaviour
         if (ability == null)
             return 0;
 
-        if (abilityBonusJumps.TryGetValue(ability, out int bonus))
-            return bonus;
-
-        return 0;
+        return abilityBonusJumps.TryGetValue(ability, out int bonus)
+            ? bonus
+            : 0;
     }
 
     // ============================================================
@@ -240,10 +228,9 @@ public class UnitData : MonoBehaviour
         if (ability == null || amount <= 0f)
             return;
 
-        if (!abilityBonusBounceRange.ContainsKey(ability))
-            abilityBonusBounceRange[ability] = 0f;
+        abilityBonusBounceRange.TryGetValue(ability, out float currentBonus);
 
-        abilityBonusBounceRange[ability] += amount;
+        abilityBonusBounceRange[ability] = currentBonus + amount;
     }
 
     public float GetBonusBounceRange(AbilitySO ability)
@@ -251,17 +238,15 @@ public class UnitData : MonoBehaviour
         if (ability == null)
             return 0f;
 
-        if (abilityBonusBounceRange.TryGetValue(ability, out float bonus))
-            return bonus;
-
-        return 0f;
+        return abilityBonusBounceRange.TryGetValue(ability, out float bonus)
+            ? bonus
+            : 0f;
     }
 
     // ============================================================
     // ENGINEER TURRET HEAL UPGRADE
     // ============================================================
 
-    // Bonus based on turret maximum HP
     public void SetMeleeTurretHealPercentage(float percentage)
     {
         meleeTurretHealPercentage = Mathf.Max(0f, percentage);
@@ -281,7 +266,6 @@ public class UnitData : MonoBehaviour
         return Mathf.RoundToInt(bonus);
     }
 
-    // Bonus based on player's melee damage
     public void SetMeleeTurretDamageHealPercentage(float percentage)
     {
         meleeTurretDamageHealPercentage = Mathf.Max(0f, percentage);
@@ -358,15 +342,6 @@ public class UnitData : MonoBehaviour
 
     public void ResetRuntimeData()
     {
-        // AbilityData is owned by AttackUnit.
-        // Do not clear or recreate it here.
-
-        abilityBonusJumps.Clear();
-        abilityBonusBounceRange.Clear();
-
-        meleeTurretHealPercentage = 0f;
-        meleeTurretDamageHealPercentage = 0f;
-
-        explosionKnockbackUnlocked = false;
+        ResetRuntimeUpgrades();
     }
 }

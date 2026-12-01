@@ -96,30 +96,6 @@ public class ChainLightning : AbilitySO
 
 
     // ============================================================
-    // EFFECTIVE BOUNCE DETECTION
-    // ============================================================
-
-    public float GetEffectiveBounceDetectionRange(GameObject user)
-    {
-        if (maxJumpDistance <= 0f)
-            return 0f;
-
-        int bonusDetection = 0;
-
-        if (user != null && UpdateManager.Instance != null)
-        {
-            bonusDetection =
-                UpdateManager.Instance.GetPlayerRingBonus(
-                    user,
-                    RingStat.BounceDetection
-                );
-        }
-
-        return maxJumpDistance + bonusDetection;
-    }
-
-
-    // ============================================================
     // GET ATTACK UNIT
     // ============================================================
 
@@ -659,11 +635,11 @@ public class ChainLightning : AbilitySO
         float closestDistance = float.MaxValue;
 
         // ========================================================
-        // BOUNCE DETECTION RANGE
+        // UNIFIED BOUNCE RANGE
         // ========================================================
 
-        float effectiveDetectionRange =
-            GetEffectiveBounceDetectionRange(user);
+        float effectiveBounceRange =
+            GetEffectiveBounceRange(user);
 
         // ========================================================
         // FIND CANDIDATES
@@ -715,11 +691,12 @@ public class ChainLightning : AbilitySO
             );
 
             // ====================================================
-            // BOUNCE DETECTION CHECK
+            // BOUNCE RANGE CHECK
             // ====================================================
 
-            if (effectiveDetectionRange > 0f &&
-                distance > effectiveDetectionRange)
+            // Zero means unlimited range.
+            if (effectiveBounceRange > 0f &&
+                distance > effectiveBounceRange)
             {
                 continue;
             }
@@ -915,22 +892,19 @@ public class ChainLightning : AbilitySO
         return distance <= effectiveRange;
     }
 
-    public int GetEffectiveBounceDetectionRangeForDisplay(GameObject user)
+
+    // ============================================================
+    // BOUNCE RANGE DISPLAY
+    // ============================================================
+
+    public int GetEffectiveBounceRangeForDisplay(GameObject user)
     {
-        if (maxJumpDistance <= 0f)
+        float effectiveRange = GetEffectiveBounceRange(user);
+
+        // -1 represents unlimited range.
+        if (effectiveRange <= 0f)
             return -1;
 
-        int bonusDetection = 0;
-
-        if (user != null && UpdateManager.Instance != null)
-        {
-            bonusDetection = UpdateManager.Instance.GetPlayerRingBonus(
-                user,
-                RingStat.BounceDetection
-            );
-        }
-
-        return Mathf.RoundToInt(maxJumpDistance) + bonusDetection;
+        return Mathf.RoundToInt(effectiveRange);
     }
-
 }

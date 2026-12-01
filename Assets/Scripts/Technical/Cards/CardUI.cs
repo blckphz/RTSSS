@@ -638,6 +638,15 @@ public class CardUI :
             return false;
         }
 
+        // PLAY CARD PLACEMENT PARTICLES
+
+        if (cardManager != null)
+        {
+            cardManager.PlayCardPlacementParticle(
+                placedObject.transform.position
+            );
+        }
+
         attackUnit.SetLogicalGridPosition(currentGridPosition);
 
         // RING UPGRADE TARGET REGISTRATION

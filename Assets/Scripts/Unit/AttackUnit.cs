@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,16 +28,18 @@ public class AttackUnit : MonoBehaviour
     [SerializeField] private string attackAnimatorLayerName = "attackLayer";
 
     [Header("AI Targeting")]
-    [SerializeField] private bool playerLocked = false;
+    [SerializeField] private bool playerLocked;
 
     [Header("Day / Night Bonuses")]
     [SerializeField] private DayNightType dayNightType = DayNightType.NeutralType;
 
-    [SerializeField] private int dayDamageBonus = 0;
-    [SerializeField] private int nightDamageBonus = 0;
+    [SerializeField] private int dayDamageBonus;
+    [SerializeField] private int nightDamageBonus;
+    [SerializeField] private int dayMoveRangeBonus;
+    [SerializeField] private int nightMoveRangeBonus;
 
-    [SerializeField] private int dayMoveRangeBonus = 0;
-    [SerializeField] private int nightMoveRangeBonus = 0;
+    [Header("Encounter Settings")]
+    [SerializeField] private bool countsTowardVictory = true;
 
     private UpdateManager updateManager;
     private UnitMoveBrain moveBrain;
@@ -57,14 +60,6 @@ public class AttackUnit : MonoBehaviour
     private bool attackInProgress;
     private bool waitingForEggLanding;
 
-    [Header("Encounter Settings")]
-    [SerializeField] private bool countsTowardVictory = true;
-
-    public bool CountsTowardVictory()
-    {
-        return countsTowardVictory;
-    }
-
     public enum DayNightType
     {
         DayType,
@@ -82,12 +77,11 @@ public class AttackUnit : MonoBehaviour
 
         if (cachedGridManager != null)
         {
-            Vector2Int initialTile =
+            logicalGridPosition =
                 unitTilePin != null && unitTilePin.HasTile()
                     ? unitTilePin.GetTile()
                     : cachedGridManager.WorldToGridPosition(transform.position);
 
-            logicalGridPosition = initialTile;
             hasLogicalGridPosition = true;
         }
 
@@ -174,11 +168,9 @@ public class AttackUnit : MonoBehaviour
 
         Animator animator = animationController.GetAnimator();
 
-        if (animator == null)
-            return;
-
-        attackAnimatorLayerIndex =
-            animator.GetLayerIndex(attackAnimatorLayerName);
+        if (animator != null)
+            attackAnimatorLayerIndex =
+                animator.GetLayerIndex(attackAnimatorLayerName);
     }
 
     private DayNightManager GetDayNightManager()
@@ -213,7 +205,6 @@ public class AttackUnit : MonoBehaviour
             return;
 
         characterData = data;
-
         abilities.Clear();
 
         List<AbilitySO> characterAbilities = data.GetAbilities();
@@ -224,10 +215,8 @@ public class AttackUnit : MonoBehaviour
             {
                 AbilitySO abilitySO = characterAbilities[i];
 
-                if (abilitySO == null)
-                    continue;
-
-                abilities.Add(new AbilityData(abilitySO));
+                if (abilitySO != null)
+                    abilities.Add(new AbilityData(abilitySO));
             }
         }
 
@@ -249,12 +238,8 @@ public class AttackUnit : MonoBehaviour
         if (updateManager == null)
             updateManager = FindFirstObjectByType<UpdateManager>();
 
-        if (updateManager == null)
-            return;
-
-        // UpdateManager performs the final player/turret validation.
-        // Turrets are still registered separately by UpgradeableCombatUnit.
-        updateManager.SetCurrentUnit(unitData);
+        if (updateManager != null)
+            updateManager.SetCurrentUnit(unitData);
     }
 
     // ============================================================
@@ -285,14 +270,12 @@ public class AttackUnit : MonoBehaviour
     public int GetAbilityCooldown(AbilitySO abilitySO)
     {
         AbilityData data = GetAbilityData(abilitySO);
-
-        return data == null ? -1 : data.GetCooldownRemaining();
+        return data != null ? data.GetCooldownRemaining() : -1;
     }
 
     public bool IsAbilityOnCooldown(AbilitySO abilitySO)
     {
         AbilityData data = GetAbilityData(abilitySO);
-
         return data != null && data.IsOnCooldown();
     }
 
@@ -305,8 +288,7 @@ public class AttackUnit : MonoBehaviour
             return 0;
 
         AbilityData data = GetAbilityData(abilitySO);
-
-        return data == null ? -1 : data.GetUsesRemaining();
+        return data != null ? data.GetUsesRemaining() : -1;
     }
 
     public bool HasAbilityUsesRemaining(AbilitySO abilitySO)
@@ -317,7 +299,8 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO.GetUsesPerTurn() <= 0)
             return true;
 
-        return GetAbilityUsesRemaining(abilitySO) > 0;
+        AbilityData data = GetAbilityData(abilitySO);
+        return data != null && data.GetUsesRemaining() > 0;
     }
 
     private bool ConsumeAbilityUse(AbilitySO abilitySO)
@@ -326,28 +309,29 @@ public class AttackUnit : MonoBehaviour
             return false;
 
         AbilityData data = GetAbilityData(abilitySO);
-
         return data != null && data.ConsumeUse();
     }
 
     private bool CanUseAbilityAfterMovement(AbilitySO abilitySO)
     {
-        if (abilitySO == null)
-            return false;
-
-        if (moveBrain == null || !moveBrain.HasConsumedMovement())
-            return true;
-
-        return abilitySO.CanAttackWithThisAfterMove();
+        return abilitySO != null &&
+               (moveBrain == null ||
+                !moveBrain.HasConsumedMovement() ||
+                abilitySO.CanAttackWithThisAfterMove());
     }
 
     public bool IsAbilityReady(AbilitySO abilitySO)
     {
-        if (abilitySO == null || !HasAbility(abilitySO))
+        if (abilitySO == null)
+            return false;
+
+        AbilityData data = GetAbilityData(abilitySO);
+
+        if (data == null)
             return false;
 
         if (abilitySO.GetUsesPerTurn() > 0 &&
-            GetAbilityUsesRemaining(abilitySO) <= 0)
+            data.GetUsesRemaining() <= 0)
             return false;
 
         return CanUseAbilityAfterMovement(abilitySO);
@@ -390,7 +374,6 @@ public class AttackUnit : MonoBehaviour
         {
             logicalGridPosition = unitTilePin.GetTile();
             hasLogicalGridPosition = true;
-
             return logicalGridPosition;
         }
 
@@ -418,25 +401,18 @@ public class AttackUnit : MonoBehaviour
     public void SetHasMovedThisTurn(bool value)
     {
         // Preserved API.
-        // UnitMoveBrain currently does not expose a setter in the supplied code.
     }
 
     // ============================================================
     // ABILITY ATTACK START VISUALS
     // ============================================================
 
-    private void PlayAbilityAttackStart(
-        AbilitySO ability,
-        GameObject target)
+    private void PlayAbilityAttackStart(AbilitySO ability, GameObject target)
     {
         if (ability is FrontAttack frontAttack)
-        {
             frontAttack.PlayAttackStart(gameObject, target);
-        }
         else if (ability is RadiusAttack radiusAttack)
-        {
             radiusAttack.PlayAttackStart(gameObject, target);
-        }
     }
 
     // ============================================================
@@ -463,27 +439,18 @@ public class AttackUnit : MonoBehaviour
 
     public bool Attack(GameObject target, AbilitySO selectedAbility)
     {
-        if (!CanAttack() || attackInProgress)
+        if (!CanAttack() || attackInProgress ||
+            target == null || selectedAbility == null)
             return false;
 
-        if (target == null || selectedAbility == null)
-            return false;
-
-        if (!HasAbility(selectedAbility))
-            return false;
-
-        if (!IsAbilityReady(selectedAbility))
-            return false;
-
-        if (!IsValidTarget(target, selectedAbility))
+        if (!IsAbilityReady(selectedAbility) ||
+            !IsValidTarget(target, selectedAbility))
             return false;
 
         EnsureGridManager();
 
-        if (cachedGridManager == null)
-            return false;
-
-        if (!selectedAbility.CanHit(cachedGridManager, gameObject, target))
+        if (cachedGridManager == null ||
+            !selectedAbility.CanHit(cachedGridManager, gameObject, target))
             return false;
 
         Team team = GetTeam();
@@ -510,14 +477,10 @@ public class AttackUnit : MonoBehaviour
                 ResolveUnitTile(target));
 
             ClearPendingAttack();
-
             return true;
         }
 
-        BeginEnemyAttack(
-            selectedAbility,
-            target,
-            ResolveUnitTile(target));
+        BeginEnemyAttack(selectedAbility, target, ResolveUnitTile(target));
 
         if (useDirectionalEnemyAttackAnimation)
         {
@@ -527,9 +490,7 @@ public class AttackUnit : MonoBehaviour
                 PlayEnemyAttackAnimation(target);
             }
             else
-            {
                 ClearPendingAttack();
-            }
         }
         else if (attackAnimation != null)
         {
@@ -537,9 +498,7 @@ public class AttackUnit : MonoBehaviour
             attackAnimation.PlayAttackAnimation();
         }
         else
-        {
             ClearPendingAttack();
-        }
 
         return attackInProgress;
     }
@@ -556,17 +515,10 @@ public class AttackUnit : MonoBehaviour
     // ATTACK AT TILE
     // ============================================================
 
-    public bool AttackAtTile(
-        Vector2Int targetTile,
-        AbilitySO selectedAbility)
+    public bool AttackAtTile(Vector2Int targetTile, AbilitySO selectedAbility)
     {
-        if (!CombatUtility.IsPlayerTurnInputAllowed(this))
-            return false;
-
-        if (!CanAttack() || attackInProgress)
-            return false;
-
-        if (selectedAbility == null)
+        if (!CombatUtility.IsPlayerTurnInputAllowed(this) ||
+            !CanAttack() || attackInProgress || selectedAbility == null)
             return false;
 
         if (!IsAbilityReady(selectedAbility))
@@ -574,19 +526,10 @@ public class AttackUnit : MonoBehaviour
 
         EnsureGridManager();
 
-        if (cachedGridManager == null)
-            return false;
-
-        if (!cachedGridManager.IsInsideGrid(targetTile))
-            return false;
-
-        if (!selectedAbility.CanHitTile(
-                cachedGridManager,
-                gameObject,
-                targetTile))
-            return false;
-
-        if (!CanAttackLockedTile(targetTile))
+        if (cachedGridManager == null ||
+            !cachedGridManager.IsInsideGrid(targetTile) ||
+            !selectedAbility.CanHitTile(cachedGridManager, gameObject, targetTile) ||
+            !CanAttackLockedTile(targetTile))
             return false;
 
         Team team = GetTeam();
@@ -609,32 +552,21 @@ public class AttackUnit : MonoBehaviour
             }
 
             CompleteAbilityUse(selectedAbility);
-
-            TriggerAttackVisuals(
-                selectedAbility,
-                null,
-                targetTile);
+            TriggerAttackVisuals(selectedAbility, null, targetTile);
 
             ClearPendingAttack();
-
             return true;
         }
 
-        BeginEnemyAttack(
-            selectedAbility,
-            null,
-            targetTile);
+        BeginEnemyAttack(selectedAbility, null, targetTile);
 
-        if (useDirectionalEnemyAttackAnimation &&
-            animationController != null)
+        if (useDirectionalEnemyAttackAnimation && animationController != null)
         {
             PlayAbilityAttackStart(selectedAbility, null);
 
             Vector2Int attackerTile = ResolveUnitTile(gameObject);
 
-            animationController.PlayEnemyAttack(
-                attackerTile,
-                targetTile);
+            animationController.PlayEnemyAttack(attackerTile, targetTile);
         }
         else if (attackAnimation != null)
         {
@@ -642,9 +574,7 @@ public class AttackUnit : MonoBehaviour
             attackAnimation.PlayAttackAnimation();
         }
         else
-        {
             ClearPendingAttack();
-        }
 
         return attackInProgress;
     }
@@ -655,20 +585,17 @@ public class AttackUnit : MonoBehaviour
 
     private bool HasPlayerOnTile(Vector2Int targetTile)
     {
-        List<AttackUnit> allUnits =
-            CombatUtility.GetAllAliveUnits();
+        List<AttackUnit> allUnits = CombatUtility.GetAllAliveUnits();
 
         for (int i = 0; i < allUnits.Count; i++)
         {
             AttackUnit unit = allUnits[i];
 
-            if (unit == null || unit == this)
+            if (unit == null || unit == this ||
+                unit.GetTeam() != Team.Player)
                 continue;
 
-            if (unit.GetTeam() != Team.Player)
-                continue;
-
-            if (ResolveUnitTile(unit.gameObject) == targetTile)
+            if (unit.ResolveUnitTile(unit.gameObject) == targetTile)
                 return true;
         }
 
@@ -732,22 +659,14 @@ public class AttackUnit : MonoBehaviour
         {
             EnsureGridManager();
 
-            if (cachedGridManager == null)
+            if (cachedGridManager == null ||
+                !CanAttackLockedTile(targetTile))
             {
                 ClearPendingAttack();
                 return;
             }
 
-            if (!CanAttackLockedTile(targetTile))
-            {
-                ClearPendingAttack();
-                return;
-            }
-
-            success = ability.UseAtTile(
-                gameObject,
-                cachedGridManager,
-                targetTile);
+            success = ability.UseAtTile(gameObject, cachedGridManager, targetTile);
         }
 
         if (!success)
@@ -759,11 +678,7 @@ public class AttackUnit : MonoBehaviour
         waitingForEggLanding = ability is EggAbil;
 
         CompleteAbilityUse(ability);
-
-        TriggerAttackVisuals(
-            ability,
-            target,
-            targetTile);
+        TriggerAttackVisuals(ability, target, targetTile);
 
         animationEventAbility = null;
         animationEventTarget = null;
@@ -784,7 +699,6 @@ public class AttackUnit : MonoBehaviour
             return;
 
         waitingForEggLanding = false;
-
         OnAttackAnimationFinished();
     }
 
@@ -802,9 +716,7 @@ public class AttackUnit : MonoBehaviour
         // Reserved for additional attack visual effects.
     }
 
-    public IEnumerator AttackRoutine(
-        GameObject target,
-        AbilitySO selectedAbility)
+    public IEnumerator AttackRoutine(GameObject target, AbilitySO selectedAbility)
     {
         if (!Attack(target, selectedAbility))
             yield break;
@@ -831,13 +743,9 @@ public class AttackUnit : MonoBehaviour
 
         EnsureGridManager();
 
-        if (cachedGridManager != null)
-        {
-            return cachedGridManager.WorldToGridPosition(
-                unit.transform.position);
-        }
-
-        return Vector2Int.zero;
+        return cachedGridManager != null
+            ? cachedGridManager.WorldToGridPosition(unit.transform.position)
+            : Vector2Int.zero;
     }
 
     // ============================================================
@@ -857,9 +765,7 @@ public class AttackUnit : MonoBehaviour
         Vector2Int attackerTile = ResolveUnitTile(gameObject);
         Vector2Int targetTile = ResolveUnitTile(target);
 
-        animationController.PlayEnemyAttackDown(
-            attackerTile,
-            targetTile);
+        animationController.PlayEnemyAttackDown(attackerTile, targetTile);
     }
 
     private IEnumerator WaitForEnemyAttackAnimation()
@@ -886,8 +792,7 @@ public class AttackUnit : MonoBehaviour
         while (timer < timeout)
         {
             AnimatorStateInfo stateInfo =
-                animator.GetCurrentAnimatorStateInfo(
-                    attackAnimatorLayerIndex);
+                animator.GetCurrentAnimatorStateInfo(attackAnimatorLayerIndex);
 
             if (IsEnemyAttackState(stateInfo))
                 break;
@@ -902,8 +807,7 @@ public class AttackUnit : MonoBehaviour
         while (true)
         {
             AnimatorStateInfo stateInfo =
-                animator.GetCurrentAnimatorStateInfo(
-                    attackAnimatorLayerIndex);
+                animator.GetCurrentAnimatorStateInfo(attackAnimatorLayerIndex);
 
             if (!IsEnemyAttackState(stateInfo))
                 yield break;
@@ -936,14 +840,10 @@ public class AttackUnit : MonoBehaviour
         if (team == Team.Player || team == Team.Ally)
             yield break;
 
-        if (!useDirectionalEnemyAttackAnimation ||
-            animationController == null)
+        if (!useDirectionalEnemyAttackAnimation || animationController == null)
         {
             if (attackAnimation != null)
-            {
-                yield return StartCoroutine(
-                    attackAnimation.WaitForAttackFinished());
-            }
+                yield return StartCoroutine(attackAnimation.WaitForAttackFinished());
 
             yield break;
         }
@@ -953,8 +853,7 @@ public class AttackUnit : MonoBehaviour
 
     public bool UsesDirectionalEnemyAttackAnimation()
     {
-        return useDirectionalEnemyAttackAnimation &&
-               animationController != null;
+        return useDirectionalEnemyAttackAnimation && animationController != null;
     }
 
     // ============================================================
@@ -998,14 +897,9 @@ public class AttackUnit : MonoBehaviour
         return IsValidTarget(target, null);
     }
 
-    private bool IsValidTarget(
-        GameObject target,
-        AbilitySO selectedAbility)
+    private bool IsValidTarget(GameObject target, AbilitySO selectedAbility)
     {
-        if (target == null || target == gameObject)
-            return false;
-
-        if (healthManager == null)
+        if (target == null || target == gameObject || healthManager == null)
             return false;
 
         HealthManager targetHealth = GetTargetHealth(target);
@@ -1019,9 +913,17 @@ public class AttackUnit : MonoBehaviour
         if (playerLocked && targetTeam != Team.Player)
             return false;
 
+        // Chain Lightning can target unlocked player turrets.
+        if (selectedAbility is ChainLightning && targetTeam == Team.Player)
+        {
+            turretbehav turret = GetTargetTurret(target);
+
+            if (turret != null && turret.IsChainLightningUnlocked())
+                return true;
+        }
+
         // Friendly turret healing exception.
-        if (selectedAbility is FrontAttack &&
-            targetTeam == attackerTeam)
+        if (selectedAbility is FrontAttack && targetTeam == attackerTeam)
         {
             turretbehav turret = GetTargetTurret(target);
 
@@ -1030,15 +932,8 @@ public class AttackUnit : MonoBehaviour
 
             FindUnitData();
 
-            if (unitData == null ||
-                !unitData.HasMeleeTurretHealUpgrade())
-            {
-                Debug.Log(
-                    "[ATTACK REJECTED] Friendly turret healing upgrade missing."
-                );
-
+            if (unitData == null || !unitData.HasMeleeTurretHealUpgrade())
                 return false;
-            }
 
             return true;
         }
@@ -1052,10 +947,7 @@ public class AttackUnit : MonoBehaviour
 
     public bool CanAttack()
     {
-        if (healthManager == null || healthManager.IsDead())
-            return false;
-
-        if (attackInProgress)
+        if (healthManager == null || healthManager.IsDead() || attackInProgress)
             return false;
 
         for (int i = 0; i < abilities.Count; i++)
@@ -1103,8 +995,7 @@ public class AttackUnit : MonoBehaviour
         if (!cachedGridManager.IsInsideGrid(gridPosition))
             return;
 
-        transform.position =
-            cachedGridManager.GridToWorldPosition(gridPosition);
+        transform.position = cachedGridManager.GridToWorldPosition(gridPosition);
     }
 
     public Vector2Int GetCurrentGridPosition()
@@ -1116,11 +1007,9 @@ public class AttackUnit : MonoBehaviour
     {
         EnsureGridManager();
 
-        if (cachedGridManager == null)
-            return Vector2Int.zero;
-
-        return cachedGridManager.WorldToGridPosition(
-            transform.position);
+        return cachedGridManager != null
+            ? cachedGridManager.WorldToGridPosition(transform.position)
+            : Vector2Int.zero;
     }
 
     // ============================================================
@@ -1143,9 +1032,7 @@ public class AttackUnit : MonoBehaviour
             if (ability == null || !IsAbilityReady(ability))
                 continue;
 
-            maxRange = Mathf.Max(
-                maxRange,
-                GetEffectiveRange(ability));
+            maxRange = Mathf.Max(maxRange, GetEffectiveRange(ability));
         }
 
         return maxRange;
@@ -1164,12 +1051,8 @@ public class AttackUnit : MonoBehaviour
 
             AbilitySO ability = data.GetAbilitySO();
 
-            if (ability == null)
-                continue;
-
-            maxRange = Mathf.Max(
-                maxRange,
-                GetEffectiveRange(ability));
+            if (ability != null)
+                maxRange = Mathf.Max(maxRange, GetEffectiveRange(ability));
         }
 
         return maxRange;
@@ -1186,23 +1069,16 @@ public class AttackUnit : MonoBehaviour
 
         int damage = abilitySO.GetDamage();
 
-        UpgradeableCombatUnit upgradeable =
-            GetUpgradeableCombatUnit();
+        UpgradeableCombatUnit upgradeable = GetUpgradeableCombatUnit();
 
         if (upgradeable != null)
             damage += upgradeable.GetBonusDamage();
 
         damage += GetDayNightDamageBonus();
-
         damage += abilitySO.GetAbilityDamageRingBonus(gameObject);
 
-        // General Player Damage ring.
-        if (GetTeam() == Team.Player)
-        {
-            if (updateManager == null)
-                updateManager = FindFirstObjectByType<UpdateManager>();
-
-        }
+        if (GetTeam() == Team.Player && updateManager == null)
+            updateManager = FindFirstObjectByType<UpdateManager>();
 
         return Mathf.Max(0, damage);
     }
@@ -1218,13 +1094,11 @@ public class AttackUnit : MonoBehaviour
 
         int range = abilitySO.GetRange();
 
-        UpgradeableCombatUnit upgradeable =
-            GetUpgradeableCombatUnit();
+        UpgradeableCombatUnit upgradeable = GetUpgradeableCombatUnit();
 
         if (upgradeable != null)
             range += upgradeable.GetBonusRange();
 
-        // General Player Range ring.
         if (GetTeam() == Team.Player)
         {
             if (updateManager == null)
@@ -1234,12 +1108,10 @@ public class AttackUnit : MonoBehaviour
             {
                 range += updateManager.GetPlayerRingBonus(
                     gameObject,
-                    RingStat.Range
-                );
+                    RingStat.Range);
             }
         }
 
-        // Ability-specific Range ring.
         range += abilitySO.GetAbilityRangeRingBonus(gameObject);
 
         return Mathf.Max(1, range);
@@ -1260,15 +1132,9 @@ public class AttackUnit : MonoBehaviour
             return 0;
 
         if (manager.IsDay())
-        {
-            return dayNightType == DayNightType.DayType
-                ? dayDamageBonus
-                : 0;
-        }
+            return dayNightType == DayNightType.DayType ? dayDamageBonus : 0;
 
-        return dayNightType == DayNightType.NightType
-            ? nightDamageBonus
-            : 0;
+        return dayNightType == DayNightType.NightType ? nightDamageBonus : 0;
     }
 
     private int GetDayNightMoveRangeBonus()
@@ -1282,15 +1148,9 @@ public class AttackUnit : MonoBehaviour
             return 0;
 
         if (manager.IsDay())
-        {
-            return dayNightType == DayNightType.DayType
-                ? dayMoveRangeBonus
-                : 0;
-        }
+            return dayNightType == DayNightType.DayType ? dayMoveRangeBonus : 0;
 
-        return dayNightType == DayNightType.NightType
-            ? nightMoveRangeBonus
-            : 0;
+        return dayNightType == DayNightType.NightType ? nightMoveRangeBonus : 0;
     }
 
     public int GetEffectiveMoveRange()
@@ -1300,9 +1160,7 @@ public class AttackUnit : MonoBehaviour
 
         int baseRange = Mathf.Max(0, characterData.moveRange);
 
-        return Mathf.Max(
-            0,
-            baseRange + GetDayNightMoveRangeBonus());
+        return Mathf.Max(0, baseRange + GetDayNightMoveRangeBonus());
     }
 
     public DayNightType GetDayNightType()
@@ -1379,9 +1237,7 @@ public class AttackUnit : MonoBehaviour
 
     public Team GetTeam()
     {
-        return healthManager == null
-            ? Team.Ally
-            : healthManager.GetTeam();
+        return healthManager == null ? Team.Ally : healthManager.GetTeam();
     }
 
     public HealthManager GetHealthManager()
@@ -1439,7 +1295,15 @@ public class AttackUnit : MonoBehaviour
             return false;
 
         data.AddUse();
-
         return true;
+    }
+
+    // ============================================================
+    // ENCOUNTER SETTINGS
+    // ============================================================
+
+    public bool CountsTowardVictory()
+    {
+        return countsTowardVictory;
     }
 }

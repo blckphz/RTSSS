@@ -19,4 +19,4 @@ MonoBehaviour:
   rarity: 1
   target: 1
   stat: 0
-  bonusAmount: 100
+  bonusAmount: 50

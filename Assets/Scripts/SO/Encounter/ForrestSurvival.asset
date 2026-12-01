@@ -16,16 +16,19 @@ MonoBehaviour:
   description: 
   mapNodeIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
   biomeGameObjectName: GrassLevel
+  dayNight: 0
   music: {fileID: 0}
   width: 19
   height: 19
-  shape: 3
+  shape: 1
   minRadius: 0
   maxRadius: 11
+  useTide: 0
   victoryCondition: 1
   targetEnemyId: 
-  roundsToSurvive: 6
+  roundsToSurvive: 5
   obstacles: []
+  bushes: []
   enemies:
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
     character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
@@ -39,6 +42,4 @@ MonoBehaviour:
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
     character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
     enemyId: 
-  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
-    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
-    enemyId: 
+  bosses: []

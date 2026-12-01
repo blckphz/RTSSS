@@ -36,6 +36,14 @@ public class CardManager : MonoBehaviour
     [SerializeField] private Camera mainCamera;
 
     // ==================================================
+    // CARD PLACEMENT PARTICLES
+    // ==================================================
+
+    [Header("Card Placement Effects")]
+    [SerializeField] private GameObject cardPlacementParticlePrefab;
+    [SerializeField] private Vector3 cardPlacementParticleOffset = Vector3.zero;
+
+    // ==================================================
     // RUNTIME CARD TEST
     // ==================================================
 
@@ -162,6 +170,25 @@ public class CardManager : MonoBehaviour
                 "[CardManager] Spawn Card Input Action is not assigned.",
                 this
             );
+    }
+
+    // ==================================================
+    // PLAY CARD PLACEMENT PARTICLE
+    // ==================================================
+
+    public void PlayCardPlacementParticle(Vector3 position)
+    {
+        if (cardPlacementParticlePrefab == null)
+            return;
+
+        Vector3 effectPosition =
+            position + cardPlacementParticleOffset;
+
+        Instantiate(
+            cardPlacementParticlePrefab,
+            effectPosition,
+            Quaternion.identity
+        );
     }
 
     // ==================================================

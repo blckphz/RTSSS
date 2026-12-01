@@ -942,7 +942,7 @@ public class CanvasInfoManager : MonoBehaviour
                         chainLightning.GetEffectiveMaxJumps(userObject);
 
                     int detectionRange =
-                        chainLightning.GetEffectiveBounceDetectionRangeForDisplay(
+                        chainLightning.GetEffectiveBounceRangeForDisplay(
                             userObject
                         );
 

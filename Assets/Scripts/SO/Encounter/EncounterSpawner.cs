@@ -12,6 +12,11 @@ public class EncounterSpawner : MonoBehaviour
     [Header("Survival")]
     [SerializeField] private int currentWave = 0;
 
+    [Header("Spawn Effects")]
+    [SerializeField] private GameObject enemySpawnParticlePrefab;
+    [SerializeField] private Vector3 spawnParticleOffset = Vector3.zero;
+    [SerializeField] private bool initialParticleSpawn = true;
+
     [Header("Bushes")]
     [SerializeField, Min(1)] private int minimumBushSpacing = 3;
     [SerializeField, Min(1)] private int bushSpawnAttempts = 50;
@@ -51,6 +56,25 @@ public class EncounterSpawner : MonoBehaviour
     }
 
     // =========================================================
+    // SPAWN PARTICLE EFFECT
+    // =========================================================
+
+    private void SpawnEnemyParticle(Vector3 spawnPosition)
+    {
+        if (enemySpawnParticlePrefab == null)
+            return;
+
+        Vector3 effectPosition =
+            spawnPosition + spawnParticleOffset;
+
+        Instantiate(
+            enemySpawnParticlePrefab,
+            effectPosition,
+            Quaternion.identity
+        );
+    }
+
+    // =========================================================
     // INITIAL ENCOUNTER
     // =========================================================
 
@@ -67,12 +91,12 @@ public class EncounterSpawner : MonoBehaviour
         ResetWaves();
         spawnedBushPositions.Clear();
 
-        SpawnBosses(encounter, false);
+        SpawnBosses(encounter, false, initialParticleSpawn);
         SpawnObstacles(encounter);
         SpawnBushes(encounter);
 
         // Initial wave enemies can act during Round 1.
-        SpawnWave(encounter, false);
+        SpawnWave(encounter, false, initialParticleSpawn);
     }
 
     // =========================================================
@@ -81,7 +105,8 @@ public class EncounterSpawner : MonoBehaviour
 
     private int SpawnBosses(
         EncounterDefinition encounter,
-        bool lockForCurrentRound)
+        bool lockForCurrentRound,
+        bool spawnParticles)
     {
         if (encounter == null ||
             encounter.bosses == null ||
@@ -105,7 +130,8 @@ public class EncounterSpawner : MonoBehaviour
                 bossData.character,
                 bossData.enemyId,
                 lockForCurrentRound,
-                centre
+                centre,
+                spawnParticles
             );
 
             if (spawned)
@@ -131,7 +157,8 @@ public class EncounterSpawner : MonoBehaviour
 
     public int SpawnWave(
         EncounterDefinition encounter,
-        bool lockForCurrentRound = false)
+        bool lockForCurrentRound = false,
+        bool spawnParticles = true)
     {
         if (encounter == null || encounter.enemies == null)
             return 0;
@@ -158,7 +185,8 @@ public class EncounterSpawner : MonoBehaviour
                 enemyData.prefab,
                 enemyData.character,
                 enemyData.enemyId,
-                lockForCurrentRound
+                lockForCurrentRound,
+                spawnParticles
             );
 
             if (spawned)
@@ -390,7 +418,8 @@ public class EncounterSpawner : MonoBehaviour
         GameObject prefab,
         CharacterSO character,
         string enemyId,
-        bool lockForCurrentRound)
+        bool lockForCurrentRound,
+        bool spawnParticles)
     {
         if (prefab == null || gridManager == null)
             return false;
@@ -403,7 +432,8 @@ public class EncounterSpawner : MonoBehaviour
             character,
             enemyId,
             lockForCurrentRound,
-            position
+            position,
+            spawnParticles
         );
     }
 
@@ -416,7 +446,8 @@ public class EncounterSpawner : MonoBehaviour
         CharacterSO character,
         string enemyId,
         bool lockForCurrentRound,
-        Vector2Int position)
+        Vector2Int position,
+        bool spawnParticles)
     {
         if (prefab == null || gridManager == null)
             return false;
@@ -457,6 +488,12 @@ public class EncounterSpawner : MonoBehaviour
         {
             Destroy(unit);
             return false;
+        }
+
+        // Spawn particles only after the enemy was successfully placed.
+        if (spawnParticles)
+        {
+            SpawnEnemyParticle(unit.transform.position);
         }
 
         if (lockForCurrentRound && combatManager != null)
