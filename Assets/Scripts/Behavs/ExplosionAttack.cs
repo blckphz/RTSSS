@@ -604,11 +604,26 @@ public class ExplosionAttack : MonoBehaviour
                 if (ownerData != null &&
                     ownerData.HasBombStunUpgrade())
                 {
-                    float stunChance =
+                    float baseStunChance =
                         ownerData.GetBombStunChance();
+
+                    float ringStunBonus =
+                        ownerData.GetBonusBombStunChance();
+
+                    // Both values use the 0-1 range.
+                    float stunChance = Mathf.Clamp01(
+                        baseStunChance + ringStunBonus
+                    );
 
                     int stunDuration =
                         ownerData.GetBombStunDuration();
+
+                    Debug.Log(
+                        $"[ExplosionAttack] Bomb stun chance: " +
+                        $"{stunChance * 100f}% " +
+                        $"(Base: {baseStunChance * 100f}% + " +
+                        $"Ring: {ringStunBonus * 100f}%)"
+                    );
 
                     if (Random.value < stunChance)
                     {

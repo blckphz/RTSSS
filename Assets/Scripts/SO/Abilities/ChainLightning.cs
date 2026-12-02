@@ -40,6 +40,36 @@ public class ChainLightning : AbilitySO
 
 
     // ============================================================
+    // EFFECTIVE STUN CHANCE (RING BONUS)
+    // ============================================================
+
+    public float GetEffectiveStunPercentage(GameObject user)
+    {
+        float bonusStun = 0f;
+
+        if (user != null)
+        {
+            UnitData unitData = user.GetComponent<UnitData>();
+
+            if (unitData == null)
+                unitData = user.GetComponentInParent<UnitData>();
+
+            if (unitData == null)
+                unitData = user.GetComponentInChildren<UnitData>();
+
+            if (unitData != null)
+                bonusStun = unitData.GetBonusStunChance(this);
+        }
+
+        return Mathf.Clamp(
+            stunPercentage + bonusStun,
+            0f,
+            100f
+        );
+    }
+
+
+    // ============================================================
     // EFFECTIVE MAX JUMPS
     // ============================================================
 
@@ -380,7 +410,7 @@ public class ChainLightning : AbilitySO
             chain,
             projectileSpeed,
             GetEffectiveDamage(userUnit.gameObject),
-            stunPercentage,
+            GetEffectiveStunPercentage(userUnit.gameObject),
             stunDuration,
             turretCharges
         );
@@ -634,16 +664,8 @@ public class ChainLightning : AbilitySO
         GameObject closestEnemy = null;
         float closestDistance = float.MaxValue;
 
-        // ========================================================
-        // UNIFIED BOUNCE RANGE
-        // ========================================================
-
         float effectiveBounceRange =
             GetEffectiveBounceRange(user);
-
-        // ========================================================
-        // FIND CANDIDATES
-        // ========================================================
 
         AttackUnit[] allUnits = FindObjectsByType<AttackUnit>(
             FindObjectsSortMode.None
@@ -690,20 +712,12 @@ public class ChainLightning : AbilitySO
                 candidateTile
             );
 
-            // ====================================================
-            // BOUNCE RANGE CHECK
-            // ====================================================
-
             // Zero means unlimited range.
             if (effectiveBounceRange > 0f &&
                 distance > effectiveBounceRange)
             {
                 continue;
             }
-
-            // ====================================================
-            // LINE OF SIGHT
-            // ====================================================
 
             if (HasObjectOnLine(
                 gridManager,
@@ -714,10 +728,6 @@ public class ChainLightning : AbilitySO
             {
                 continue;
             }
-
-            // ====================================================
-            // CLOSEST TARGET
-            // ====================================================
 
             if (closestEnemy == null || distance < closestDistance)
             {

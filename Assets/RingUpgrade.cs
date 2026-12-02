@@ -14,7 +14,7 @@ public enum RingStat
     ChainBounce,
     BounceRange,
     ExplosionSize,
-
+    StunChance,
     Ability1Damage,
     Ability1Range,
 

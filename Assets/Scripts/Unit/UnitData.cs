@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,6 +9,12 @@ public class UnitData : MonoBehaviour
     private readonly Dictionary<AbilitySO, int> abilityBonusJumps = new();
 
     private readonly Dictionary<AbilitySO, float> abilityBonusBounceRange = new();
+
+    // Chain Lightning stun chance bonuses
+    private readonly Dictionary<AbilitySO, float> abilityBonusStunChance = new();
+
+    // Bomb explosion stun chance bonus from rings
+    private float bonusBombStunChance;
 
     // Cached reference
     private AttackUnit cachedAttackUnit;
@@ -25,6 +30,12 @@ public class UnitData : MonoBehaviour
     [Header("Boss Settings")]
     [SerializeField] private bool isBoss = false;
 
+    // Bomb stun upgrade
+    private bool bombStunUpgradeUnlocked;
+    private float bombStunChance;
+    private int bombStunDuration;
+
+
     // ============================================================
     // INITIALIZATION
     // ============================================================
@@ -39,6 +50,7 @@ public class UnitData : MonoBehaviour
         return character;
     }
 
+
     // ============================================================
     // BOSS SETTINGS
     // ============================================================
@@ -52,6 +64,7 @@ public class UnitData : MonoBehaviour
     {
         isBoss = value;
     }
+
 
     // ============================================================
     // REFERENCES
@@ -72,6 +85,7 @@ public class UnitData : MonoBehaviour
 
         return cachedAttackUnit;
     }
+
 
     // ============================================================
     // ABILITY DATA
@@ -195,6 +209,7 @@ public class UnitData : MonoBehaviour
         }
     }
 
+
     // ============================================================
     // BONUS CHAIN JUMPS
     // ============================================================
@@ -219,6 +234,7 @@ public class UnitData : MonoBehaviour
             : 0;
     }
 
+
     // ============================================================
     // BONUS BOUNCE RANGE
     // ============================================================
@@ -242,6 +258,67 @@ public class UnitData : MonoBehaviour
             ? bonus
             : 0f;
     }
+
+
+    // ============================================================
+    // BONUS STUN CHANCE (CHAIN LIGHTNING RING UPGRADE)
+    // ============================================================
+
+    public void AddBonusStunChance(AbilitySO ability, float amount)
+    {
+        if (ability == null || amount <= 0f)
+            return;
+
+        abilityBonusStunChance.TryGetValue(
+            ability,
+            out float currentBonus
+        );
+
+        abilityBonusStunChance[ability] = currentBonus + amount;
+
+        Debug.Log(
+            $"[UnitData] {gameObject.name} gained +{amount}% stun chance. " +
+            $"Total bonus: {abilityBonusStunChance[ability]}%"
+        );
+    }
+
+    public float GetBonusStunChance(AbilitySO ability)
+    {
+        if (ability == null)
+            return 0f;
+
+        return abilityBonusStunChance.TryGetValue(
+            ability,
+            out float bonus
+        )
+            ? bonus
+            : 0f;
+    }
+
+
+    // ============================================================
+    // BONUS BOMB EXPLOSION STUN CHANCE (RING UPGRADE)
+    // ============================================================
+
+    public void AddBonusBombStunChance(float amount)
+    {
+        if (amount <= 0f)
+            return;
+
+        bonusBombStunChance += amount;
+
+        Debug.Log(
+            $"[BOMB STUN RING] {gameObject.name} gained " +
+            $"+{amount * 100f}% bomb stun chance. " +
+            $"Total ring bonus: +{bonusBombStunChance * 100f}%"
+        );
+    }
+
+    public float GetBonusBombStunChance()
+    {
+        return bonusBombStunChance;
+    }
+
 
     // ============================================================
     // ENGINEER TURRET HEAL UPGRADE
@@ -291,6 +368,7 @@ public class UnitData : MonoBehaviour
                GetMeleeTurretDamageHealPercentage() > 0f;
     }
 
+
     // ============================================================
     // EXPLOSION KNOCKBACK UPGRADE
     // ============================================================
@@ -309,47 +387,10 @@ public class UnitData : MonoBehaviour
         return explosionKnockbackUnlocked;
     }
 
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    public void DebugBonusJumps(AbilitySO ability)
-    {
-        if (ability == null)
-            return;
-
-        int bonus = GetBonusJumps(ability);
-    }
 
     // ============================================================
-    // RESET RUNTIME UPGRADES
+    // BOMB STUN UPGRADE
     // ============================================================
-
-    public void ResetRuntimeUpgrades()
-    {
-        abilityBonusJumps.Clear();
-        abilityBonusBounceRange.Clear();
-
-        meleeTurretHealPercentage = 0f;
-        meleeTurretDamageHealPercentage = 0f;
-
-        explosionKnockbackUnlocked = false;
-    }
-
-    // ============================================================
-    // RESET EVERYTHING
-    // ============================================================
-
-    public void ResetRuntimeData()
-    {
-        ResetRuntimeUpgrades();
-    }
-
-    private bool bombStunUpgradeUnlocked;
-
-    private float bombStunChance;
-
-    private int bombStunDuration;
 
     public void UnlockBombStunUpgrade(
         float chance,
@@ -360,6 +401,12 @@ public class UnitData : MonoBehaviour
         bombStunChance = Mathf.Clamp01(chance);
 
         bombStunDuration = Mathf.Max(1, duration);
+
+        Debug.Log(
+            $"[BOMB STUN UNLOCKED] {gameObject.name} | " +
+            $"Base chance: {bombStunChance * 100f}% | " +
+            $"Duration: {bombStunDuration}"
+        );
     }
 
     public bool HasBombStunUpgrade()
@@ -377,4 +424,49 @@ public class UnitData : MonoBehaviour
         return bombStunDuration;
     }
 
+
+    // ============================================================
+    // DEBUG
+    // ============================================================
+
+    public void DebugBonusJumps(AbilitySO ability)
+    {
+        if (ability == null)
+            return;
+
+        int bonus = GetBonusJumps(ability);
+    }
+
+
+    // ============================================================
+    // RESET RUNTIME UPGRADES
+    // ============================================================
+
+    public void ResetRuntimeUpgrades()
+    {
+        abilityBonusJumps.Clear();
+        abilityBonusBounceRange.Clear();
+        abilityBonusStunChance.Clear();
+
+        bonusBombStunChance = 0f;
+
+        meleeTurretHealPercentage = 0f;
+        meleeTurretDamageHealPercentage = 0f;
+
+        explosionKnockbackUnlocked = false;
+
+        bombStunUpgradeUnlocked = false;
+        bombStunChance = 0f;
+        bombStunDuration = 0;
+    }
+
+
+    // ============================================================
+    // RESET EVERYTHING
+    // ============================================================
+
+    public void ResetRuntimeData()
+    {
+        ResetRuntimeUpgrades();
+    }
 }

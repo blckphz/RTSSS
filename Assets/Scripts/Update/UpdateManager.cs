@@ -835,6 +835,57 @@ public class UpdateManager : MonoBehaviour
 
                     break;
                 }
+
+            case RingStat.StunChance:
+                {
+                    // Bomb explosion stun chance bonus.
+                    // Ring amount is a percentage, so convert it to 0-1.
+                    currentUnit.AddBonusBombStunChance(
+                        amount / 100f
+                    );
+
+                    // Chain Lightning stun chance bonus.
+                    CharacterSO character = currentUnit.GetCharacter();
+
+                    ChainLightning chainLightning = null;
+
+                    if (character != null)
+                    {
+                        chainLightning =
+                            character.GetAbility<ChainLightning>();
+                    }
+
+                    if (chainLightning != null)
+                    {
+                        currentUnit.AddBonusStunChance(
+                            chainLightning,
+                            amount
+                        );
+
+                        Debug.Log(
+                            "[PLAYER RING APPLIED] Stun Chance +" +
+                            amount +
+                            "% | ChainLightning"
+                        );
+                    }
+                    else
+                    {
+                        Debug.Log(
+                            "[PLAYER RING] ChainLightning not found. " +
+                            "Bomb stun bonus was still applied."
+                        );
+                    }
+
+                    appliedPlayerRings[currentUnit].Add(ring);
+
+                    Debug.Log(
+                        "[PLAYER RING APPLIED] Bomb Stun Chance +" +
+                        amount +
+                        "%"
+                    );
+
+                    break;
+                }
         }
     }
 
@@ -1034,6 +1085,4 @@ public class UpdateManager : MonoBehaviour
 
         return null;
     }
-
-
 }

@@ -1697,6 +1697,7 @@ public class CanvasInfoManager : MonoBehaviour
     // STATUS TOOLTIP
     // ============================================================
 
+
     private void ShowStatusTooltip(string statusData)
     {
         if (tooltipManager == null)
@@ -1755,7 +1756,15 @@ public class CanvasInfoManager : MonoBehaviour
         if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase) &&
             ability is ChainLightning chainLightning)
         {
-            stunChance = chainLightning.GetStunPercentage();
+            AttackUnit activeUnit =
+                UIManager.CurrentSelection?.GetAttackUnit();
+
+            GameObject userObject =
+                activeUnit != null
+                    ? activeUnit.gameObject
+                    : null;
+
+            stunChance = chainLightning.GetEffectiveStunPercentage(userObject);
             stunDuration = chainLightning.GetStunDuration();
         }
 
@@ -1765,6 +1774,7 @@ public class CanvasInfoManager : MonoBehaviour
             stunDuration
         );
     }
+
 
     private void HideStatusTooltip()
     {
