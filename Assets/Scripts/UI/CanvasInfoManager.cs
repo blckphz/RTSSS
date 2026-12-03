@@ -156,15 +156,15 @@ public class CanvasInfoManager : MonoBehaviour
     {
         AttackUnit.OnAbilityUsed += HandleAbilityUsed;
 
-        RegisterInputAction(ability1Action, OnAbility1, "Ability 1");
-        RegisterInputAction(ability2Action, OnAbility2, "Ability 2");
-        RegisterInputAction(ability3Action, OnAbility3, "Ability 3");
-        RegisterInputAction(ability4Action, OnAbility4, "Ability 4");
-        RegisterInputAction(ability5Action, OnAbility5, "Ability 5");
-        RegisterInputAction(ability6Action, OnAbility6, "Ability 6");
-        RegisterInputAction(ability7Action, OnAbility7, "Ability 7");
-        RegisterInputAction(ability8Action, OnAbility8, "Ability 8");
-        RegisterInputAction(ability9Action, OnAbility9, "Ability 9");
+        RegisterInputAction(ability1Action, OnAbility1);
+        RegisterInputAction(ability2Action, OnAbility2);
+        RegisterInputAction(ability3Action, OnAbility3);
+        RegisterInputAction(ability4Action, OnAbility4);
+        RegisterInputAction(ability5Action, OnAbility5);
+        RegisterInputAction(ability6Action, OnAbility6);
+        RegisterInputAction(ability7Action, OnAbility7);
+        RegisterInputAction(ability8Action, OnAbility8);
+        RegisterInputAction(ability9Action, OnAbility9);
     }
 
     // ============================================================
@@ -175,17 +175,18 @@ public class CanvasInfoManager : MonoBehaviour
     {
         AttackUnit.OnAbilityUsed -= HandleAbilityUsed;
 
-        UnregisterInputAction(ability1Action, OnAbility1, "Ability 1");
-        UnregisterInputAction(ability2Action, OnAbility2, "Ability 2");
-        UnregisterInputAction(ability3Action, OnAbility3, "Ability 3");
-        UnregisterInputAction(ability4Action, OnAbility4, "Ability 4");
-        UnregisterInputAction(ability5Action, OnAbility5, "Ability 5");
-        UnregisterInputAction(ability6Action, OnAbility6, "Ability 6");
-        UnregisterInputAction(ability7Action, OnAbility7, "Ability 7");
-        UnregisterInputAction(ability8Action, OnAbility8, "Ability 8");
-        UnregisterInputAction(ability9Action, OnAbility9, "Ability 9");
+        UnregisterInputAction(ability1Action, OnAbility1);
+        UnregisterInputAction(ability2Action, OnAbility2);
+        UnregisterInputAction(ability3Action, OnAbility3);
+        UnregisterInputAction(ability4Action, OnAbility4);
+        UnregisterInputAction(ability5Action, OnAbility5);
+        UnregisterInputAction(ability6Action, OnAbility6);
+        UnregisterInputAction(ability7Action, OnAbility7);
+        UnregisterInputAction(ability8Action, OnAbility8);
+        UnregisterInputAction(ability9Action, OnAbility9);
 
         StopAllUIAnimations();
+        HideStatusTooltip();
     }
 
     // ============================================================
@@ -195,7 +196,6 @@ public class CanvasInfoManager : MonoBehaviour
     private void Update()
     {
         CheckAbilityHover();
-
         AnimateBackgroundPulse();
 
         AttackUnit activeUnit =
@@ -351,8 +351,7 @@ public class CanvasInfoManager : MonoBehaviour
 
     private void RegisterInputAction(
         InputActionReference actionReference,
-        System.Action<InputAction.CallbackContext> callback,
-        string debugName)
+        System.Action<InputAction.CallbackContext> callback)
     {
         if (actionReference == null || actionReference.action == null)
             return;
@@ -363,8 +362,7 @@ public class CanvasInfoManager : MonoBehaviour
 
     private void UnregisterInputAction(
         InputActionReference actionReference,
-        System.Action<InputAction.CallbackContext> callback,
-        string debugName)
+        System.Action<InputAction.CallbackContext> callback)
     {
         if (actionReference == null || actionReference.action == null)
             return;
@@ -864,11 +862,11 @@ public class CanvasInfoManager : MonoBehaviour
             {
                 AbilitySO ability = abilities[i];
 
-                if (ability == null)
+                if (ability == null ||
+                    !ability.CanUseDuringCurrentTime())
+                {
                     continue;
-
-                if (!ability.CanUseDuringCurrentTime())
-                    continue;
+                }
 
                 if (!hasAvailableAbilities)
                 {
@@ -898,9 +896,7 @@ public class CanvasInfoManager : MonoBehaviour
                 textBuilder.AppendLine(abilityLink + selectedText);
 
                 string description = ability.GetDescription();
-
-                description =
-                    AddAbilityIndexToStatusLinks(description, i);
+                description = AddAbilityIndexToStatusLinks(description, i);
 
                 if (!string.IsNullOrEmpty(description))
                     textBuilder.AppendLine(description);
@@ -922,14 +918,16 @@ public class CanvasInfoManager : MonoBehaviour
                         range = activeUnit.GetEffectiveRange(ability);
                     }
 
+                    float criticalChance = ability.GetCriticalChance();
+
                     textBuilder.AppendLine(
-                        $"Damage: {damage} | Range: {range}"
-                    );
+              $"Damage: {damage} | Range: {range} | " +
+              $"<link=\"status_crit_{i}\">Crit</link>: " +
+              $"{criticalChance:0.#}%"
+          );
                 }
 
-                // ====================================================
-                // CHAIN LIGHTNING DISPLAY
-                // ====================================================
+                // CHAIN LIGHTNING
 
                 if (ability is ChainLightning chainLightning)
                 {
@@ -942,21 +940,15 @@ public class CanvasInfoManager : MonoBehaviour
                         chainLightning.GetEffectiveMaxJumps(userObject);
 
                     int detectionRange =
-                        chainLightning.GetEffectiveBounceRangeForDisplay(
-                            userObject
-                        );
+                        chainLightning.GetEffectiveBounceRangeForDisplay(userObject);
 
-                    textBuilder.AppendLine(
-                        $"Bounces: {effectiveBounces}"
-                    );
+                    textBuilder.AppendLine($"Bounces: {effectiveBounces}");
 
                     string detectionText = detectionRange < 0
                         ? "Unlimited"
                         : $"{detectionRange} tiles";
 
-                    textBuilder.AppendLine(
-                        $"Bounce Detection: {detectionText}"
-                    );
+                    textBuilder.AppendLine($"Bounce Detection: {detectionText}");
                 }
                 else if (ability is BombAttack bombAttack)
                 {
@@ -977,9 +969,7 @@ public class CanvasInfoManager : MonoBehaviour
                             );
                     }
 
-                    textBuilder.AppendLine(
-                        $"Blast Radius: {effectiveRadius}"
-                    );
+                    textBuilder.AppendLine($"Blast Radius: {effectiveRadius}");
                 }
                 else if (ability is ArrowAttack arrowAttack)
                 {
@@ -991,15 +981,10 @@ public class CanvasInfoManager : MonoBehaviour
                             FindTurretBehaviour(activeUnit.gameObject);
 
                         if (turret != null)
-                        {
-                            penetration +=
-                                turret.GetChainLightningMaxTargetsBonus();
-                        }
+                            penetration += turret.GetChainLightningMaxTargetsBonus();
                     }
 
-                    textBuilder.AppendLine(
-                        $"Penetration: {penetration}"
-                    );
+                    textBuilder.AppendLine($"Penetration: {penetration}");
                 }
 
                 int usesPerTurn = ability.GetUsesPerTurn();
@@ -1054,9 +1039,7 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         if (!hasAvailableAbilities)
-        {
             textBuilder.Append("<b>No Available Abilities</b>\n");
-        }
 
         AppendConditions(activeUnit);
         AppendLobsterWaterStatus(activeUnit);
@@ -1121,8 +1104,7 @@ public class CanvasInfoManager : MonoBehaviour
         if (conditionsPuller == null)
             return false;
 
-        List<string> conditions =
-            conditionsPuller.GetConditions();
+        List<string> conditions = conditionsPuller.GetConditions();
 
         if (conditions == null || conditions.Count == 0)
             return false;
@@ -1172,8 +1154,7 @@ public class CanvasInfoManager : MonoBehaviour
         if (conditionsPuller == null)
             return;
 
-        List<string> conditions =
-            conditionsPuller.GetConditions();
+        List<string> conditions = conditionsPuller.GetConditions();
 
         if (conditions == null || conditions.Count == 0)
             return;
@@ -1240,10 +1221,15 @@ public class CanvasInfoManager : MonoBehaviour
         if (string.IsNullOrEmpty(description))
             return description;
 
-        return description.Replace(
-            "<link=\"status_stun\">",
-            $"<link=\"status_stun_{abilityIndex}\">"
-        );
+        return description
+            .Replace(
+                "<link=\"status_stun\">",
+                $"<link=\"status_stun_{abilityIndex}\">"
+            )
+            .Replace(
+                "<link=\"status_crit\">",
+                $"<link=\"status_crit_{abilityIndex}\">"
+            );
     }
 
     // ============================================================
@@ -1265,9 +1251,7 @@ public class CanvasInfoManager : MonoBehaviour
                 newSprite = abilityIcon;
         }
 
-        bool spriteChanged = characterIcon.sprite != newSprite;
-
-        if (!spriteChanged)
+        if (characterIcon.sprite == newSprite)
             return;
 
         characterIcon.sprite = newSprite;
@@ -1327,8 +1311,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        string linkId =
-            textInfo.linkInfo[linkIndex].GetLinkID();
+        string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
         if (linkId.StartsWith("status_"))
         {
@@ -1697,10 +1680,9 @@ public class CanvasInfoManager : MonoBehaviour
     // STATUS TOOLTIP
     // ============================================================
 
-
     private void ShowStatusTooltip(string statusData)
     {
-        if (tooltipManager == null)
+        if (tooltipManager == null || string.IsNullOrEmpty(statusData))
             return;
 
         if (statusData.Equals("water", StringComparison.OrdinalIgnoreCase))
@@ -1752,6 +1734,7 @@ public class CanvasInfoManager : MonoBehaviour
 
         float stunChance = 0f;
         int stunDuration = 1;
+        float critDamageBonus = 0f;
 
         if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase) &&
             ability is ChainLightning chainLightning)
@@ -1764,17 +1747,24 @@ public class CanvasInfoManager : MonoBehaviour
                     ? activeUnit.gameObject
                     : null;
 
-            stunChance = chainLightning.GetEffectiveStunPercentage(userObject);
+            stunChance =
+                chainLightning.GetEffectiveStunPercentage(userObject);
+
             stunDuration = chainLightning.GetStunDuration();
+        }
+
+        if (statusId.Equals("crit", StringComparison.OrdinalIgnoreCase))
+        {
+            critDamageBonus = ability.GetCriticalDamageBonus();
         }
 
         tooltipManager.ShowStatusTooltip(
             statusId,
             stunChance,
-            stunDuration
+            stunDuration,
+            critDamageBonus
         );
     }
-
 
     private void HideStatusTooltip()
     {

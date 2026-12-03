@@ -246,6 +246,7 @@ GameObject:
   - component: {fileID: 899678385597234880}
   - component: {fileID: 4277256331865970164}
   - component: {fileID: 3515816567910904618}
+  - component: {fileID: 8351422035230162662}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -352,6 +353,7 @@ MonoBehaviour:
   healthBarFill: {fileID: 3759732004597576806}
   overhealBarFill: {fileID: 0}
   healthText: {fileID: 8607058236224498895}
+  healthBarContainer: {fileID: 7287967419285999697}
   healthTextPopScale: 1.25
   healthTextPopDuration: 0.12
   healthBarShakeAmount: 0
@@ -399,8 +401,8 @@ MonoBehaviour:
   nightDamageBonus: 0
   dayMoveRangeBonus: 0
   nightMoveRangeBonus: 0
-  logicalGridPosition: {x: 0, y: 0}
   countsTowardVictory: 1
+  logicalGridPosition: {x: 0, y: 0}
 --- !u!114 &8427803419809321729
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -729,6 +731,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f9cb62a2b282a0489613cb60ede3e2e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!114 &8351422035230162662
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2305230657848179651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13d2e1ca411e11147bd585eac14fc94f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  spriteRenderer: {fileID: 3672663564048431240}
+  frontSprite: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
+  backSprite: {fileID: 21300000, guid: d3f5b9838e56e5e438e6bd4358884ec5, type: 3}
+  aimCamera: {fileID: 0}
 --- !u!1 &3487603628489236066
 GameObject:
   m_ObjectHideFlags: 0

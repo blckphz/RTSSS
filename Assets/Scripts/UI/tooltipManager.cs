@@ -90,7 +90,8 @@ public class tooltipManager : MonoBehaviour
     public void ShowStatusTooltip(
         string statusId,
         float stunChance = 0f,
-        int stunDuration = 1
+        int stunDuration = 1,
+        float critDamageBonus = 0f
     )
     {
         if (tooltipText == null)
@@ -107,6 +108,11 @@ public class tooltipManager : MonoBehaviour
                     $"Chance: {stunChance:0}%\n" +
                     $"Duration: {stunDuration} turn" +
                     (stunDuration == 1 ? "" : "s");
+                break;
+
+            case "crit":
+                tooltipText.text =
+                    $"Bonus Damage: +{critDamageBonus:0.#}%";
                 break;
 
             case "burn":
@@ -246,8 +252,6 @@ public class tooltipManager : MonoBehaviour
 
     // =========================================================
     // UPDATE BACKGROUND SIZE
-    // X = FIXED INSPECTOR VALUE
-    // Y = EXPONENTIAL
     // =========================================================
 
     private void UpdateTooltipSize()
@@ -263,13 +267,10 @@ public class tooltipManager : MonoBehaviour
             1000f
         );
 
-        // X stays at the Inspector-defined width.
         float width = backgroundWidth;
 
-        // Y starts with the preferred text height plus padding.
         float baseHeight = preferredSize.y + backgroundPaddingY;
 
-        // Exponential growth based on character count.
         float textFactor = tooltipText.text.Length / 50f;
 
         float exponentialMultiplier = Mathf.Pow(
@@ -281,14 +282,12 @@ public class tooltipManager : MonoBehaviour
 
         Vector2 newSize = new Vector2(width, height);
 
-        // Resize both backgrounds.
         if (tooltipBackground != null)
             tooltipBackground.sizeDelta = newSize;
 
         if (tooltipBackground2 != null)
             tooltipBackground2.sizeDelta = newSize;
 
-        // DEBUG INFORMATION
         if (debugMode)
         {
             Debug.Log(

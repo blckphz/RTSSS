@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BombAttack
   abilityName: Bomb Throw
   abilityIcon: {fileID: 0}
-  description: Explodes in a Radius
+  description: 
+  damageType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 2
   timeRestriction: 0

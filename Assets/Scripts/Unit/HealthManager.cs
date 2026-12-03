@@ -26,6 +26,9 @@ public class HealthManager : MonoBehaviour
     [SerializeField] private Image overhealBarFill;
     [SerializeField] private TMP_Text healthText;
 
+    [Header("Health Bar Visibility")]
+    [SerializeField] private GameObject healthBarContainer;
+
     [Header("Health UI Feedback")]
     [SerializeField] private float healthTextPopScale = 1.25f;
     [SerializeField] private float healthTextPopDuration = 0.12f;
@@ -135,6 +138,16 @@ public class HealthManager : MonoBehaviour
     }
 
     // =========================================================
+    // HEALTH BAR VISIBILITY
+    // =========================================================
+
+    public void SetHealthBarVisible(bool visible)
+    {
+        if (healthBarContainer != null)
+            healthBarContainer.SetActive(visible);
+    }
+
+    // =========================================================
     // UI SETUP
     // =========================================================
 
@@ -163,11 +176,9 @@ public class HealthManager : MonoBehaviour
 
         float overheal = Mathf.Max(0, health - maxHealth);
 
-        // Main health bar: always capped at 100%.
         if (healthBarFill != null)
             healthBarFill.fillAmount = Mathf.Clamp01(mainFill);
 
-        // Overheal bar: 100% overheal = 100% of max health.
         if (overhealBarFill != null)
         {
             float overhealFill = maxHealth > 0
@@ -178,7 +189,6 @@ public class HealthManager : MonoBehaviour
                 Mathf.Clamp01(overhealFill);
         }
 
-        // Display actual health, including overheal.
         if (healthText != null)
             healthText.text = health + " / " + maxHealth;
     }
@@ -235,7 +245,6 @@ public class HealthManager : MonoBehaviour
             health = maxHealth;
         }
 
-        // Allow health above maximum.
         health = Mathf.Max(0, health);
 
         combinedDamage = 0;
@@ -844,7 +853,6 @@ public class HealthManager : MonoBehaviour
     {
         maxHealth = Mathf.Max(1, newMaxHealth);
 
-        // Preserve overheal when maximum health changes.
         SavePlayerHealth();
 
         StopDamageFlash();

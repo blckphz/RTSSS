@@ -16,6 +16,13 @@ public abstract class AbilitySO : ScriptableObject
         Circle
     }
 
+    public enum DamageType
+    {
+        Physical,
+        Magical,
+        Special
+    }
+
     public enum TargetType
     {
         Enemy,
@@ -45,6 +52,9 @@ public abstract class AbilitySO : ScriptableObject
 
     [TextArea]
     [SerializeField] private string description;
+
+    [SerializeField]
+    private DamageType damageType;
 
     public AudioClip launchSFX;
 

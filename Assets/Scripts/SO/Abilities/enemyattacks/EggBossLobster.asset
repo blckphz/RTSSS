@@ -15,10 +15,15 @@ MonoBehaviour:
   abilityName: Egg Throw
   abilityIcon: {fileID: 0}
   description: 
+  damageType: 2
   launchSFX: {fileID: 0}
+  abilitySlot: 0
+  timeRestriction: 0
   NeedEnemy: 0
   damage: 0
   cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 0
   usesPerTurn: 2
   useDuration: 0
@@ -28,3 +33,9 @@ MonoBehaviour:
   rangeShape: 0
   eggPrefab: {fileID: 1342193521889048633, guid: 48abbbe6d33fd3744b9198e25974906e, type: 3}
   projectileSpeed: 12
+  barricadeBonus: 12
+  pondDirectionWeight: 100
+  behindPlayerBonus: 100
+  sidePlayerBonus: 75
+  frontPlayerPenalty: 100
+  enableEggDebug: 1
