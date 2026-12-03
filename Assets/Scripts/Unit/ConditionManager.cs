@@ -1,5 +1,4 @@
 
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -59,10 +58,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     [Header("Condition Removal Shake")]
 
     [SerializeField]
-    private bool useConditionRemovalShake = true;
-
-    [SerializeField]
-    private Transform shakeTarget;
+    private bool useRemovalShake = true;
 
     [SerializeField, Min(0.01f)]
     private float shakeDuration = 0.18f;
@@ -70,12 +66,13 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     [SerializeField, Min(0f)]
     private float shakeStrength = 0.06f;
 
-    [SerializeField, Min(1f)]
-    private float shakeFrequency = 25f;
+    private Transform shakeTransform;
 
-    private Coroutine shakeCoroutine;
+    private Vector3 shakeOriginalPosition;
 
-    private Vector3 shakeOriginalLocalPosition;
+    private float shakeTimer;
+
+    private bool isShaking;
 
 
     // ============================================================
@@ -90,16 +87,10 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
         propertyBlock =
             new MaterialPropertyBlock();
 
-        if (shakeTarget == null)
-        {
-            shakeTarget = transform;
-        }
-
-        shakeOriginalLocalPosition =
-            shakeTarget.localPosition;
-
         currentStunIntensity =
             StunIntensityOff;
+
+        shakeTransform = transform;
 
         SetStunVisualImmediate(
             StunIntensityOff
@@ -109,48 +100,51 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
     private void Update()
     {
-        if (!useStunVisual)
+        // --------------------------------------------
+        // STUN VISUAL
+        // --------------------------------------------
+
+        if (useStunVisual)
         {
-            return;
+            bool stunned =
+                IsStunned(gameObject);
+
+            float targetIntensity =
+                stunned
+                    ? StunIntensityOn
+                    : StunIntensityOff;
+
+            if (smoothStunVisual)
+            {
+                currentStunIntensity =
+                    Mathf.MoveTowards(
+                        currentStunIntensity,
+                        targetIntensity,
+                        visualFadeSpeed * Time.deltaTime
+                    );
+            }
+            else
+            {
+                currentStunIntensity =
+                    targetIntensity;
+            }
+
+            SetStunVisual(
+                currentStunIntensity
+            );
         }
 
-        bool stunned =
-            IsStunned(gameObject);
+        // --------------------------------------------
+        // REMOVAL SHAKE
+        // --------------------------------------------
 
-        float targetIntensity =
-            stunned
-                ? StunIntensityOn
-                : StunIntensityOff;
-
-        if (smoothStunVisual)
-        {
-            currentStunIntensity =
-                Mathf.MoveTowards(
-                    currentStunIntensity,
-                    targetIntensity,
-                    visualFadeSpeed * Time.deltaTime
-                );
-        }
-        else
-        {
-            currentStunIntensity =
-                targetIntensity;
-        }
-
-        SetStunVisual(
-            currentStunIntensity
-        );
+        UpdateRemovalShake();
     }
 
 
     private void OnDestroy()
     {
         ClearStun(gameObject);
-
-        if (shakeCoroutine != null)
-        {
-            StopCoroutine(shakeCoroutine);
-        }
     }
 
 
@@ -177,6 +171,10 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
         StunData existingStun;
 
+        // --------------------------------------------------------
+        // ALREADY STUNNED
+        // --------------------------------------------------------
+
         if (stunnedObjects.TryGetValue(
             target,
             out existingStun))
@@ -199,6 +197,11 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
             return true;
         }
+
+
+        // --------------------------------------------------------
+        // NEW STUN
+        // --------------------------------------------------------
 
         StunData stunData =
             new StunData
@@ -371,7 +374,15 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
             return false;
         }
 
+        // --------------------------------------------------------
+        // CONSUME TURN
+        // --------------------------------------------------------
+
         stunData.remainingTurns--;
+
+        // --------------------------------------------------------
+        // STUN FINISHED
+        // --------------------------------------------------------
 
         if (stunData.remainingTurns <= 0)
         {
@@ -386,7 +397,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
                     StunIntensityOff
                 );
 
-                manager.PlayConditionRemovalShake();
+                manager.TriggerRemovalShake();
             }
         }
 
@@ -422,8 +433,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
             return;
         }
 
-        bool wasStunned =
-            stunnedObjects.Remove(target);
+        stunnedObjects.Remove(target);
 
         ConditionManager manager =
             target.GetComponent<ConditionManager>();
@@ -434,10 +444,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
                 StunIntensityOff
             );
 
-            if (wasStunned)
-            {
-                manager.PlayConditionRemovalShake();
-            }
+            manager.TriggerRemovalShake();
         }
     }
 
@@ -496,56 +503,63 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     // CONDITION REMOVAL SHAKE
     // ============================================================
 
-    private void PlayConditionRemovalShake()
+    private void TriggerRemovalShake()
     {
-        if (!useConditionRemovalShake ||
-            shakeTarget == null)
+        if (!useRemovalShake || shakeTransform == null)
         {
             return;
         }
 
-        if (shakeCoroutine != null)
+        // Restore position if another shake is running.
+        if (isShaking)
         {
-            StopCoroutine(shakeCoroutine);
+            shakeTransform.localPosition =
+                shakeOriginalPosition;
         }
 
-        shakeTarget.localPosition =
-            shakeOriginalLocalPosition;
+        shakeOriginalPosition =
+            shakeTransform.localPosition;
 
-        shakeCoroutine =
-            StartCoroutine(ConditionRemovalShake());
+        shakeTimer = shakeDuration;
+
+        isShaking = true;
     }
 
 
-    private IEnumerator ConditionRemovalShake()
+    private void UpdateRemovalShake()
     {
-        float elapsed = 0f;
-
-        while (elapsed < shakeDuration)
+        if (!isShaking || shakeTransform == null)
         {
-            elapsed += Time.deltaTime;
-
-            float progress =
-                Mathf.Clamp01(elapsed / shakeDuration);
-
-            float strength =
-                shakeStrength * (1f - progress);
-
-            float horizontal =
-                Mathf.Sin(elapsed * shakeFrequency) *
-                strength;
-
-            shakeTarget.localPosition =
-                shakeOriginalLocalPosition +
-                new Vector3(horizontal, 0f, 0f);
-
-            yield return null;
+            return;
         }
 
-        shakeTarget.localPosition =
-            shakeOriginalLocalPosition;
+        shakeTimer -= Time.deltaTime;
 
-        shakeCoroutine = null;
+        if (shakeTimer <= 0f)
+        {
+            shakeTransform.localPosition =
+                shakeOriginalPosition;
+
+            isShaking = false;
+
+            return;
+        }
+
+        float intensity =
+            shakeTimer / shakeDuration;
+
+        Vector2 randomOffset =
+            Random.insideUnitCircle *
+            shakeStrength *
+            intensity;
+
+        shakeTransform.localPosition =
+            shakeOriginalPosition +
+            new Vector3(
+                randomOffset.x,
+                randomOffset.y,
+                0f
+            );
     }
 
 
@@ -553,11 +567,9 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     // SHADER VISUAL
     // ============================================================
 
-    private void SetStunVisual(
-        float intensity)
+    private void SetStunVisual(float intensity)
     {
-        if (!useStunVisual ||
-            cachedRenderers == null)
+        if (!useStunVisual || cachedRenderers == null)
         {
             return;
         }
@@ -595,8 +607,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     // IMMEDIATE SHADER UPDATE
     // ============================================================
 
-    private void SetStunVisualImmediate(
-        float intensity)
+    private void SetStunVisualImmediate(float intensity)
     {
         currentStunIntensity = intensity;
 
