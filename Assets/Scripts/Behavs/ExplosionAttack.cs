@@ -43,6 +43,7 @@ public class ExplosionAttack : MonoBehaviour
     [SerializeField] private bool flashExplosion = true;
 
     private GameObject owner;
+    private AbilitySO sourceAbility;
     private bool exploded;
     private bool explosionScheduled;
 
@@ -83,6 +84,11 @@ public class ExplosionAttack : MonoBehaviour
     public void SetOwner(GameObject explosionOwner)
     {
         owner = explosionOwner;
+    }
+
+    public void SetSourceAbility(AbilitySO ability)
+    {
+        sourceAbility = ability;
     }
 
     public void SetExplosionDelay(float delay)
@@ -591,10 +597,31 @@ public class ExplosionAttack : MonoBehaviour
             }
         }
 
-        // Damage and bomb stun artifact.
+        // Damage and critical-hit calculation.
         if (targetHealth != null && tileDamage > 0)
         {
-            targetHealth.TakeDamage(tileDamage);
+            bool isCritical = false;
+            int finalDamage = tileDamage;
+
+            if (sourceAbility != null)
+            {
+                finalDamage = sourceAbility.CalculateDamage(
+                    owner,
+                    tileDamage,
+                    out isCritical
+                );
+            }
+
+            targetHealth.TakeDamage(finalDamage);
+
+            if (isCritical)
+            {
+                Debug.Log(
+                    $"[ExplosionAttack] CRITICAL HIT on {target.name}! " +
+                    $"Damage: {finalDamage}",
+                    target
+                );
+            }
 
             // Only enemies can be stunned by this artifact.
             if (!isPlayer)

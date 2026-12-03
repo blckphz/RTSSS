@@ -412,7 +412,8 @@ public class ChainLightning : AbilitySO
             GetEffectiveDamage(userUnit.gameObject),
             GetEffectiveStunPercentage(userUnit.gameObject),
             stunDuration,
-            turretCharges
+            turretCharges,
+            this
         );
 
         return true;

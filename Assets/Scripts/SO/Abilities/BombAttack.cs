@@ -328,6 +328,8 @@ public class BombAttack : AbilitySO
         AbilitySO.RangeShape shape =
             GetExplosionShape();
 
+        // Pass this ability into the projectile so the explosion
+        // can calculate critical hits using this ability's stats.
         projectile.Initialize(
             user,
             targetWorldPosition,
@@ -337,7 +339,13 @@ public class BombAttack : AbilitySO
             explosionDelay,
             projectileSpeed,
             effectiveDamage,
-            shape);
+            shape,
+            this);
+
+        Debug.Log(
+            $"[BombAttack] Launched bomb | " +
+            $"Ability={name} | Damage={effectiveDamage}",
+            projectileObject);
 
         return true;
     }

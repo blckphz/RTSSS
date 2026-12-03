@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -60,6 +61,15 @@ public abstract class AbilitySO : ScriptableObject
     [Header("Combat")]
     [SerializeField] private int damage = 10;
     [SerializeField, Min(0)] private int cooldown = 0;
+
+    [Header("Critical Hits")]
+    [SerializeField, Range(0f, 100f)]
+    private float criticalChance = 0f;
+
+    [Tooltip("Extra critical damage in percent. 100 means double damage.")]
+    [SerializeField, Min(0f)]
+    private float criticalDamageBonus = 100f;
+
     [SerializeField] private bool canAttackWithThisAfterMove = false;
     [SerializeField, Min(0)] private int usesPerTurn = 1;
     [SerializeField, Min(0f)] private float useDuration = 0.25f;
@@ -158,9 +168,46 @@ public abstract class AbilitySO : ScriptableObject
     }
 
     // ============================================================
-    // EFFECTIVE RANGE
+    // CRITICAL HITS
     // ============================================================
 
+    public float GetCriticalChance()
+    {
+        return Mathf.Clamp(criticalChance, 0f, 100f);
+    }
+
+    public float GetCriticalDamageBonus()
+    {
+        return Mathf.Max(0f, criticalDamageBonus);
+    }
+
+    public int CalculateDamage(
+        GameObject user,
+        int baseDamage,
+        out bool isCritical)
+    {
+        isCritical = false;
+        baseDamage = Mathf.Max(0, baseDamage);
+
+        if (baseDamage <= 0)
+            return 0;
+
+        if (Random.Range(0f, 100f) >= GetCriticalChance())
+            return baseDamage;
+
+        isCritical = true;
+
+        float multiplier = 1f + GetCriticalDamageBonus() / 100f;
+
+        return Mathf.Max(
+            0,
+            Mathf.RoundToInt(baseDamage * multiplier)
+        );
+    }
+
+    // ============================================================
+    // EFFECTIVE RANGE
+    // ============================================================
 
     public virtual int GetEffectiveRange(GameObject user)
     {
@@ -183,7 +230,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return Mathf.Max(1, effectiveRange);
     }
-
 
     // ============================================================
     // ABILITY-SPECIFIC DAMAGE RING

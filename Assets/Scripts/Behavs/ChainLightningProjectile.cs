@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,6 +17,7 @@ public class ChainLightningProjectile : MonoBehaviour
     private string targetPointName = "VisualTargetPoint";
 
     private GameObject user;
+    private AbilitySO ability;
 
     private List<GameObject> chainTargets =
         new List<GameObject>();
@@ -47,6 +49,7 @@ public class ChainLightningProjectile : MonoBehaviour
     // INITIALIZE
     // ============================================================
 
+    // Backwards-compatible overload for existing callers.
     public void Initialize(
         GameObject user,
         List<GameObject> chainTargets,
@@ -56,7 +59,30 @@ public class ChainLightningProjectile : MonoBehaviour
         int stunDuration,
         int turretCharges)
     {
+        Initialize(
+            user,
+            chainTargets,
+            speed,
+            damage,
+            stunPercentage,
+            stunDuration,
+            turretCharges,
+            null
+        );
+    }
+
+    public void Initialize(
+        GameObject user,
+        List<GameObject> chainTargets,
+        float speed,
+        int damage,
+        float stunPercentage,
+        int stunDuration,
+        int turretCharges,
+        AbilitySO ability)
+    {
         this.user = user;
+        this.ability = ability;
 
         this.chainTargets =
             chainTargets != null
@@ -380,9 +406,28 @@ public class ChainLightningProjectile : MonoBehaviour
             return;
         }
 
-        health.TakeDamage(
-            damage
-        );
+        bool isCritical = false;
+        int finalDamage = damage;
+
+        if (ability != null)
+        {
+            finalDamage = ability.CalculateDamage(
+                user,
+                damage,
+                out isCritical
+            );
+        }
+
+        health.TakeDamage(finalDamage);
+
+        if (isCritical)
+        {
+            Debug.Log(
+                $"[ChainLightning] CRITICAL HIT on {target.name}! " +
+                $"Damage: {finalDamage}",
+                target
+            );
+        }
     }
 
 

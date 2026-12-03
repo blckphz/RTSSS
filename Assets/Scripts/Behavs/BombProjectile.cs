@@ -4,6 +4,8 @@ using UnityEngine;
 public class BombProjectile : MonoBehaviour
 {
     private GameObject user;
+    private AbilitySO sourceAbility;
+
     private Vector3 startPosition;
     private Vector3 targetPosition;
 
@@ -26,7 +28,10 @@ public class BombProjectile : MonoBehaviour
     private bool initialized;
     private bool hasExploded;
 
-    // Backwards-compatible overload.
+    // ============================================================
+    // BACKWARDS-COMPATIBLE INITIALIZE
+    // ============================================================
+
     public void Initialize(
         GameObject user,
         Vector3 targetPosition,
@@ -64,10 +69,14 @@ public class BombProjectile : MonoBehaviour
             explosionDelay,
             speed,
             explosionDamage,
-            shape);
+            shape,
+            null);
     }
 
-    // New overload: receives the exact shape from BombAttack.
+    // ============================================================
+    // BACKWARDS-COMPATIBLE INITIALIZE WITH SHAPE
+    // ============================================================
+
     public void Initialize(
         GameObject user,
         Vector3 targetPosition,
@@ -79,7 +88,37 @@ public class BombProjectile : MonoBehaviour
         int explosionDamage,
         AbilitySO.RangeShape explosionShape)
     {
+        Initialize(
+            user,
+            targetPosition,
+            gridManager,
+            explosionPrefab,
+            explosionRadius,
+            explosionDelay,
+            speed,
+            explosionDamage,
+            explosionShape,
+            null);
+    }
+
+    // ============================================================
+    // INITIALIZE WITH SOURCE ABILITY
+    // ============================================================
+
+    public void Initialize(
+        GameObject user,
+        Vector3 targetPosition,
+        GridManager gridManager,
+        GameObject explosionPrefab,
+        int explosionRadius,
+        float explosionDelay,
+        float speed,
+        int explosionDamage,
+        AbilitySO.RangeShape explosionShape,
+        AbilitySO sourceAbility)
+    {
         this.user = user;
+        this.sourceAbility = sourceAbility;
         this.targetPosition = targetPosition;
         this.gridManager = gridManager;
         this.explosionPrefab = explosionPrefab;
@@ -111,6 +150,10 @@ public class BombProjectile : MonoBehaviour
             this);
     }
 
+    // ============================================================
+    // UPDATE / PROJECTILE MOVEMENT
+    // ============================================================
+
     private void Update()
     {
         if (!initialized || hasExploded)
@@ -133,6 +176,10 @@ public class BombProjectile : MonoBehaviour
         if (t >= 1f)
             Explode();
     }
+
+    // ============================================================
+    // EXPLOSION
+    // ============================================================
 
     private void Explode()
     {
@@ -188,11 +235,14 @@ public class BombProjectile : MonoBehaviour
             return;
         }
 
-        // Set every value before initializing the explosion.
+        // Configure the explosion before initializing it.
         explosionAttack.SetExplosionRadius(explosionRadius);
         explosionAttack.SetExplosionDamage(explosionDamage);
         explosionAttack.SetExplosionDelay(explosionDelay);
         explosionAttack.SetExplosionShape(explosionShape);
+
+        // Pass the ability so the explosion can calculate critical hits.
+        explosionAttack.SetSourceAbility(sourceAbility);
 
         Debug.Log(
             $"[BombProjectile] Explosion configured | " +

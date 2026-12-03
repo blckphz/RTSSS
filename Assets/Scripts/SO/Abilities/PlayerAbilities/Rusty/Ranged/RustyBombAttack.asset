@@ -21,6 +21,8 @@ MonoBehaviour:
   NeedEnemy: 0
   damage: 30
   cooldown: 4
+  criticalChance: 100
+  criticalDamageBonus: 300
   canAttackWithThisAfterMove: 1
   usesPerTurn: 4
   useDuration: 3

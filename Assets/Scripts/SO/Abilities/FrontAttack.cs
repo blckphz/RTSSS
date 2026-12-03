@@ -180,7 +180,6 @@ public class FrontAttack : AbilitySO
             : Mathf.Max(1, GetEffectiveRange(user));
     }
 
-
     private int GetRuntimeDamage(GameObject user)
     {
         AttackUnit unit = FindAttackUnit(user);
@@ -191,11 +190,8 @@ public class FrontAttack : AbilitySO
 
         UpdateManager manager = UpdateManager.Instance;
 
-  
-
         return Mathf.Max(0, damage);
     }
-
 
     // ==================================================
     // DIRECTIONAL ROTATION
@@ -950,6 +946,26 @@ public class FrontAttack : AbilitySO
             return false;
         }
 
+        // Calculate damage and roll for a critical hit ONCE per attack.
+        int baseDamage = GetRuntimeDamage(userRoot);
+
+        bool isCritical = false;
+
+        int finalDamage = CalculateDamage(
+            userRoot,
+            baseDamage,
+            out isCritical
+        );
+
+        if (isCritical)
+        {
+            Debug.Log(
+                $"[FrontAttack] CRITICAL ATTACK! " +
+                $"Base damage: {baseDamage}, Final damage: {finalDamage}",
+                userRoot
+            );
+        }
+
         HashSet<GameObject> candidates =
             new HashSet<GameObject>();
 
@@ -1020,8 +1036,15 @@ public class FrontAttack : AbilitySO
             if (!TilesIntersect(hitbox, footprint))
                 continue;
 
-            if (AttackUnitAtTile(userRoot, candidateRoot))
+            // Every target uses the same attack damage and critical result.
+            if (AttackUnitAtTile(
+                userRoot,
+                candidateRoot,
+                finalDamage,
+                isCritical))
+            {
                 hitSomething = true;
+            }
         }
 
         if (hitSomething && targetRoot != null)
@@ -1034,7 +1057,10 @@ public class FrontAttack : AbilitySO
 
         DebugLog(
             $"Attack finished. Candidates: {candidates.Count}, " +
-            $"Successful hits: {hitSomething}"
+            $"Successful hits: {hitSomething}, " +
+            $"Base damage: {baseDamage}, " +
+            $"Final damage: {finalDamage}, " +
+            $"Critical: {isCritical}"
         );
 
         return hitSomething;
@@ -1046,7 +1072,9 @@ public class FrontAttack : AbilitySO
 
     private bool AttackUnitAtTile(
         GameObject user,
-        GameObject target)
+        GameObject target,
+        int finalDamage,
+        bool isCritical)
     {
         if (user == null || target == null)
             return false;
@@ -1073,8 +1101,8 @@ public class FrontAttack : AbilitySO
             userHealth != null &&
             targetHealth.GetTeam() == userHealth.GetTeam())
         {
-            // Current melee damage, including runtime upgrades.
-            int meleeDamage = GetRuntimeDamage(user);
+            // Use the final damage, including critical damage.
+            int meleeDamage = finalDamage;
 
             // Base healing.
             int baseHeal = meleeDamage;
@@ -1086,6 +1114,7 @@ public class FrontAttack : AbilitySO
                 userData.GetMeleeTurretHealAmount(turretMaxHP);
 
             // Bonus based on player's melee damage.
+            // This also benefits from critical damage.
             int meleeDamageBonus =
                 userData.GetMeleeTurretDamageHealAmount(meleeDamage);
 
@@ -1100,11 +1129,22 @@ public class FrontAttack : AbilitySO
                 DebugLog(
                     $"Healed friendly turret: {target.name}\n" +
                     $"Melee damage: {meleeDamage}\n" +
+                    $"Critical hit: {isCritical}\n" +
                     $"Base healing: {baseHeal}\n" +
                     $"Turret max HP: {turretMaxHP}\n" +
                     $"Max HP bonus: {maxHPBonus}\n" +
                     $"Melee damage bonus: {meleeDamageBonus}\n" +
                     $"Total healing: {healAmount}"
+                );
+            }
+
+            if (isCritical)
+            {
+                Debug.Log(
+                    $"[FrontAttack] CRITICAL TURRET HEAL on {target.name}! " +
+                    $"Damage value: {finalDamage}, " +
+                    $"Total healing: {healAmount}",
+                    target
                 );
             }
 
@@ -1122,15 +1162,27 @@ public class FrontAttack : AbilitySO
         }
 
         // NORMAL ENEMY DAMAGE
-        int damage = GetRuntimeDamage(user);
-
-        if (damage <= 0)
+        if (finalDamage <= 0)
             return false;
 
-        targetHealth.TakeDamage(damage);
+        targetHealth.TakeDamage(finalDamage);
 
         if (enableAttackDebug && debugDamage)
-            DebugLog($"Damaged {target.name} for {damage}.");
+        {
+            DebugLog(
+                $"Damaged {target.name} for {finalDamage}" +
+                (isCritical ? " (CRITICAL HIT!)" : "")
+            );
+        }
+
+        if (isCritical)
+        {
+            Debug.Log(
+                $"[FrontAttack] CRITICAL HIT on {target.name}! " +
+                $"Damage: {finalDamage}",
+                target
+            );
+        }
 
         return true;
     }
