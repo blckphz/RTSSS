@@ -1104,8 +1104,7 @@ public class FrontAttack : AbilitySO
             // Use the final damage, including critical damage.
             int meleeDamage = finalDamage;
 
-            // Base healing.
-            int baseHeal = meleeDamage;
+           
 
             // Bonus based on turret maximum HP.
             int turretMaxHP = targetHealth.GetMaxHealth();
@@ -1120,7 +1119,7 @@ public class FrontAttack : AbilitySO
 
             // Combine all healing.
             int healAmount =
-                baseHeal + maxHPBonus + meleeDamageBonus;
+                maxHPBonus + meleeDamageBonus;
 
             targetHealth.Heal(healAmount);
 
@@ -1130,7 +1129,6 @@ public class FrontAttack : AbilitySO
                     $"Healed friendly turret: {target.name}\n" +
                     $"Melee damage: {meleeDamage}\n" +
                     $"Critical hit: {isCritical}\n" +
-                    $"Base healing: {baseHeal}\n" +
                     $"Turret max HP: {turretMaxHP}\n" +
                     $"Max HP bonus: {maxHPBonus}\n" +
                     $"Melee damage bonus: {meleeDamageBonus}\n" +
