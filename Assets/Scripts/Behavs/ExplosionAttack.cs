@@ -597,7 +597,10 @@ public class ExplosionAttack : MonoBehaviour
             }
         }
 
-        // Damage and critical-hit calculation.
+        // ========================================================
+        // DAMAGE AND CRITICAL-HIT CALCULATION
+        // ========================================================
+
         if (targetHealth != null && tileDamage > 0)
         {
             bool isCritical = false;
@@ -612,7 +615,22 @@ public class ExplosionAttack : MonoBehaviour
                 );
             }
 
-            targetHealth.TakeDamage(finalDamage);
+            // Get the damage type from the ability that created
+            // this explosion.
+            AbilitySO.DamageType damageType = sourceAbility != null
+                ? sourceAbility.GetDamageType()
+                : AbilitySO.DamageType.Special;
+
+            Debug.Log(
+                $"[PASSIVE DEBUG] ExplosionAttack is sending " +
+                $"{finalDamage} damage of type {damageType} " +
+                $"to {target.name}",
+                target
+            );
+
+            // IMPORTANT: Use the typed TakeDamage overload so
+            // the target's passive resistances can be applied.
+            targetHealth.TakeDamage(finalDamage, damageType);
 
             if (isCritical)
             {

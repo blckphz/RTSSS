@@ -809,7 +809,7 @@ public class CanvasInfoManager : MonoBehaviour
         AttackUnit activeUnit =
             UIManager.CurrentSelection?.GetAttackUnit();
 
-        string teamText = $"Team: {character.team}";
+        string teamText = $"{character.team}";
 
         if (IsStunned(activeUnit))
         {
@@ -921,10 +921,10 @@ public class CanvasInfoManager : MonoBehaviour
                     float criticalChance = ability.GetCriticalChance();
 
                     textBuilder.AppendLine(
-              $"Damage: {damage} | Range: {range} | " +
-              $"<link=\"status_crit_{i}\">Crit</link>: " +
-              $"{criticalChance:0.#}%"
-          );
+        $"<link=\"damage_{i}\">Damage</link>: {damage} | Range: {range} | " +
+        $"<link=\"status_crit_{i}\">Crit</link>: " +
+        $"{criticalChance:0.#}%"
+    );
                 }
 
                 // CHAIN LIGHTNING
@@ -1312,6 +1312,50 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
+
+        // DAMAGE TYPE TOOLTIP
+        // DAMAGE TYPE TOOLTIP
+        if (linkId.StartsWith("damage_"))
+        {
+            // Only process when entering a different link.
+            // Do NOT hide the tooltip every frame!
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+
+                // Remove ability range highlights when hovering over Damage.
+                ClearAbilityHover();
+
+                string indexString =
+                    linkId.Substring("damage_".Length);
+
+                if (int.TryParse(indexString, out int abilityIndex))
+                {
+                    if (displayedCharacter != null)
+                    {
+                        List<AbilitySO> abilities =
+                            displayedCharacter.GetAbilities();
+
+                        if (abilities != null &&
+                            abilityIndex >= 0 &&
+                            abilityIndex < abilities.Count)
+                        {
+                            AbilitySO ability = abilities[abilityIndex];
+
+                            if (ability != null && tooltipManager != null)
+                            {
+                                tooltipManager.ShowDamageTypeTooltip(
+                                    ability.GetDamageType()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            return;
+        }
+
 
         if (linkId.StartsWith("status_"))
         {

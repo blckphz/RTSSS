@@ -81,6 +81,9 @@ public class HealthManager : MonoBehaviour
     private PlayerDataManager playerDataManager;
     private GridManager gridManager;
 
+    // PASSIVE SYSTEM
+    private PassiveManager passiveManager;
+
     private RectTransform healthTextRect;
     private RectTransform healthBarRect;
 
@@ -107,6 +110,8 @@ public class HealthManager : MonoBehaviour
 
         audioFXManager = AudioFXManager.Instance;
         playerDataManager = PlayerDataManager.Instance;
+
+        passiveManager = GetComponent<PassiveManager>();
 
         SetupHealthUI();
         UpdateHealthUI();
@@ -225,6 +230,8 @@ public class HealthManager : MonoBehaviour
         if (audioFXManager == null)
             audioFXManager = AudioFXManager.Instance;
 
+        passiveManager = GetComponent<PassiveManager>();
+
         if (isPlayerCharacter)
         {
             if (playerDataManager == null)
@@ -272,21 +279,110 @@ public class HealthManager : MonoBehaviour
     // DAMAGE
     // =========================================================
 
+    // Compatibility overload.
+    // Damage without a specified type is treated as Special.
     public void TakeDamage(int damage)
     {
-        if (damage <= 0 || IsDead())
-            return;
+        Debug.LogWarning(
+            $"[PASSIVE DEBUG] {name}: TakeDamage(int) called. " +
+            "No damage type supplied. Treating damage as Special."
+        );
 
+        TakeDamage(damage, AbilitySO.DamageType.Special);
+    }
+
+    // Typed damage overload.
+    public void TakeDamage(
+        int damage,
+        AbilitySO.DamageType damageType)
+    {
+        Debug.Log(
+            $"[PASSIVE DEBUG] {name}: Incoming damage = {damage}, " +
+            $"Type = {damageType}"
+        );
+
+        if (damage <= 0 || IsDead())
+        {
+            Debug.LogWarning(
+                $"[PASSIVE DEBUG] {name}: Damage ignored. " +
+                "Damage is zero/negative or unit is dead."
+            );
+            return;
+        }
+
+        // Make sure this unit has its PassiveManager.
+        if (passiveManager == null)
+            passiveManager = GetComponent<PassiveManager>();
+
+        // Apply passive resistance.
+        if (passiveManager == null)
+        {
+            Debug.LogWarning(
+                $"[PASSIVE DEBUG] {name}: No PassiveManager found!"
+            );
+        }
+        else
+        {
+            int originalDamage = damage;
+
+            Debug.Log(
+                $"[PASSIVE DEBUG] {name}: PassiveManager found. " +
+                "Applying passive modifiers."
+            );
+
+            damage = passiveManager.ModifyIncomingDamage(
+                damage,
+                damageType
+            );
+
+            Debug.Log(
+                $"[PASSIVE DEBUG] {name}: Passive result: " +
+                $"{originalDamage} -> {damage} " +
+                $"(Damage type: {damageType})"
+            );
+        }
+
+        if (damage <= 0)
+        {
+            Debug.Log(
+                $"[PASSIVE DEBUG] {name}: Damage completely blocked."
+            );
+            return;
+        }
+
+        // Apply existing boss damage modification.
         BossLobsterBrain lobster =
             GetComponent<BossLobsterBrain>();
 
         if (lobster != null)
+        {
+            int beforeBossModifier = damage;
+
             damage = lobster.ModifyIncomingDamage(damage);
 
+            Debug.Log(
+                $"[PASSIVE DEBUG] {name}: Boss modifier: " +
+                $"{beforeBossModifier} -> {damage}"
+            );
+        }
+
         if (damage <= 0)
+        {
+            Debug.Log(
+                $"[PASSIVE DEBUG] {name}: Damage blocked after boss modifier."
+            );
             return;
+        }
+
+        // Apply damage to health.
+        int oldHealth = health;
 
         health = Mathf.Max(0, health - damage);
+
+        Debug.Log(
+            $"[PASSIVE DEBUG] {name}: Final damage = {damage}. " +
+            $"Health: {oldHealth} -> {health}"
+        );
 
         if (IsCombinedDamageBatchActive())
         {
@@ -309,7 +405,10 @@ public class HealthManager : MonoBehaviour
         FlashDamage();
 
         if (health <= 0)
+        {
+            Debug.Log($"[PASSIVE DEBUG] {name}: Unit died.");
             Die();
+        }
     }
 
     // =========================================================

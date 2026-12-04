@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -105,6 +104,9 @@ public abstract class AbilitySO : ScriptableObject
     public TargetType GetTargetType() => targetType;
     public bool CanAttackWithThisAfterMove() => canAttackWithThisAfterMove;
     public bool NeedsEnemy() => NeedEnemy;
+
+    // NEW: Getter for the damage type.
+    public DamageType GetDamageType() => damageType;
 
     public AbilitySlot GetAbilitySlot()
     {

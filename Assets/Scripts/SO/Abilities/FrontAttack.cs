@@ -1163,7 +1163,15 @@ public class FrontAttack : AbilitySO
         if (finalDamage <= 0)
             return false;
 
-        targetHealth.TakeDamage(finalDamage);
+        AbilitySO.DamageType attackDamageType = GetDamageType();
+
+        Debug.Log(
+            $"[PASSIVE DEBUG] FrontAttack is sending {finalDamage} " +
+            $"damage of type {attackDamageType} to {target.name}",
+            target
+        );
+
+        targetHealth.TakeDamage(finalDamage, attackDamageType);
 
         if (enableAttackDebug && debugDamage)
         {

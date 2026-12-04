@@ -15,19 +15,22 @@ MonoBehaviour:
   abilityName: Arrow Shot
   abilityIcon: {fileID: 0}
   description: A Volley of Pointy Arrows
+  damageType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 0
   timeRestriction: 0
   NeedEnemy: 1
   damage: 10
   cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 1
   usesPerTurn: 3
   useDuration: 0.25
   targetType: 0
-  range: 5
+  range: 6
   minDistance: 0
-  rangeShape: 4
+  rangeShape: 2
   arrowPrefab: {fileID: 5105035218923594911, guid: 4319cfdfbd1f7994a96ff26b93c7d066, type: 3}
   arrowSpeed: 30
   maxTargets: 1

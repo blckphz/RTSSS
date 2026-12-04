@@ -114,16 +114,6 @@ public class UpdateManager : MonoBehaviour
         if (unit == null)
             return;
 
-        if (!IsActualPlayerUnit(unit))
-        {
-            Debug.Log(
-                "[PLAYER REGISTRATION IGNORED] " +
-                unit.gameObject.name +
-                " | This object is not the actual player."
-            );
-
-            return;
-        }
 
         CharacterSO character = unit.GetCharacter();
 
@@ -158,16 +148,6 @@ public class UpdateManager : MonoBehaviour
             return;
         }
 
-        if (!IsActualPlayerUnit(unit))
-        {
-            Debug.Log(
-                "[PLAYER REFRESH IGNORED] " +
-                unit.gameObject.name +
-                " | Not the actual player."
-            );
-
-            return;
-        }
 
         CharacterSO character = unit.GetCharacter();
 
@@ -371,10 +351,6 @@ public class UpdateManager : MonoBehaviour
         {
             combatUnits.Add(target);
 
-            Debug.Log(
-                "[COMBAT UNIT REGISTERED] " +
-                target.gameObject.name
-            );
         }
 
         if (!appliedToCombatUnits.ContainsKey(target))

@@ -651,6 +651,7 @@ GameObject:
   - component: {fileID: 2879961967551686256}
   - component: {fileID: 1265849680894574295}
   - component: {fileID: 8379538594534882917}
+  - component: {fileID: 2612891779020290513}
   m_Layer: 0
   m_Name: SkeletonEnemy
   m_TagString: Untagged
@@ -758,6 +759,7 @@ MonoBehaviour:
   healthBarFill: {fileID: 6132181389253083579}
   overhealBarFill: {fileID: 0}
   healthText: {fileID: 6252303622901577857}
+  healthBarContainer: {fileID: 0}
   healthTextPopScale: 1.25
   healthTextPopDuration: 0.12
   healthBarShakeAmount: 0.5
@@ -805,8 +807,8 @@ MonoBehaviour:
   nightDamageBonus: 10
   dayMoveRangeBonus: -1
   nightMoveRangeBonus: 1
-  logicalGridPosition: {x: 0, y: 0}
   countsTowardVictory: 1
+  logicalGridPosition: {x: 0, y: 0}
 --- !u!114 &2374263692071149587
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -938,6 +940,7 @@ MonoBehaviour:
   defaultKnockbackDistance: 1
   knockbackStepDuration: 0.08
   knockbackArcHeight: 0.5
+  knockbackDirectionCount: 16
   attackRange: 1
   preferLowHealthEnemies: 1
   preferCloserEnemies: 1
@@ -988,6 +991,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitData
   character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+  isBoss: 0
 --- !u!95 &2879961967551686256
 Animator:
   serializedVersion: 7
@@ -1051,6 +1055,23 @@ MonoBehaviour:
   useStunVisual: 1
   smoothStunVisual: 1
   visualFadeSpeed: 8
+  useRemovalShake: 1
+  shakeDuration: 0.18
+  shakeStrength: 0.06
+--- !u!114 &2612891779020290513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5869547761387176993}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44086fcdd80e50b4c816e06011bc264b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PassiveManager
+  passives:
+  - {fileID: 11400000, guid: f3b2a2c7e9b57874cbb2f6bb40a3999d, type: 2}
 --- !u!1 &6813290244355957228
 GameObject:
   m_ObjectHideFlags: 0

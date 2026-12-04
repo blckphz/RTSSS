@@ -149,6 +149,55 @@ public class tooltipManager : MonoBehaviour
     }
 
     // =========================================================
+    // DAMAGE TYPE TOOLTIP
+    // =========================================================
+
+    public void ShowDamageTypeTooltip(AbilitySO.DamageType damageType)
+    {
+        if (tooltipText == null)
+            return;
+
+        ShowTooltipObject();
+
+        switch (damageType)
+        {
+            case AbilitySO.DamageType.Physical:
+                tooltipText.text =
+                    "Physical" 
+                    ;
+                break;
+
+            case AbilitySO.DamageType.Magical:
+                tooltipText.text =
+                     "Magical"
+                    ;
+                break;
+
+            case AbilitySO.DamageType.Special:
+                tooltipText.text =
+                     "Special"
+                    ;
+                break;
+
+            default:
+                tooltipText.text =
+                    "<b>DAMAGE</b>\n" +
+                    "Unknown damage type.";
+                break;
+        }
+
+        PrepareTooltip();
+
+        if (debugMode)
+        {
+            Debug.Log(
+                $"[Tooltip] Showing damage type: {damageType}",
+                this
+            );
+        }
+    }
+
+    // =========================================================
     // ARTIFACT TOOLTIP
     // =========================================================
 

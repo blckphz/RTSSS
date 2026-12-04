@@ -374,37 +374,25 @@ public class ChainLightningProjectile : MonoBehaviour
     // DAMAGE
     // ============================================================
 
-    private void DealDamage(
-        GameObject target)
+
+    private void DealDamage(GameObject target)
     {
         if (target == null)
-        {
             return;
-        }
 
-        AttackUnit targetUnit =
-            target.GetComponent<AttackUnit>();
+        AttackUnit targetUnit = target.GetComponent<AttackUnit>();
 
         /*
          * Player targets are allowed to be aimed at,
          * but Chain Lightning does NOT damage them.
          */
-        if (
-            targetUnit != null &&
-            targetUnit.GetTeam() ==
-            Team.Player
-        )
-        {
+        if (targetUnit != null && targetUnit.GetTeam() == Team.Player)
             return;
-        }
 
-        HealthManager health =
-            target.GetComponent<HealthManager>();
+        HealthManager health = target.GetComponent<HealthManager>();
 
         if (health == null)
-        {
             return;
-        }
 
         bool isCritical = false;
         int finalDamage = damage;
@@ -418,7 +406,21 @@ public class ChainLightningProjectile : MonoBehaviour
             );
         }
 
-        health.TakeDamage(finalDamage);
+        // Get the damage type from the original ability.
+        // If no ability was supplied by an older caller,
+        // treat the damage as Special.
+        AbilitySO.DamageType damageType = ability != null
+            ? ability.GetDamageType()
+            : AbilitySO.DamageType.Special;
+
+        Debug.Log(
+            $"[ChainLightning DEBUG] Sending {finalDamage} " +
+            $"{damageType} damage to {target.name}",
+            target
+        );
+
+        // Send damage with its type so passive resistances can apply.
+        health.TakeDamage(finalDamage, damageType);
 
         if (isCritical)
         {
@@ -429,6 +431,7 @@ public class ChainLightningProjectile : MonoBehaviour
             );
         }
     }
+
 
 
     // ============================================================

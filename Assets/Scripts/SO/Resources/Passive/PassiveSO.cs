@@ -1,16 +1,21 @@
+
 using UnityEngine;
 
-public class PassiveSO : MonoBehaviour
+public abstract class PassiveSO : ScriptableObject
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    [Header("Passive")]
+    [SerializeField] private string passiveName;
+    [SerializeField] private Sprite passiveIcon;
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+    [TextArea]
+    [SerializeField] private string description;
+
+    public string GetPassiveName() => passiveName;
+    public Sprite GetPassiveIcon() => passiveIcon;
+    public string GetDescription() => description;
+
+    public abstract int ModifyIncomingDamage(
+        int damage,
+        AbilitySO.DamageType damageType
+    );
 }

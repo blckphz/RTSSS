@@ -264,6 +264,7 @@ public class ArrowProjectile : MonoBehaviour
     // DEAL DAMAGE
     // ============================================================
 
+
     private void DealDamage(GameObject target)
     {
         if (target == null)
@@ -275,8 +276,21 @@ public class ArrowProjectile : MonoBehaviour
         if (health == null)
             return;
 
-        health.TakeDamage(damage);
+        // Get the damage type from the original ArrowAttack ability.
+        AbilitySO.DamageType damageType = ability != null
+            ? ability.GetDamageType()
+            : AbilitySO.DamageType.Special;
+
+        Debug.Log(
+            $"[ArrowProjectile DEBUG] Sending {damage} " +
+            $"{damageType} damage to {target.name}",
+            target
+        );
+
+        // Send typed damage so the target's passive resistance applies.
+        health.TakeDamage(damage, damageType);
     }
+
 
     // ============================================================
     // DEBUG

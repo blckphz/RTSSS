@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 1071615674022327501}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.002, y: 0.464, z: 0}
+  m_LocalPosition: {x: -0.002, y: 0.369, z: 0}
   m_LocalScale: {x: 0.41967973, y: 0.41967973, z: 0.41967973}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -272,11 +272,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealthManager
   team: 0
   isPlayerCharacter: 1
-  maxHealth: 100
+  maxHealth: 70
   health: 0
   healthBarFill: {fileID: 5467391273723526788}
   overhealBarFill: {fileID: 6983007596747242770}
   healthText: {fileID: 6172171366237908114}
+  healthBarContainer: {fileID: 0}
   healthTextPopScale: 1.25
   healthTextPopDuration: 0.12
   healthBarShakeAmount: 0.5
@@ -324,8 +325,8 @@ MonoBehaviour:
   nightDamageBonus: 0
   dayMoveRangeBonus: 0
   nightMoveRangeBonus: 0
-  logicalGridPosition: {x: 0, y: 0}
   countsTowardVictory: 1
+  logicalGridPosition: {x: 0, y: 0}
 --- !u!114 &8247258341616857218
 MonoBehaviour:
   m_ObjectHideFlags: 0

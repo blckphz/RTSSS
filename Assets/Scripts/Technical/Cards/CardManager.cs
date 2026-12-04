@@ -128,7 +128,6 @@ public class CardManager : MonoBehaviour
 
     private void OnSpawnCard(InputAction.CallbackContext context)
     {
-        Debug.Log("[CardManager] Spawn input received.");
 
         if (testCharacter == null)
         {
@@ -391,10 +390,6 @@ public class CardManager : MonoBehaviour
 
         ArrangeHand();
 
-        Debug.Log(
-            "[CardManager] Card registered: " + card.name +
-            " | Total tracked cards: " + hand.Count
-        );
     }
 
     // ==================================================
@@ -514,7 +509,6 @@ public class CardManager : MonoBehaviour
     {
         cardBeingDragged = false;
 
-        Debug.Log("[CardManager] Card drag ended.");
 
         if (returnedToHand && hand.Count > 0)
         {
