@@ -122111,7 +122111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1242, y: 1179.1227}
+  m_AnchoredPosition: {x: -1242, y: 1179.1208}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -127698,6 +127698,7 @@ MonoBehaviour:
   cardPrefab: {fileID: 5853589224178643367, guid: 6320cce3c6d53b146b4b60d44a06ff5c, type: 3}
   handArea: {fileID: 122887359}
   cardSpacing: 120
+  maxHandSize: 3
   mainCamera: {fileID: 0}
   cardPlacementParticlePrefab: {fileID: 6532449447772551385, guid: 04fd5a6d8bdbd5d47b48e515d7199275, type: 3}
   cardPlacementParticleOffset: {x: 0, y: 0, z: 0}
@@ -128319,8 +128320,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.0000028720683
-  m_Size: 0.59477675
+  m_Value: -0.00000035900854
+  m_Size: 0.59477574
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:

@@ -29,6 +29,14 @@ public class CardManager : MonoBehaviour
     [SerializeField] private float cardSpacing = 120f;
 
     // ==================================================
+    // HAND LIMIT
+    // ==================================================
+
+    [Header("Hand Limit")]
+    [Min(0)]
+    [SerializeField] private int maxHandSize = 3;
+
+    // ==================================================
     // GRID PLACEMENT
     // ==================================================
 
@@ -323,6 +331,20 @@ public class CardManager : MonoBehaviour
             return;
         }
 
+        // Remove destroyed cards before checking the hand limit.
+        hand.RemoveAll(card => card == null);
+
+        // HAND LIMIT CHECK
+        if (hand.Count >= Mathf.Max(0, maxHandSize))
+        {
+            Debug.LogWarning(
+                "[CardManager] Hand is full. Cannot add another card. " +
+                "Limit: " + maxHandSize,
+                this
+            );
+            return;
+        }
+
         if (cardPrefab == null || handArea == null)
         {
             Debug.LogError(
@@ -405,6 +427,20 @@ public class CardManager : MonoBehaviour
         if (card == null)
         {
             Debug.LogWarning("[CardManager] Cannot return null card.");
+            return;
+        }
+
+        hand.RemoveAll(existingCard => existingCard == null);
+
+        // Already tracked cards do not consume another slot.
+        if (!hand.Contains(card) &&
+            hand.Count >= Mathf.Max(0, maxHandSize))
+        {
+            Debug.LogWarning(
+                "[CardManager] Cannot return card because the hand is full. " +
+                "Limit: " + maxHandSize,
+                this
+            );
             return;
         }
 
