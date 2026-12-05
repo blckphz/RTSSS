@@ -75,24 +75,38 @@ public class CanvasInfoManager : MonoBehaviour
     [SerializeField] private string waterStatusText = "On Water";
     [SerializeField] private Color waterStatusColor = new Color(0.25f, 0.8f, 1f);
 
+    [Header("Passive Display")]
+    [SerializeField] private bool showPassiveNames = true;
+    [SerializeField] private Color passiveNameColor = new Color(1f, 0.82f, 0.35f);
+
+    [Header("Movement Display")]
+    [SerializeField] private bool showMovementActions = true;
+    [SerializeField] private Color movementAvailableColor = new Color(0.3f, 1f, 0.5f);
+    [SerializeField] private Color movementUnavailableColor = new Color(1f, 0.4f, 0.4f);
+
     [Header("Tooltips & Highlights")]
     [SerializeField] private tooltipManager tooltipManager;
     [SerializeField] private GridManager gridManager;
     [SerializeField] private GridHighlightManager highlightManager;
 
+    private InputActionReference[] abilityActions;
+    private Action<InputAction.CallbackContext>[] abilityCallbacks;
+
+    private readonly StringBuilder textBuilder = new StringBuilder(2048);
+
     private int lastHoveredAbilityIndex = -1;
     private int lastLinkIndex = -1;
-
     private int selectedAbilityIndex = -1;
+
     private AbilitySO selectedAbility;
+    private CharacterSO displayedCharacter;
+    private AttackUnit displayedAttackUnit;
+    private AttackUnit lastStatusCheckedUnit;
 
     private Sprite currentCharacterIcon;
-    private CharacterSO displayedCharacter;
 
     private Camera eventCamera;
     private Canvas cachedCanvas;
-
-    private readonly StringBuilder textBuilder = new StringBuilder(2048);
 
     private Vector3 initialBackgroundScale = Vector3.one;
     private Vector3 initialCharacterIconScale = Vector3.one;
@@ -119,11 +133,8 @@ public class CanvasInfoManager : MonoBehaviour
     private GameObject cachedTurretOwner;
     private turretbehav cachedTurret;
 
-    private AttackUnit lastStatusCheckedUnit;
-
-    // ============================================================
-    // AWAKE
-    // ============================================================
+    private AttackUnit cachedMovementOwner;
+    private UnitMoveBrain cachedMovementBrain;
 
     private void Awake()
     {
@@ -131,11 +142,8 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (backgroundPulseObject != null)
         {
-            backgroundPulseRect =
-                backgroundPulseObject.GetComponent<RectTransform>();
-
-            backgroundPulseGraphic =
-                backgroundPulseObject.GetComponent<Graphic>();
+            backgroundPulseRect = backgroundPulseObject.GetComponent<RectTransform>();
+            backgroundPulseGraphic = backgroundPulseObject.GetComponent<Graphic>();
 
             if (backgroundPulseRect != null)
                 initialBackgroundScale = backgroundPulseRect.localScale;
@@ -146,66 +154,64 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (characterIcon != null)
             initialCharacterIconScale = characterIcon.rectTransform.localScale;
-    }
 
-    // ============================================================
-    // ENABLE
-    // ============================================================
+        abilityActions = new[]
+        {
+            ability1Action, ability2Action, ability3Action,
+            ability4Action, ability5Action, ability6Action,
+            ability7Action, ability8Action, ability9Action
+        };
+
+        abilityCallbacks = new Action<InputAction.CallbackContext>[9];
+
+        for (int i = 0; i < abilityCallbacks.Length; i++)
+        {
+            int index = i;
+            abilityCallbacks[i] = _ => SelectAbility(index);
+        }
+    }
 
     private void OnEnable()
     {
         AttackUnit.OnAbilityUsed += HandleAbilityUsed;
+        UnitMoveBrain.OnMovementActionsChanged += HandleMovementActionsChanged;
 
-        RegisterInputAction(ability1Action, OnAbility1);
-        RegisterInputAction(ability2Action, OnAbility2);
-        RegisterInputAction(ability3Action, OnAbility3);
-        RegisterInputAction(ability4Action, OnAbility4);
-        RegisterInputAction(ability5Action, OnAbility5);
-        RegisterInputAction(ability6Action, OnAbility6);
-        RegisterInputAction(ability7Action, OnAbility7);
-        RegisterInputAction(ability8Action, OnAbility8);
-        RegisterInputAction(ability9Action, OnAbility9);
+        if (abilityActions == null || abilityCallbacks == null)
+            return;
+
+        for (int i = 0; i < abilityActions.Length; i++)
+            RegisterInputAction(abilityActions[i], abilityCallbacks[i]);
     }
-
-    // ============================================================
-    // DISABLE
-    // ============================================================
 
     private void OnDisable()
     {
         AttackUnit.OnAbilityUsed -= HandleAbilityUsed;
+        UnitMoveBrain.OnMovementActionsChanged -= HandleMovementActionsChanged;
 
-        UnregisterInputAction(ability1Action, OnAbility1);
-        UnregisterInputAction(ability2Action, OnAbility2);
-        UnregisterInputAction(ability3Action, OnAbility3);
-        UnregisterInputAction(ability4Action, OnAbility4);
-        UnregisterInputAction(ability5Action, OnAbility5);
-        UnregisterInputAction(ability6Action, OnAbility6);
-        UnregisterInputAction(ability7Action, OnAbility7);
-        UnregisterInputAction(ability8Action, OnAbility8);
-        UnregisterInputAction(ability9Action, OnAbility9);
+        if (abilityActions != null && abilityCallbacks != null)
+        {
+            for (int i = 0; i < abilityActions.Length; i++)
+                UnregisterInputAction(abilityActions[i], abilityCallbacks[i]);
+        }
 
         StopAllUIAnimations();
         HideStatusTooltip();
     }
-
-    // ============================================================
-    // UPDATE
-    // ============================================================
 
     private void Update()
     {
         CheckAbilityHover();
         AnimateBackgroundPulse();
 
-        AttackUnit activeUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
+        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
 
         if (activeUnit != lastStatusCheckedUnit)
         {
             lastStatusCheckedUnit = activeUnit;
             hasWaterState = false;
             lastStealthState = false;
+            cachedMovementOwner = null;
+            cachedMovementBrain = null;
 
             if (activeUnit != null)
             {
@@ -213,6 +219,10 @@ public class CanvasInfoManager : MonoBehaviour
 
                 if (character != null)
                     RefreshCharacter(character);
+            }
+            else
+            {
+                displayedAttackUnit = null;
             }
         }
 
@@ -225,241 +235,53 @@ public class CanvasInfoManager : MonoBehaviour
             ClearSelectedAbility();
         }
 
-        if (CombatUtility.IsPlayerInputLocked() &&
-            selectedAbility != null)
-        {
+        if (CombatUtility.IsPlayerInputLocked() && selectedAbility != null)
             ClearSelectedAbilityForEnemyTurn();
-        }
     }
-
-    // ============================================================
-    // STEALTH DISPLAY
-    // ============================================================
-
-    private void CheckStealthDisplay()
-    {
-        if (!showStealthText)
-            return;
-
-        AttackUnit activeUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (activeUnit == null)
-        {
-            lastStealthState = false;
-            return;
-        }
-
-        bool currentStealthState = IsStealthed(activeUnit);
-
-        if (currentStealthState == lastStealthState)
-            return;
-
-        lastStealthState = currentStealthState;
-
-        CharacterSO character = activeUnit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-    }
-
-    // ============================================================
-    // WATER DISPLAY
-    // ============================================================
-
-    private void CheckWaterDisplay()
-    {
-        if (!showWaterStatus)
-            return;
-
-        AttackUnit activeUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (activeUnit == null)
-        {
-            lastWaterState = false;
-            hasWaterState = false;
-            return;
-        }
-
-        BossLobsterBrain lobster = GetLobsterBrain(activeUnit);
-
-        bool currentWaterState =
-            lobster != null && lobster.IsOnWater();
-
-        if (hasWaterState && currentWaterState == lastWaterState)
-            return;
-
-        lastWaterState = currentWaterState;
-        hasWaterState = true;
-
-        CharacterSO character = activeUnit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-    }
-
-    private BossLobsterBrain GetLobsterBrain(AttackUnit activeUnit)
-    {
-        if (activeUnit == null)
-            return null;
-
-        if (cachedLobsterUnit == activeUnit)
-            return cachedLobsterBrain;
-
-        cachedLobsterUnit = activeUnit;
-
-        cachedLobsterBrain =
-            activeUnit.GetComponent<BossLobsterBrain>();
-
-        if (cachedLobsterBrain == null)
-            cachedLobsterBrain =
-                activeUnit.GetComponentInParent<BossLobsterBrain>();
-
-        if (cachedLobsterBrain == null)
-            cachedLobsterBrain =
-                activeUnit.GetComponentInChildren<BossLobsterBrain>();
-
-        return cachedLobsterBrain;
-    }
-
-    private void AppendLobsterWaterStatus(AttackUnit activeUnit)
-    {
-        if (!showWaterStatus || activeUnit == null)
-            return;
-
-        BossLobsterBrain lobster = GetLobsterBrain(activeUnit);
-
-        if (lobster == null || !lobster.IsOnWater())
-            return;
-
-        string colorHex =
-            ColorUtility.ToHtmlStringRGB(waterStatusColor);
-
-        textBuilder.AppendLine();
-
-        textBuilder.AppendLine(
-            $"<link=\"status_water\">" +
-            $"<color=#{colorHex}><u><b>{waterStatusText}</b></u></color>" +
-            "</link>"
-        );
-    }
-
-    // ============================================================
-    // INPUT REGISTRATION
-    // ============================================================
 
     private void RegisterInputAction(
-        InputActionReference actionReference,
-        System.Action<InputAction.CallbackContext> callback)
+        InputActionReference reference,
+        Action<InputAction.CallbackContext> callback)
     {
-        if (actionReference == null || actionReference.action == null)
+        if (reference?.action == null || callback == null)
             return;
 
-        actionReference.action.performed += callback;
-        actionReference.action.Enable();
+        reference.action.performed += callback;
+        reference.action.Enable();
     }
 
     private void UnregisterInputAction(
-        InputActionReference actionReference,
-        System.Action<InputAction.CallbackContext> callback)
+        InputActionReference reference,
+        Action<InputAction.CallbackContext> callback)
     {
-        if (actionReference == null || actionReference.action == null)
+        if (reference?.action == null || callback == null)
             return;
 
-        actionReference.action.performed -= callback;
-        actionReference.action.Disable();
+        reference.action.performed -= callback;
+        reference.action.Disable();
     }
-
-    // ============================================================
-    // ABILITY INPUT
-    // ============================================================
-
-    private void OnAbility1(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(0);
-    }
-
-    private void OnAbility2(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(1);
-    }
-
-    private void OnAbility3(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(2);
-    }
-
-    private void OnAbility4(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(3);
-    }
-
-    private void OnAbility5(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(4);
-    }
-
-    private void OnAbility6(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(5);
-    }
-
-    private void OnAbility7(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(6);
-    }
-
-    private void OnAbility8(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(7);
-    }
-
-    private void OnAbility9(InputAction.CallbackContext context)
-    {
-        if (context.performed) SelectAbility(8);
-    }
-
-    // ============================================================
-    // BACKGROUND PULSE
-    // ============================================================
 
     private void AnimateBackgroundPulse()
     {
         if (!enablePulse || backgroundPulseRect == null)
             return;
 
-        float sineProgress =
-            (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f;
+        float progress = (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f;
+        progress = Mathf.SmoothStep(0f, 1f, progress);
 
-        float smoothProgress =
-            Mathf.SmoothStep(0f, 1f, sineProgress);
-
-        float targetScale =
-            Mathf.Lerp(minPulseScale, maxPulseScale, smoothProgress);
-
-        float activeScaleOffset =
-            (targetScale - 1f) * currentPulseMultiplier;
-
-        Vector3 scaleVector =
-            Vector3.one * (1f + activeScaleOffset);
+        float targetScale = Mathf.Lerp(minPulseScale, maxPulseScale, progress);
+        float offset = (targetScale - 1f) * currentPulseMultiplier;
 
         backgroundPulseRect.localScale =
-            Vector3.Scale(initialBackgroundScale, scaleVector);
+            Vector3.Scale(initialBackgroundScale, Vector3.one * (1f + offset));
     }
-
-    // ============================================================
-    // ICON POP
-    // ============================================================
 
     private void TriggerIconPop()
     {
         if (!enableIconPop || characterIcon == null)
             return;
 
-        if (iconPopCoroutine != null)
-            StopCoroutine(iconPopCoroutine);
-
+        StopCoroutineIfRunning(ref iconPopCoroutine);
         iconPopCoroutine = StartCoroutine(IconPopRoutine());
     }
 
@@ -486,16 +308,12 @@ public class CanvasInfoManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            float progress =
-                Mathf.Clamp01(elapsed / iconPopDuration);
-
-            float curveValue = iconPopCurve.Evaluate(progress);
-
-            float scaleMultiplier =
-                Mathf.Lerp(1f, iconPopScale, curveValue);
+            float progress = Mathf.Clamp01(elapsed / iconPopDuration);
+            float curve = iconPopCurve.Evaluate(progress);
 
             iconTransform.localScale =
-                initialCharacterIconScale * scaleMultiplier;
+                initialCharacterIconScale *
+                Mathf.Lerp(1f, iconPopScale, curve);
 
             yield return null;
         }
@@ -504,18 +322,12 @@ public class CanvasInfoManager : MonoBehaviour
         iconPopCoroutine = null;
     }
 
-    // ============================================================
-    // OPACITY FLASH
-    // ============================================================
-
     private void TriggerOpacityFlash()
     {
         if (backgroundPulseGraphic == null)
             return;
 
-        if (flashCoroutine != null)
-            StopCoroutine(flashCoroutine);
-
+        StopCoroutineIfRunning(ref flashCoroutine);
         flashCoroutine = StartCoroutine(OpacityFlashRoutine());
     }
 
@@ -529,14 +341,11 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (flashDuration <= 0f)
         {
-            Color immediateColor = backgroundPulseGraphic.color;
-            immediateColor.a = defaultOpacity;
-            backgroundPulseGraphic.color = immediateColor;
+            SetBackgroundOpacity(defaultOpacity);
             flashCoroutine = null;
             yield break;
         }
 
-        Color graphicColor = backgroundPulseGraphic.color;
         float halfDuration = flashDuration * 0.5f;
         float elapsed = 0f;
 
@@ -544,13 +353,10 @@ public class CanvasInfoManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            float progress = Mathf.Clamp01(elapsed / halfDuration);
-            float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
 
-            graphicColor.a =
-                Mathf.Lerp(defaultOpacity, flashTargetOpacity, easedProgress);
+            SetBackgroundOpacity(Mathf.Lerp(defaultOpacity, flashTargetOpacity, t));
 
-            backgroundPulseGraphic.color = graphicColor;
             yield return null;
         }
 
@@ -560,30 +366,30 @@ public class CanvasInfoManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            float progress = Mathf.Clamp01(elapsed / halfDuration);
-            float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
 
-            graphicColor.a =
-                Mathf.Lerp(flashTargetOpacity, defaultOpacity, easedProgress);
+            SetBackgroundOpacity(Mathf.Lerp(flashTargetOpacity, defaultOpacity, t));
 
-            backgroundPulseGraphic.color = graphicColor;
             yield return null;
         }
 
-        graphicColor.a = defaultOpacity;
-        backgroundPulseGraphic.color = graphicColor;
+        SetBackgroundOpacity(defaultOpacity);
         flashCoroutine = null;
     }
 
-    // ============================================================
-    // PULSE BURST
-    // ============================================================
+    private void SetBackgroundOpacity(float opacity)
+    {
+        if (backgroundPulseGraphic == null)
+            return;
+
+        Color color = backgroundPulseGraphic.color;
+        color.a = opacity;
+        backgroundPulseGraphic.color = color;
+    }
 
     private void TriggerPulseBurst()
     {
-        if (pulseLerpCoroutine != null)
-            StopCoroutine(pulseLerpCoroutine);
-
+        StopCoroutineIfRunning(ref pulseLerpCoroutine);
         pulseLerpCoroutine = StartCoroutine(PulseBurstRoutine());
     }
 
@@ -603,11 +409,10 @@ public class CanvasInfoManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            float progress = Mathf.Clamp01(elapsed / halfDuration);
-            float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
 
             currentPulseMultiplier =
-                Mathf.Lerp(1f, selectionPulseMultiplier, easedProgress);
+                Mathf.Lerp(1f, selectionPulseMultiplier, t);
 
             yield return null;
         }
@@ -618,11 +423,10 @@ public class CanvasInfoManager : MonoBehaviour
         {
             elapsed += Time.deltaTime;
 
-            float progress = Mathf.Clamp01(elapsed / halfDuration);
-            float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
 
             currentPulseMultiplier =
-                Mathf.Lerp(selectionPulseMultiplier, 1f, easedProgress);
+                Mathf.Lerp(selectionPulseMultiplier, 1f, t);
 
             yield return null;
         }
@@ -631,38 +435,24 @@ public class CanvasInfoManager : MonoBehaviour
         pulseLerpCoroutine = null;
     }
 
-    // ============================================================
-    // STOP UI ANIMATIONS
-    // ============================================================
+    private void StopCoroutineIfRunning(ref Coroutine coroutine)
+    {
+        if (coroutine == null)
+            return;
+
+        StopCoroutine(coroutine);
+        coroutine = null;
+    }
 
     private void StopAllUIAnimations()
     {
-        if (flashCoroutine != null)
-        {
-            StopCoroutine(flashCoroutine);
-            flashCoroutine = null;
-        }
-
-        if (pulseLerpCoroutine != null)
-        {
-            StopCoroutine(pulseLerpCoroutine);
-            pulseLerpCoroutine = null;
-        }
-
-        if (iconPopCoroutine != null)
-        {
-            StopCoroutine(iconPopCoroutine);
-            iconPopCoroutine = null;
-        }
+        StopCoroutineIfRunning(ref flashCoroutine);
+        StopCoroutineIfRunning(ref pulseLerpCoroutine);
+        StopCoroutineIfRunning(ref iconPopCoroutine);
 
         currentPulseMultiplier = 1f;
 
-        if (backgroundPulseGraphic != null)
-        {
-            Color color = backgroundPulseGraphic.color;
-            color.a = defaultOpacity;
-            backgroundPulseGraphic.color = color;
-        }
+        SetBackgroundOpacity(defaultOpacity);
 
         if (backgroundPulseRect != null)
             backgroundPulseRect.localScale = initialBackgroundScale;
@@ -670,31 +460,6 @@ public class CanvasInfoManager : MonoBehaviour
         if (characterIcon != null)
             characterIcon.rectTransform.localScale = initialCharacterIconScale;
     }
-
-    // ============================================================
-    // ABILITY USED
-    // ============================================================
-
-    private void HandleAbilityUsed(AttackUnit attackUnit, AbilitySO ability)
-    {
-        if (attackUnit == null || UIManager.CurrentSelection == null)
-            return;
-
-        AttackUnit selectedAttackUnit =
-            UIManager.CurrentSelection.GetAttackUnit();
-
-        if (selectedAttackUnit != attackUnit)
-            return;
-
-        CharacterSO character = attackUnit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-    }
-
-    // ============================================================
-    // REFERENCES
-    // ============================================================
 
     private void SetupReferences()
     {
@@ -715,43 +480,28 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (backgroundPulseObject != null)
         {
-            backgroundPulseRect =
-                backgroundPulseObject.GetComponent<RectTransform>();
-
-            backgroundPulseGraphic =
-                backgroundPulseObject.GetComponent<Graphic>();
+            backgroundPulseRect = backgroundPulseObject.GetComponent<RectTransform>();
+            backgroundPulseGraphic = backgroundPulseObject.GetComponent<Graphic>();
         }
     }
 
-    // ============================================================
-    // REFRESH CURRENT SELECTION
-    // ============================================================
-
     public void RefreshCurrentSelection()
     {
-        if (UIManager.CurrentSelection == null)
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null)
             return;
 
-        AttackUnit attackUnit =
-            UIManager.CurrentSelection.GetAttackUnit();
-
-        if (attackUnit == null)
-            return;
-
-        CharacterSO character = attackUnit.GetCharacterData();
+        CharacterSO character = unit.GetCharacterData();
 
         if (character != null)
             RefreshCharacter(character);
     }
 
-    // ============================================================
-    // SHOW CHARACTER
-    // ============================================================
-
-    public void ShowCharacter(ICharacterHolder characterHolder)
+    public void ShowCharacter(ICharacterHolder holder)
     {
-        if (characterHolder != null)
-            ShowCharacter(characterHolder.GetCharacterData());
+        if (holder != null)
+            ShowCharacter(holder.GetCharacterData());
     }
 
     public void ShowCharacter(CharacterSO character)
@@ -764,8 +514,7 @@ public class CanvasInfoManager : MonoBehaviour
 
         HideStatusTooltip();
 
-        AttackUnit activeUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
+        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
 
         lastStatusCheckedUnit = activeUnit;
 
@@ -774,9 +523,7 @@ public class CanvasInfoManager : MonoBehaviour
             lastStealthState = IsStealthed(activeUnit);
 
             BossLobsterBrain lobster = GetLobsterBrain(activeUnit);
-
-            lastWaterState =
-                lobster != null && lobster.IsOnWater();
+            lastWaterState = lobster != null && lobster.IsOnWater();
 
             hasWaterState = true;
         }
@@ -790,10 +537,6 @@ public class CanvasInfoManager : MonoBehaviour
         RefreshCharacter(character);
     }
 
-    // ============================================================
-    // REFRESH CHARACTER
-    // ============================================================
-
     private void RefreshCharacter(CharacterSO character)
     {
         if (character == null)
@@ -804,53 +547,55 @@ public class CanvasInfoManager : MonoBehaviour
 
         textBuilder.Clear();
 
-        textBuilder.AppendLine($"<b>{character.characterName}</b>");
+        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
+        displayedAttackUnit = activeUnit;
 
-        AttackUnit activeUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
+        textBuilder.AppendLine(
+            $"<link=\"character_name\"><color=white><u><b>{character.characterName}</b></u></color></link>");
 
-        string teamText = $"{character.team}";
+
+        string teamColor = "white";
+
+        if (activeUnit != null)
+        {
+            teamColor = activeUnit.GetTeam() switch
+            {
+                Team.Enemy => "#FF4040",
+                Team.Player => "#55BFFF",
+                Team.Ally => "#55E68A",
+                _ => "white"
+            };
+        }
+
+        textBuilder.AppendLine(
+            $"<link=\"character_name\"><color={teamColor}><u><b>{character.characterName}</b></u></color></link>");
 
         if (IsStunned(activeUnit))
         {
-            string colorHex =
-                ColorUtility.ToHtmlStringRGB(stunColor);
-
-            teamText +=
-                $" <color=#{colorHex}><b>({stunText})</b></color>";
+            textBuilder.AppendLine(
+                $"<color=#{ColorUtility.ToHtmlStringRGB(stunColor)}><b>({stunText})</b></color>");
         }
 
         if (IsStealthed(activeUnit))
         {
-            string colorHex =
-                ColorUtility.ToHtmlStringRGB(stealthColor);
-
-            teamText +=
-                $" <color=#{colorHex}><b>({stealthText})</b></color>";
+            textBuilder.AppendLine(
+                $"<color=#{ColorUtility.ToHtmlStringRGB(stealthColor)}><b>({stealthText})</b></color>");
         }
 
-        textBuilder.AppendLine(teamText);
+        AppendPassiveNames(activeUnit);
+
         textBuilder.AppendLine();
+        textBuilder.AppendLine();
+
 
         List<AbilitySO> abilities = character.GetAbilities();
 
-        if (selectedAbility != null &&
-            !selectedAbility.CanUseDuringCurrentTime())
-        {
-            selectedAbilityIndex = -1;
-            selectedAbility = null;
-
-            lastHoveredAbilityIndex = -1;
-            lastLinkIndex = -1;
-
-            ClearAbilityHighlights();
-            HideStatusTooltip();
-            UpdateCharacterIcon();
-        }
+        if (selectedAbility != null && !selectedAbility.CanUseDuringCurrentTime())
+            ResetSelectedAbilityState();
 
         bool hasAvailableAbilities = false;
 
-        if (abilities != null && abilities.Count > 0)
+        if (abilities != null)
         {
             bool canSelectAbilities =
                 !CombatUtility.IsPlayerInputLocked() &&
@@ -862,11 +607,8 @@ public class CanvasInfoManager : MonoBehaviour
             {
                 AbilitySO ability = abilities[i];
 
-                if (ability == null ||
-                    !ability.CanUseDuringCurrentTime())
-                {
+                if (ability == null || !ability.CanUseDuringCurrentTime())
                     continue;
-                }
 
                 if (!hasAvailableAbilities)
                 {
@@ -878,25 +620,17 @@ public class CanvasInfoManager : MonoBehaviour
 
                 if (canSelectAbilities &&
                     selectedAbilityIndex == i &&
-                    selectedAbility != null &&
                     selectedAbility == ability)
                 {
-                    string selectedColor =
-                        ColorUtility.ToHtmlStringRGB(selectedAbilityColor);
-
                     selectedText =
-                        $" <color=#{selectedColor}><b>(Selected)</b></color>";
+                        $" <color=#{ColorUtility.ToHtmlStringRGB(selectedAbilityColor)}><b>(Selected)</b></color>";
                 }
 
-                string abilityName = ability.GetAbilityName();
+                textBuilder.AppendLine(
+                    $"<link=\"ability_{i}\"><color=yellow><u><b>{ability.GetAbilityName()}</b></u></color></link>{selectedText}");
 
-                string abilityLink =
-                    $"<link=\"ability_{i}\"><color=yellow><u><b>{abilityName}</b></u></color></link>";
-
-                textBuilder.AppendLine(abilityLink + selectedText);
-
-                string description = ability.GetDescription();
-                description = AddAbilityIndexToStatusLinks(description, i);
+                string description = AddAbilityIndexToStatusLinks(
+                    ability.GetDescription(), i);
 
                 if (!string.IsNullOrEmpty(description))
                     textBuilder.AppendLine(description);
@@ -904,169 +638,211 @@ public class CanvasInfoManager : MonoBehaviour
                 if (ability is HealAbilitySO healAbility)
                 {
                     textBuilder.AppendLine(
-                        $"Heal: {healAbility.GetHealAmount()} | Range: {ability.GetRange()}"
-                    );
+                        $"Heal: {healAbility.GetHealAmount()} | Range: {ability.GetRange()}");
                 }
                 else
                 {
-                    int damage = ability.GetDamage();
-                    int range = ability.GetRange();
+                    int damage = activeUnit != null
+                        ? activeUnit.GetEffectiveDamage(ability)
+                        : ability.GetDamage();
 
-                    if (activeUnit != null)
-                    {
-                        damage = activeUnit.GetEffectiveDamage(ability);
-                        range = activeUnit.GetEffectiveRange(ability);
-                    }
-
-                    float criticalChance = ability.GetCriticalChance();
+                    int range = activeUnit != null
+                        ? activeUnit.GetEffectiveRange(ability)
+                        : ability.GetRange();
 
                     textBuilder.AppendLine(
-        $"<link=\"damage_{i}\">Damage</link>: {damage} | Range: {range} | " +
-        $"<link=\"status_crit_{i}\">Crit</link>: " +
-        $"{criticalChance:0.#}%"
-    );
+                        $"<link=\"damage_{i}\">Damage</link>: {damage} | Range: {range} | " +
+                        $"<link=\"status_crit_{i}\">Crit</link>: {ability.GetCriticalChance():0.#}%");
                 }
 
-                // CHAIN LIGHTNING
-
-                if (ability is ChainLightning chainLightning)
-                {
-                    GameObject userObject =
-                        activeUnit != null
-                            ? activeUnit.gameObject
-                            : null;
-
-                    int effectiveBounces =
-                        chainLightning.GetEffectiveMaxJumps(userObject);
-
-                    int detectionRange =
-                        chainLightning.GetEffectiveBounceRangeForDisplay(userObject);
-
-                    textBuilder.AppendLine($"Bounces: {effectiveBounces}");
-
-                    string detectionText = detectionRange < 0
-                        ? "Unlimited"
-                        : $"{detectionRange} tiles";
-
-                    textBuilder.AppendLine($"Bounce Detection: {detectionText}");
-                }
-                else if (ability is BombAttack bombAttack)
-                {
-                    int effectiveRadius =
-                        bombAttack.GetEffectiveExplosionRadius(
-                            activeUnit != null
-                                ? activeUnit.gameObject
-                                : null
-                        );
-
-                    if (activeUnit != null &&
-                        UpdateManager.Instance != null)
-                    {
-                        effectiveRadius +=
-                            UpdateManager.Instance.GetPlayerRingBonus(
-                                activeUnit.gameObject,
-                                RingStat.ExplosionSize
-                            );
-                    }
-
-                    textBuilder.AppendLine($"Blast Radius: {effectiveRadius}");
-                }
-                else if (ability is ArrowAttack arrowAttack)
-                {
-                    int penetration = arrowAttack.GetMaxTargets();
-
-                    if (activeUnit != null)
-                    {
-                        turretbehav turret =
-                            FindTurretBehaviour(activeUnit.gameObject);
-
-                        if (turret != null)
-                            penetration += turret.GetChainLightningMaxTargetsBonus();
-                    }
-
-                    textBuilder.AppendLine($"Penetration: {penetration}");
-                }
+                AppendSpecialAbilityInfo(ability, activeUnit);
 
                 int usesPerTurn = ability.GetUsesPerTurn();
-                string usesText;
 
-                if (usesPerTurn <= 0)
+                string usesText = usesPerTurn <= 0
+                    ? "Unlimited"
+                    : $"{(activeUnit != null ? activeUnit.GetAbilityUsesRemaining(ability) : usesPerTurn)}/{usesPerTurn}";
+
+                string cooldownText = "None";
+
+                if (usesPerTurn > 0)
                 {
-                    usesText = "Unlimited";
-                }
-                else
-                {
-                    int remainingUses =
-                        activeUnit != null
-                            ? activeUnit.GetAbilityUsesRemaining(ability)
-                            : usesPerTurn;
+                    int cooldown = activeUnit != null
+                        ? activeUnit.GetAbilityCooldown(ability)
+                        : 0;
 
-                    usesText = $"{remainingUses}/{usesPerTurn}";
-                }
-
-                string cooldownText;
-
-                if (usesPerTurn <= 0)
-                {
-                    cooldownText = "None";
-                }
-                else
-                {
-                    int currentCooldown =
-                        activeUnit != null
-                            ? activeUnit.GetAbilityCooldown(ability)
-                            : 0;
-
-                    if (activeUnit == null ||
-                        usesText == $"{usesPerTurn}/{usesPerTurn}")
-                    {
-                        cooldownText = "Ready";
-                    }
-                    else if (currentCooldown > 0)
-                    {
-                        cooldownText = $"Next: {currentCooldown}";
-                    }
-                    else
-                    {
-                        cooldownText = "Ready";
-                    }
+                    cooldownText = activeUnit == null ||
+                                   usesText == $"{usesPerTurn}/{usesPerTurn}" ||
+                                   cooldown <= 0
+                        ? "Ready"
+                        : $"Next: {cooldown}";
                 }
 
-                textBuilder.AppendLine(
-                    $"Cooldown: {cooldownText} | Uses: {usesText}\n"
-                );
+                textBuilder.AppendLine($"Cooldown: {cooldownText} | Uses: {usesText}\n");
             }
         }
 
         if (!hasAvailableAbilities)
             textBuilder.Append("<b>No Available Abilities</b>\n");
 
+        AppendMovementActions(activeUnit);
         AppendConditions(activeUnit);
         AppendLobsterWaterStatus(activeUnit);
 
-        if (infoText != null)
-        {
-            string newText = textBuilder.ToString();
-
-            if (newText != lastRenderedText)
-            {
-                lastRenderedText = newText;
-
-                infoText.text = newText;
-                infoText.ForceMeshUpdate();
-
-                LayoutRebuilder.ForceRebuildLayoutImmediate(
-                    infoText.rectTransform
-                );
-            }
-        }
-
+        UpdateInfoText();
         UpdateCharacterIcon();
     }
 
     // ============================================================
-    // FIND TURRET
+    // MOVEMENT DISPLAY
     // ============================================================
+
+    private UnitMoveBrain GetMovementBrain(AttackUnit unit)
+    {
+        if (unit == null)
+            return null;
+
+        if (cachedMovementOwner == unit &&
+            cachedMovementBrain != null)
+        {
+            return cachedMovementBrain;
+        }
+
+        cachedMovementOwner = unit;
+
+        cachedMovementBrain =
+            unit.GetComponent<UnitMoveBrain>()
+            ?? unit.GetComponentInParent<UnitMoveBrain>()
+            ?? unit.GetComponentInChildren<UnitMoveBrain>();
+
+        return cachedMovementBrain;
+    }
+
+    private void AppendMovementActions(AttackUnit unit)
+    {
+        if (!showMovementActions || unit == null)
+            return;
+
+        UnitMoveBrain movementBrain = GetMovementBrain(unit);
+
+        if (movementBrain == null)
+            return;
+
+        int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
+        int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
+
+        Color displayColor = remaining > 0
+            ? movementAvailableColor
+            : movementUnavailableColor;
+
+        string colorHex = ColorUtility.ToHtmlStringRGB(displayColor);
+
+        textBuilder.AppendLine();
+        textBuilder.AppendLine("<b>Movement</b>");
+
+        textBuilder.AppendLine(
+            $"<color=#{colorHex}><b>Movement Actions: {remaining}/{total}</b></color>");
+    }
+
+    private void HandleMovementActionsChanged(UnitMoveBrain movementBrain)
+    {
+        if (movementBrain == null)
+            return;
+
+        AttackUnit changedUnit =
+            movementBrain.GetComponent<AttackUnit>()
+            ?? movementBrain.GetComponentInParent<AttackUnit>()
+            ?? movementBrain.GetComponentInChildren<AttackUnit>();
+
+        if (changedUnit == null)
+            return;
+
+        AttackUnit selectedUnit =
+            UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (selectedUnit != changedUnit)
+            return;
+
+        cachedMovementOwner = changedUnit;
+        cachedMovementBrain = movementBrain;
+
+        CharacterSO character = changedUnit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
+    }
+
+    private void ResetSelectedAbilityState()
+    {
+        selectedAbilityIndex = -1;
+        selectedAbility = null;
+
+        lastHoveredAbilityIndex = -1;
+        lastLinkIndex = -1;
+
+        ClearAbilityHighlights();
+        HideStatusTooltip();
+        UpdateCharacterIcon();
+    }
+
+    private void UpdateInfoText()
+    {
+        if (infoText == null)
+            return;
+
+        string newText = textBuilder.ToString();
+
+        if (newText == lastRenderedText)
+            return;
+
+        lastRenderedText = newText;
+        infoText.text = newText;
+        infoText.ForceMeshUpdate();
+
+        LayoutRebuilder.ForceRebuildLayoutImmediate(infoText.rectTransform);
+    }
+
+    private void AppendSpecialAbilityInfo(AbilitySO ability, AttackUnit activeUnit)
+    {
+        if (ability is ChainLightning chainLightning)
+        {
+            GameObject user = activeUnit != null ? activeUnit.gameObject : null;
+
+            int bounces = chainLightning.GetEffectiveMaxJumps(user);
+            int detectionRange = chainLightning.GetEffectiveBounceRangeForDisplay(user);
+
+            textBuilder.AppendLine($"Bounces: {bounces}");
+            textBuilder.AppendLine(
+                $"Bounce Detection: {(detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles")}");
+        }
+        else if (ability is BombAttack bombAttack)
+        {
+            int radius = bombAttack.GetEffectiveExplosionRadius(
+                activeUnit != null ? activeUnit.gameObject : null);
+
+            if (activeUnit != null && UpdateManager.Instance != null)
+            {
+                radius += UpdateManager.Instance.GetPlayerRingBonus(
+                    activeUnit.gameObject, RingStat.ExplosionSize);
+            }
+
+            textBuilder.AppendLine($"Blast Radius: {radius}");
+        }
+        else if (ability is ArrowAttack arrowAttack)
+        {
+            int penetration = arrowAttack.GetMaxTargets();
+
+            if (activeUnit != null)
+            {
+                turretbehav turret = FindTurretBehaviour(activeUnit.gameObject);
+
+                if (turret != null)
+                    penetration += turret.GetChainLightningMaxTargetsBonus();
+            }
+
+            textBuilder.AppendLine($"Penetration: {penetration}");
+        }
+    }
 
     private turretbehav FindTurretBehaviour(GameObject user)
     {
@@ -1078,112 +854,195 @@ public class CanvasInfoManager : MonoBehaviour
 
         cachedTurretOwner = user;
 
-        cachedTurret = user.GetComponent<turretbehav>();
-
-        if (cachedTurret == null)
-            cachedTurret = user.GetComponentInParent<turretbehav>();
-
-        if (cachedTurret == null)
-            cachedTurret = user.GetComponentInChildren<turretbehav>();
+        cachedTurret = user.GetComponent<turretbehav>()
+            ?? user.GetComponentInParent<turretbehav>()
+            ?? user.GetComponentInChildren<turretbehav>();
 
         return cachedTurret;
     }
 
-    // ============================================================
-    // CHECK STUN
-    // ============================================================
-
-    private bool IsStunned(AttackUnit activeUnit)
+    private BossLobsterBrain GetLobsterBrain(AttackUnit unit)
     {
-        if (!showStunText || activeUnit == null)
+        if (unit == null)
+            return null;
+
+        if (cachedLobsterUnit == unit)
+            return cachedLobsterBrain;
+
+        cachedLobsterUnit = unit;
+
+        cachedLobsterBrain = unit.GetComponent<BossLobsterBrain>()
+            ?? unit.GetComponentInParent<BossLobsterBrain>()
+            ?? unit.GetComponentInChildren<BossLobsterBrain>();
+
+        return cachedLobsterBrain;
+    }
+
+    private PassiveManager GetPassiveManager(AttackUnit unit)
+    {
+        if (unit == null)
+            return null;
+
+        return unit.GetComponent<PassiveManager>()
+            ?? unit.GetComponentInParent<PassiveManager>()
+            ?? unit.GetComponentInChildren<PassiveManager>();
+    }
+
+    private void AppendPassiveNames(AttackUnit unit)
+    {
+        if (!showPassiveNames || unit == null)
+            return;
+
+        PassiveManager manager = GetPassiveManager(unit);
+        List<PassiveSO> passives = manager != null ? manager.GetPassives() : null;
+
+        if (passives == null || passives.Count == 0)
+            return;
+
+        bool hasPassive = false;
+
+        for (int i = 0; i < passives.Count; i++)
+        {
+            PassiveSO passive = passives[i];
+
+            if (passive == null)
+                continue;
+
+            textBuilder.Append(hasPassive ? ", " : " |  ");
+            hasPassive = true;
+
+            textBuilder.Append(
+                $"<link=\"passive_{i}\">{passive.GetPassiveName()}</link>");
+        }
+    }
+
+    private void AppendLobsterWaterStatus(AttackUnit unit)
+    {
+        if (!showWaterStatus || unit == null)
+            return;
+
+        BossLobsterBrain lobster = GetLobsterBrain(unit);
+
+        if (lobster == null || !lobster.IsOnWater())
+            return;
+
+        textBuilder.AppendLine();
+        textBuilder.AppendLine(
+            $"<link=\"status_water\"><color=#{ColorUtility.ToHtmlStringRGB(waterStatusColor)}><u><b>{waterStatusText}</b></u></color></link>");
+    }
+
+    private void CheckStealthDisplay()
+    {
+        if (!showStealthText)
+            return;
+
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null)
+        {
+            lastStealthState = false;
+            return;
+        }
+
+        bool state = IsStealthed(unit);
+
+        if (state == lastStealthState)
+            return;
+
+        lastStealthState = state;
+
+        CharacterSO character = unit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
+    }
+
+    private void CheckWaterDisplay()
+    {
+        if (!showWaterStatus)
+            return;
+
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null)
+        {
+            lastWaterState = false;
+            hasWaterState = false;
+            return;
+        }
+
+        BossLobsterBrain lobster = GetLobsterBrain(unit);
+        bool state = lobster != null && lobster.IsOnWater();
+
+        if (hasWaterState && state == lastWaterState)
+            return;
+
+        lastWaterState = state;
+        hasWaterState = true;
+
+        CharacterSO character = unit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
+    }
+
+    private bool IsStunned(AttackUnit unit)
+    {
+        if (!showStunText || unit == null)
             return false;
 
-        IconditionsPuller conditionsPuller =
-            activeUnit.GetComponent<IconditionsPuller>();
+        IconditionsPuller puller = unit.GetComponent<IconditionsPuller>();
+        List<string> conditions = puller?.GetConditions();
 
-        if (conditionsPuller == null)
-            return false;
-
-        List<string> conditions = conditionsPuller.GetConditions();
-
-        if (conditions == null || conditions.Count == 0)
+        if (conditions == null)
             return false;
 
         for (int i = 0; i < conditions.Count; i++)
         {
-            string condition = conditions[i];
-
-            if (string.IsNullOrEmpty(condition))
-                continue;
-
-            if (condition.IndexOf(
-                "stun",
-                StringComparison.OrdinalIgnoreCase) >= 0)
-            {
+            if (!string.IsNullOrEmpty(conditions[i]) &&
+                conditions[i].IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
                 return true;
-            }
         }
 
         return false;
     }
 
-    // ============================================================
-    // CHECK STEALTH
-    // ============================================================
-
-    private bool IsStealthed(AttackUnit activeUnit)
+    private bool IsStealthed(AttackUnit unit)
     {
-        if (!showStealthText || activeUnit == null)
-            return false;
-
-        return BushBehav.IsHidden(activeUnit.gameObject);
+        return showStealthText &&
+               unit != null &&
+               BushBehav.IsHidden(unit.gameObject);
     }
 
-    // ============================================================
-    // APPEND CONDITIONS
-    // ============================================================
-
-    private void AppendConditions(AttackUnit activeUnit)
+    private void AppendConditions(AttackUnit unit)
     {
-        if (!showConditions || activeUnit == null)
+        if (!showConditions || unit == null)
             return;
 
-        IconditionsPuller conditionsPuller =
-            activeUnit.GetComponent<IconditionsPuller>();
-
-        if (conditionsPuller == null)
-            return;
-
-        List<string> conditions = conditionsPuller.GetConditions();
+        IconditionsPuller puller = unit.GetComponent<IconditionsPuller>();
+        List<string> conditions = puller?.GetConditions();
 
         if (conditions == null || conditions.Count == 0)
             return;
 
-        bool hasOtherConditions = false;
+        bool hasConditions = false;
 
         for (int i = 0; i < conditions.Count; i++)
         {
             string condition = conditions[i];
 
-            if (string.IsNullOrEmpty(condition))
+            if (string.IsNullOrEmpty(condition) ||
+                condition.IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
                 continue;
 
-            if (condition.IndexOf(
-                "stun",
-                StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                continue;
-            }
-
-            hasOtherConditions = true;
+            hasConditions = true;
             break;
         }
 
-        if (!hasOtherConditions)
+        if (!hasConditions)
             return;
 
-        string colorHex =
-            ColorUtility.ToHtmlStringRGB(conditionColor);
+        string color = ColorUtility.ToHtmlStringRGB(conditionColor);
 
         textBuilder.AppendLine();
         textBuilder.AppendLine($"<b>{conditionsHeader}</b>");
@@ -1192,49 +1051,25 @@ public class CanvasInfoManager : MonoBehaviour
         {
             string condition = conditions[i];
 
-            if (string.IsNullOrEmpty(condition))
+            if (string.IsNullOrEmpty(condition) ||
+                condition.IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
                 continue;
 
-            if (condition.IndexOf(
-                "stun",
-                StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                continue;
-            }
-
-            textBuilder.AppendLine(
-                $"<color=#{colorHex}>• {condition}</color>"
-            );
+            textBuilder.AppendLine($"<color=#{color}>• {condition}</color>");
         }
 
         textBuilder.AppendLine();
     }
 
-    // ============================================================
-    // STATUS LINK INDEX
-    // ============================================================
-
-    private string AddAbilityIndexToStatusLinks(
-        string description,
-        int abilityIndex)
+    private string AddAbilityIndexToStatusLinks(string description, int index)
     {
         if (string.IsNullOrEmpty(description))
             return description;
 
         return description
-            .Replace(
-                "<link=\"status_stun\">",
-                $"<link=\"status_stun_{abilityIndex}\">"
-            )
-            .Replace(
-                "<link=\"status_crit\">",
-                $"<link=\"status_crit_{abilityIndex}\">"
-            );
+            .Replace("<link=\"status_stun\">", $"<link=\"status_stun_{index}\">")
+            .Replace("<link=\"status_crit\">", $"<link=\"status_crit_{index}\">");
     }
-
-    // ============================================================
-    // CHARACTER ICON
-    // ============================================================
 
     private void UpdateCharacterIcon()
     {
@@ -1261,19 +1096,8 @@ public class CanvasInfoManager : MonoBehaviour
             TriggerIconPop();
     }
 
-    // ============================================================
-    // HOVER
-    // ============================================================
-
     private void CheckAbilityHover()
     {
-        if (CombatUtility.IsPlayerInputLocked())
-        {
-            HideStatusTooltip();
-            ClearAbilityHighlights();
-            return;
-        }
-
         if (infoText == null ||
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
@@ -1282,14 +1106,10 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        Vector2 mousePosition = Mouse.current.position.ReadValue();
-
-        int linkIndex =
-            TMP_TextUtilities.FindIntersectingLink(
-                infoText,
-                mousePosition,
-                GetEventCamera()
-            );
+        int linkIndex = TMP_TextUtilities.FindIntersectingLink(
+            infoText,
+            Mouse.current.position.ReadValue(),
+            GetEventCamera());
 
         if (linkIndex == -1)
         {
@@ -1306,49 +1126,66 @@ public class CanvasInfoManager : MonoBehaviour
         TMP_TextInfo textInfo = infoText.textInfo;
 
         if (linkIndex < 0 || linkIndex >= textInfo.linkCount)
-        {
-            HideStatusTooltip();
             return;
-        }
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // DAMAGE TYPE TOOLTIP
-        // DAMAGE TYPE TOOLTIP
-        if (linkId.StartsWith("damage_"))
+        if (linkId.StartsWith("passive_"))
         {
-            // Only process when entering a different link.
-            // Do NOT hide the tooltip every frame!
             if (linkIndex != lastLinkIndex)
             {
                 lastLinkIndex = linkIndex;
-
-                // Remove ability range highlights when hovering over Damage.
                 ClearAbilityHover();
 
-                string indexString =
-                    linkId.Substring("damage_".Length);
+                if (displayedAttackUnit == null)
+                    return;
 
-                if (int.TryParse(indexString, out int abilityIndex))
+                PassiveManager manager = GetPassiveManager(displayedAttackUnit);
+
+                if (manager == null ||
+                    !int.TryParse(linkId.Substring(8), out int passiveIndex))
+                    return;
+
+                List<PassiveSO> passives = manager.GetPassives();
+
+                if (passives == null ||
+                    passiveIndex < 0 ||
+                    passiveIndex >= passives.Count ||
+                    passives[passiveIndex] == null)
+                    return;
+
+                tooltipManager?.ShowSinglePassiveTooltip(passives[passiveIndex]);
+            }
+
+            return;
+        }
+
+        if (CombatUtility.IsPlayerInputLocked())
+        {
+            HideStatusTooltip();
+            ClearAbilityHighlights();
+            return;
+        }
+
+        if (linkId.StartsWith("damage_"))
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                if (int.TryParse(linkId.Substring(7), out int index) &&
+                    displayedCharacter != null)
                 {
-                    if (displayedCharacter != null)
+                    List<AbilitySO> abilities = displayedCharacter.GetAbilities();
+
+                    if (abilities != null &&
+                        index >= 0 &&
+                        index < abilities.Count &&
+                        abilities[index] != null)
                     {
-                        List<AbilitySO> abilities =
-                            displayedCharacter.GetAbilities();
-
-                        if (abilities != null &&
-                            abilityIndex >= 0 &&
-                            abilityIndex < abilities.Count)
-                        {
-                            AbilitySO ability = abilities[abilityIndex];
-
-                            if (ability != null && tooltipManager != null)
-                            {
-                                tooltipManager.ShowDamageTypeTooltip(
-                                    ability.GetDamageType()
-                                );
-                            }
-                        }
+                        tooltipManager?.ShowDamageTypeTooltip(
+                            abilities[index].GetDamageType());
                     }
                 }
             }
@@ -1356,16 +1193,12 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-
         if (linkId.StartsWith("status_"))
         {
             if (linkIndex != lastLinkIndex)
             {
                 lastLinkIndex = linkIndex;
-
-                ShowStatusTooltip(
-                    linkId.Substring("status_".Length)
-                );
+                ShowStatusTooltip(linkId.Substring(7));
             }
 
             return;
@@ -1380,15 +1213,12 @@ public class CanvasInfoManager : MonoBehaviour
 
             lastLinkIndex = linkIndex;
 
-            string indexString =
-                linkId.Substring("ability_".Length);
-
-            if (int.TryParse(indexString, out int abilityIndex))
+            if (int.TryParse(linkId.Substring(8), out int index))
             {
-                if (abilityIndex != lastHoveredAbilityIndex)
+                if (index != lastHoveredAbilityIndex)
                 {
-                    lastHoveredAbilityIndex = abilityIndex;
-                    ShowAbilityRange(abilityIndex);
+                    lastHoveredAbilityIndex = index;
+                    ShowAbilityRange(index);
                 }
             }
             else
@@ -1403,222 +1233,137 @@ public class CanvasInfoManager : MonoBehaviour
         ClearAbilityHover();
     }
 
-    // ============================================================
-    // POINTER OVER LINK
-    // ============================================================
+    public bool IsPointerOverAbilityLink() => CheckLinkPrefix("ability_");
 
-    public bool IsPointerOverAbilityLink() =>
-        CheckLinkPrefix("ability_");
-
-    public bool IsPointerOverStatusLink() =>
-        CheckLinkPrefix("status_");
+    public bool IsPointerOverStatusLink() => CheckLinkPrefix("status_");
 
     private bool CheckLinkPrefix(string prefix)
     {
-        if (CombatUtility.IsPlayerInputLocked())
-            return false;
-
-        if (infoText == null ||
+        if (CombatUtility.IsPlayerInputLocked() ||
+            infoText == null ||
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
-        {
-            return false;
-        }
-
-        int linkIndex =
-            TMP_TextUtilities.FindIntersectingLink(
-                infoText,
-                Mouse.current.position.ReadValue(),
-                GetEventCamera()
-            );
-
-        if (linkIndex < 0 || linkIndex >= infoText.textInfo.linkCount)
             return false;
 
-        return infoText.textInfo.linkInfo[linkIndex]
-            .GetLinkID()
-            .StartsWith(prefix);
+        int index = TMP_TextUtilities.FindIntersectingLink(
+            infoText,
+            Mouse.current.position.ReadValue(),
+            GetEventCamera());
+
+        return index >= 0 &&
+               index < infoText.textInfo.linkCount &&
+               infoText.textInfo.linkInfo[index].GetLinkID().StartsWith(prefix);
     }
-
-    // ============================================================
-    // SELECT ABILITY UNDER MOUSE
-    // ============================================================
 
     public bool TrySelectAbilityUnderMouse()
     {
-        if (CombatUtility.IsPlayerInputLocked())
-            return false;
-
-        if (infoText == null ||
+        if (CombatUtility.IsPlayerInputLocked() ||
+            infoText == null ||
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
-        {
-            return false;
-        }
-
-        Vector2 mousePosition = Mouse.current.position.ReadValue();
-
-        int linkIndex =
-            TMP_TextUtilities.FindIntersectingLink(
-                infoText,
-                mousePosition,
-                GetEventCamera()
-            );
-
-        if (linkIndex < 0 || linkIndex >= infoText.textInfo.linkCount)
             return false;
 
-        string linkId =
-            infoText.textInfo.linkInfo[linkIndex].GetLinkID();
+        int index = TMP_TextUtilities.FindIntersectingLink(
+            infoText,
+            Mouse.current.position.ReadValue(),
+            GetEventCamera());
+
+        if (index < 0 || index >= infoText.textInfo.linkCount)
+            return false;
+
+        string linkId = infoText.textInfo.linkInfo[index].GetLinkID();
 
         if (!linkId.StartsWith("ability_"))
             return false;
 
-        string indexString =
-            linkId.Substring("ability_".Length);
-
-        if (!int.TryParse(indexString, out int abilityIndex))
-            return true;
-
-        SelectAbility(abilityIndex);
+        if (int.TryParse(linkId.Substring(8), out int abilityIndex))
+            SelectAbility(abilityIndex);
 
         return true;
     }
-
-    // ============================================================
-    // CAN SELECT ABILITIES
-    // ============================================================
 
     private bool CanSelectAbilitiesForCurrentUnit()
     {
         if (CombatUtility.IsPlayerInputLocked())
             return false;
 
-        if (UIManager.CurrentSelection == null)
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null)
             return false;
 
-        AttackUnit attackUnit =
-            UIManager.CurrentSelection.GetAttackUnit();
-
-        if (attackUnit == null)
-            return false;
-
-        Team team = attackUnit.GetTeam();
+        Team team = unit.GetTeam();
 
         return team == Team.Player || team == Team.Ally;
     }
 
-    // ============================================================
-    // CAN USE SELECTED ABILITY
-    // ============================================================
-
     private bool CanUseSelectedAbility(AbilitySO ability)
     {
         if (ability == null ||
-            UIManager.CurrentSelection == null ||
+            !ability.CanUseDuringCurrentTime() ||
             CombatUtility.IsPlayerInputLocked())
-        {
-            return false;
-        }
-
-        if (!ability.CanUseDuringCurrentTime())
             return false;
 
-        AttackUnit attackUnit =
-            UIManager.CurrentSelection.GetAttackUnit();
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
 
-        if (attackUnit == null)
+        if (unit == null ||
+            !ability.CanUseAfterMovement(unit.gameObject))
             return false;
 
-        GameObject selectedObject = attackUnit.gameObject;
+        int uses = ability.GetUsesPerTurn();
 
-        if (!ability.CanUseAfterMovement(selectedObject))
-            return false;
-
-        int usesPerTurn = ability.GetUsesPerTurn();
-
-        if (usesPerTurn <= 0)
-            return true;
-
-        return attackUnit.GetAbilityUsesRemaining(ability) > 0;
+        return uses <= 0 || unit.GetAbilityUsesRemaining(ability) > 0;
     }
 
-    // ============================================================
-    // SELECT ABILITY
-    // ============================================================
-
-    private bool SelectAbility(int abilityIndex)
+    private bool SelectAbility(int index)
     {
-        if (CombatUtility.IsPlayerInputLocked() ||
-            UIManager.CurrentSelection == null)
-        {
-            return false;
-        }
-
-        AttackUnit attackUnit =
-            UIManager.CurrentSelection.GetAttackUnit();
-
-        if (attackUnit == null)
+        if (CombatUtility.IsPlayerInputLocked())
             return false;
 
-        Team team = attackUnit.GetTeam();
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null)
+            return false;
+
+        Team team = unit.GetTeam();
 
         if (team != Team.Player && team != Team.Ally)
             return false;
 
-        CharacterSO character = attackUnit.GetCharacterData();
+        CharacterSO character = unit.GetCharacterData();
+        List<AbilitySO> abilities = character?.GetAbilities();
 
-        if (character == null)
+        if (abilities == null || index < 0 || index >= abilities.Count)
             return false;
 
-        List<AbilitySO> abilities = character.GetAbilities();
+        AbilitySO ability = abilities[index];
 
-        if (abilities == null ||
-            abilityIndex < 0 ||
-            abilityIndex >= abilities.Count)
-        {
-            return false;
-        }
-
-        AbilitySO ability = abilities[abilityIndex];
-
-        if (ability == null || !CanUseSelectedAbility(ability))
+        if (!CanUseSelectedAbility(ability))
             return false;
 
-        selectedAbilityIndex = abilityIndex;
+        selectedAbilityIndex = index;
         selectedAbility = ability;
 
         UpdateCharacterIcon();
 
-        if (AudioFXManager.Instance != null)
-            AudioFXManager.Instance.PlayAbilitySelect();
+        AudioFXManager.Instance?.PlayAbilitySelect();
 
         TriggerOpacityFlash();
         TriggerPulseBurst();
 
         RefreshCurrentSelection();
 
-        if (CanvasJuiceManager.Instance != null)
-            CanvasJuiceManager.Instance.MoveCameraToAbilityPosition();
+        CanvasJuiceManager.Instance?.MoveCameraToAbilityPosition();
 
-        ShowAbilityRange(abilityIndex);
+        ShowAbilityRange(index);
 
         return selectedAbility != null;
     }
 
-    // ============================================================
-    // SHOW ABILITY RANGE
-    // ============================================================
-
-    private void ShowAbilityRange(int abilityIndex)
+    private void ShowAbilityRange(int index)
     {
-        if (CombatUtility.IsPlayerInputLocked())
-        {
-            ClearAbilityHighlights();
-            return;
-        }
-
-        if (gridManager == null ||
+        if (CombatUtility.IsPlayerInputLocked() ||
+            gridManager == null ||
             highlightManager == null ||
             UIManager.CurrentSelection == null)
         {
@@ -1626,23 +1371,17 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        CharacterSO character =
-            UIManager.CurrentSelection.GetCharacterData();
-
+        CharacterSO character = UIManager.CurrentSelection.GetCharacterData();
         List<AbilitySO> abilities = character?.GetAbilities();
 
-        if (abilities == null ||
-            abilityIndex < 0 ||
-            abilityIndex >= abilities.Count)
+        if (abilities == null || index < 0 || index >= abilities.Count)
         {
             ClearAbilityHighlights();
             return;
         }
 
-        AbilitySO ability = abilities[abilityIndex];
-
-        GameObject selectedObject =
-            UIManager.CurrentSelection.gameObject;
+        AbilitySO ability = abilities[index];
+        GameObject selectedObject = UIManager.CurrentSelection.gameObject;
 
         if (ability == null ||
             selectedObject == null ||
@@ -1652,53 +1391,34 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        bool isPlayerControlled = CanSelectAbilitiesForCurrentUnit();
-
-        if (isPlayerControlled && !CanUseSelectedAbility(ability))
+        if (CanSelectAbilitiesForCurrentUnit() &&
+            !CanUseSelectedAbility(ability))
         {
             ClearAbilityHighlights();
             return;
         }
 
-        List<Vector2Int> rangeTiles =
-            ability.GetRangeTiles(gridManager, selectedObject);
+        List<Vector2Int> tiles = ability.GetRangeTiles(gridManager, selectedObject);
 
-        if (rangeTiles == null || rangeTiles.Count == 0)
+        if (tiles == null || tiles.Count == 0)
         {
             ClearAbilityHighlights();
             return;
         }
 
         if (ability is HealAbilitySO)
-            highlightManager.ShowHealTiles(rangeTiles, selectedObject);
+            highlightManager.ShowHealTiles(tiles, selectedObject);
         else
-            highlightManager.ShowAbilityTiles(rangeTiles, selectedObject);
+            highlightManager.ShowAbilityTiles(tiles, selectedObject);
 
         highlightManager.SetCurrentAbility(ability);
     }
 
-    // ============================================================
-    // SELECTED ABILITY GETTERS
-    // ============================================================
+    public AbilitySO GetSelectedAbility() => selectedAbility;
 
-    public AbilitySO GetSelectedAbility()
-    {
-        return selectedAbility;
-    }
+    public int GetSelectedAbilityIndex() => selectedAbilityIndex;
 
-    public int GetSelectedAbilityIndex()
-    {
-        return selectedAbilityIndex;
-    }
-
-    public bool HasSelectedAbility()
-    {
-        return selectedAbility != null;
-    }
-
-    // ============================================================
-    // EVENT CAMERA
-    // ============================================================
+    public bool HasSelectedAbility() => selectedAbility != null;
 
     private Camera GetEventCamera()
     {
@@ -1710,19 +1430,13 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (cachedCanvas == null ||
             cachedCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
-        {
             return null;
-        }
 
         if (eventCamera == null)
             eventCamera = cachedCanvas.worldCamera;
 
         return eventCamera;
     }
-
-    // ============================================================
-    // STATUS TOOLTIP
-    // ============================================================
 
     private void ShowStatusTooltip(string statusData)
     {
@@ -1744,15 +1458,9 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         string statusId = parts[0];
-        string abilityIndexString = parts[parts.Length - 1];
 
-        if (!int.TryParse(abilityIndexString, out int abilityIndex))
-        {
-            tooltipManager.ShowStatusTooltip(statusId);
-            return;
-        }
-
-        if (displayedCharacter == null)
+        if (!int.TryParse(parts[parts.Length - 1], out int index) ||
+            displayedCharacter == null)
         {
             tooltipManager.ShowStatusTooltip(statusId);
             return;
@@ -1760,15 +1468,13 @@ public class CanvasInfoManager : MonoBehaviour
 
         List<AbilitySO> abilities = displayedCharacter.GetAbilities();
 
-        if (abilities == null ||
-            abilityIndex < 0 ||
-            abilityIndex >= abilities.Count)
+        if (abilities == null || index < 0 || index >= abilities.Count)
         {
             tooltipManager.ShowStatusTooltip(statusId);
             return;
         }
 
-        AbilitySO ability = abilities[abilityIndex];
+        AbilitySO ability = abilities[index];
 
         if (ability == null)
         {
@@ -1783,31 +1489,22 @@ public class CanvasInfoManager : MonoBehaviour
         if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase) &&
             ability is ChainLightning chainLightning)
         {
-            AttackUnit activeUnit =
-                UIManager.CurrentSelection?.GetAttackUnit();
+            AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
 
-            GameObject userObject =
-                activeUnit != null
-                    ? activeUnit.gameObject
-                    : null;
-
-            stunChance =
-                chainLightning.GetEffectiveStunPercentage(userObject);
+            stunChance = chainLightning.GetEffectiveStunPercentage(
+                unit != null ? unit.gameObject : null);
 
             stunDuration = chainLightning.GetStunDuration();
         }
 
         if (statusId.Equals("crit", StringComparison.OrdinalIgnoreCase))
-        {
             critDamageBonus = ability.GetCriticalDamageBonus();
-        }
 
         tooltipManager.ShowStatusTooltip(
             statusId,
             stunChance,
             stunDuration,
-            critDamageBonus
-        );
+            critDamageBonus);
     }
 
     private void HideStatusTooltip()
@@ -1815,23 +1512,15 @@ public class CanvasInfoManager : MonoBehaviour
         tooltipManager?.HideTooltip();
     }
 
-    // ============================================================
-    // CLEAR ABILITY HOVER
-    // ============================================================
-
     private void ClearAbilityHover()
     {
         lastHoveredAbilityIndex = -1;
 
         if (selectedAbility != null &&
             CanSelectAbilitiesForCurrentUnit())
-        {
             ShowAbilityRange(selectedAbilityIndex);
-        }
         else
-        {
             ClearAbilityHighlights();
-        }
     }
 
     private void ClearAbilityHighlights()
@@ -1839,28 +1528,10 @@ public class CanvasInfoManager : MonoBehaviour
         highlightManager?.ClearAbilityRange();
     }
 
-    // ============================================================
-    // CLEAR SELECTED ABILITY - ENEMY TURN
-    // ============================================================
-
     public void ClearSelectedAbilityForEnemyTurn()
     {
-        selectedAbilityIndex = -1;
-        selectedAbility = null;
-
-        lastHoveredAbilityIndex = -1;
-        lastLinkIndex = -1;
-
-        ClearAbilityHighlights();
-        HideStatusTooltip();
-
-        UpdateCharacterIcon();
-        RefreshCurrentSelection();
+        ClearSelectedAbility();
     }
-
-    // ============================================================
-    // CLEAR SELECTED ABILITY
-    // ============================================================
 
     public void ClearSelectedAbility()
     {
@@ -1877,10 +1548,6 @@ public class CanvasInfoManager : MonoBehaviour
         RefreshCurrentSelection();
     }
 
-    // ============================================================
-    // CLEAR INFO
-    // ============================================================
-
     public void ClearInfo()
     {
         lastHoveredAbilityIndex = -1;
@@ -1891,6 +1558,7 @@ public class CanvasInfoManager : MonoBehaviour
 
         currentCharacterIcon = null;
         displayedCharacter = null;
+        displayedAttackUnit = null;
 
         lastStealthState = false;
         lastWaterState = false;
@@ -1904,13 +1572,12 @@ public class CanvasInfoManager : MonoBehaviour
         cachedTurretOwner = null;
         cachedTurret = null;
 
+        cachedMovementOwner = null;
+        cachedMovementBrain = null;
+
         lastRenderedText = string.Empty;
 
-        if (iconPopCoroutine != null)
-        {
-            StopCoroutine(iconPopCoroutine);
-            iconPopCoroutine = null;
-        }
+        StopCoroutineIfRunning(ref iconPopCoroutine);
 
         if (characterIcon != null)
         {
@@ -1924,5 +1591,18 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (infoText != null)
             infoText.text = string.Empty;
+    }
+
+    private void HandleAbilityUsed(AttackUnit attackUnit, AbilitySO ability)
+    {
+        if (attackUnit == null ||
+            UIManager.CurrentSelection == null ||
+            UIManager.CurrentSelection.GetAttackUnit() != attackUnit)
+            return;
+
+        CharacterSO character = attackUnit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
     }
 }

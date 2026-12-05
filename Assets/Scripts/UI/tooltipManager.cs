@@ -1,5 +1,7 @@
 ﻿
 using System;
+using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -23,12 +25,16 @@ public class tooltipManager : MonoBehaviour
     [SerializeField] private float backgroundSizeMultiplier = 1.05f;
     [SerializeField] private float textLengthFactor = 1f;
 
+    [Header("Dynamic Vertical Offset")]
+    [SerializeField] private float extraOffsetPerLine = 10f;
+    [SerializeField] private float maxExtraOffset = 200f;
+    [SerializeField] private int referenceLineCount = 2;
+
     [Header("Debug")]
     [SerializeField] private bool debugMode = false;
 
     [Header("Tooltip Position")]
-    [SerializeField]
-    private Vector2 mouseOffset = new Vector2(15f, -15f);
+    [SerializeField] private Vector2 mouseOffset = new Vector2(15f, -50f);
 
     [Header("Animation")]
     [SerializeField] private float fadeSpeed = 10f;
@@ -37,6 +43,12 @@ public class tooltipManager : MonoBehaviour
     private RectTransform tooltipRect;
     private Canvas canvas;
     private bool isShowing;
+
+    private float currentDynamicYOffset;
+
+    // =========================================================
+    // AWAKE
+    // =========================================================
 
     private void Awake()
     {
@@ -56,6 +68,10 @@ public class tooltipManager : MonoBehaviour
 
         HideTooltipImmediate();
     }
+
+    // =========================================================
+    // UPDATE
+    // =========================================================
 
     private void Update()
     {
@@ -152,7 +168,8 @@ public class tooltipManager : MonoBehaviour
     // DAMAGE TYPE TOOLTIP
     // =========================================================
 
-    public void ShowDamageTypeTooltip(AbilitySO.DamageType damageType)
+    public void ShowDamageTypeTooltip(
+        AbilitySO.DamageType damageType)
     {
         if (tooltipText == null)
             return;
@@ -162,21 +179,15 @@ public class tooltipManager : MonoBehaviour
         switch (damageType)
         {
             case AbilitySO.DamageType.Physical:
-                tooltipText.text =
-                    "Physical" 
-                    ;
+                tooltipText.text = "Physical ATT";
                 break;
 
             case AbilitySO.DamageType.Magical:
-                tooltipText.text =
-                     "Magical"
-                    ;
+                tooltipText.text = "Magical ATT";
                 break;
 
             case AbilitySO.DamageType.Special:
-                tooltipText.text =
-                     "Special"
-                    ;
+                tooltipText.text = "Special";
                 break;
 
             default:
@@ -192,6 +203,115 @@ public class tooltipManager : MonoBehaviour
         {
             Debug.Log(
                 $"[Tooltip] Showing damage type: {damageType}",
+                this
+            );
+        }
+    }
+
+    // =========================================================
+    // PASSIVES TOOLTIP - ALL PASSIVES
+    // =========================================================
+
+    public void ShowPassivesTooltip(List<PassiveSO> passives)
+    {
+        if (tooltipText == null)
+            return;
+
+        ShowTooltipObject();
+
+        StringBuilder builder = new StringBuilder();
+
+        builder.AppendLine("<b>PASSIVES</b>");
+        builder.AppendLine();
+
+        bool hasPassives = false;
+
+        if (passives != null)
+        {
+            foreach (PassiveSO passive in passives)
+            {
+                if (passive == null)
+                    continue;
+
+                hasPassives = true;
+
+                builder.AppendLine(
+                    $"<b>{passive.GetPassiveName()}</b>"
+                );
+
+                string description = passive.GetDescription();
+
+                if (!string.IsNullOrEmpty(description))
+                    builder.AppendLine(description);
+
+                string tooltipDetails = passive.GetTooltipDetails();
+
+                if (!string.IsNullOrEmpty(tooltipDetails))
+                    builder.AppendLine(tooltipDetails);
+
+                builder.AppendLine();
+            }
+        }
+
+        if (!hasPassives)
+            builder.AppendLine("No passives equipped.");
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+
+        if (debugMode)
+        {
+            Debug.Log(
+                $"[Tooltip] Showing passives. Count: " +
+                $"{(passives != null ? passives.Count : 0)}",
+                this
+            );
+        }
+    }
+
+    // =========================================================
+    // SINGLE PASSIVE TOOLTIP
+    // =========================================================
+
+    public void ShowSinglePassiveTooltip(PassiveSO passive)
+    {
+        if (tooltipText == null || passive == null)
+            return;
+
+        ShowTooltipObject();
+
+        StringBuilder builder = new StringBuilder();
+
+        builder.AppendLine(
+            $"<b>{passive.GetPassiveName()}</b>"
+        );
+
+        string description = passive.GetDescription();
+
+        if (!string.IsNullOrEmpty(description))
+        {
+            builder.AppendLine();
+            builder.AppendLine(description);
+        }
+
+        string details = passive.GetTooltipDetails();
+
+        if (!string.IsNullOrEmpty(details))
+        {
+            builder.AppendLine();
+            builder.AppendLine(details);
+        }
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+
+        if (debugMode)
+        {
+            Debug.Log(
+                $"[Tooltip] Showing individual passive: " +
+                passive.GetPassiveName(),
                 this
             );
         }
@@ -246,6 +366,8 @@ public class tooltipManager : MonoBehaviour
 
         UpdateTooltipSize();
 
+        UpdateDynamicVerticalOffset();
+
         Canvas.ForceUpdateCanvases();
 
         FollowMouse();
@@ -255,6 +377,40 @@ public class tooltipManager : MonoBehaviour
 
         if (tooltipRect != null)
             tooltipRect.localScale = Vector3.zero;
+    }
+
+    // =========================================================
+    // DYNAMIC VERTICAL OFFSET
+    // =========================================================
+
+    private void UpdateDynamicVerticalOffset()
+    {
+        if (tooltipText == null)
+            return;
+
+        tooltipText.ForceMeshUpdate();
+
+        int lineCount = tooltipText.textInfo.lineCount;
+
+        int extraLines = Mathf.Max(
+            0,
+            lineCount - referenceLineCount
+        );
+
+        currentDynamicYOffset = Mathf.Min(
+            extraLines * extraOffsetPerLine,
+            maxExtraOffset
+        );
+
+        if (debugMode)
+        {
+            Debug.Log(
+                $"[Tooltip Offset] Lines: {lineCount} | " +
+                $"Extra Lines: {extraLines} | " +
+                $"Extra Y Offset: {currentDynamicYOffset}",
+                this
+            );
+        }
     }
 
     // =========================================================
@@ -274,7 +430,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipObject != null)
             tooltipObject.SetActive(false);
 
-        if (debugMode)
+        if (debugMode && tooltipText != null)
         {
             Debug.Log(
                 "[Tooltip] Hidden.\n" +
@@ -284,6 +440,10 @@ public class tooltipManager : MonoBehaviour
             );
         }
     }
+
+    // =========================================================
+    // HIDE TOOLTIP IMMEDIATELY
+    // =========================================================
 
     private void HideTooltipImmediate()
     {
@@ -376,15 +536,20 @@ public class tooltipManager : MonoBehaviour
                 ? Mouse.current.position.ReadValue()
                 : Vector2.zero;
 
+        Vector2 adjustedOffset = new Vector2(
+            mouseOffset.x,
+            -Mathf.Abs(mouseOffset.y) - currentDynamicYOffset
+        );
+
         if (canvas == null)
         {
-            tooltipRect.position = mousePosition + mouseOffset;
+            tooltipRect.position = mousePosition + adjustedOffset;
             return;
         }
 
         if (canvas.renderMode == RenderMode.ScreenSpaceOverlay)
         {
-            tooltipRect.position = mousePosition + mouseOffset;
+            tooltipRect.position = mousePosition + adjustedOffset;
             return;
         }
 
@@ -407,7 +572,7 @@ public class tooltipManager : MonoBehaviour
             canvasCamera,
             out localPoint))
         {
-            tooltipRect.localPosition = localPoint + mouseOffset;
+            tooltipRect.localPosition = localPoint + adjustedOffset;
         }
     }
 }

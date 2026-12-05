@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -14,6 +13,13 @@ public class DMGResistancePassiveSO : PassiveSO
 
     [SerializeField, Range(0f, 100f)]
     private float resistancePercent = 20f;
+
+    public override string GetTooltipDetails()
+    {
+        return
+            $"<color=#55BFFF>{resistedDamageType} Resistance: " +
+            $"{resistancePercent:0.#}%</color>";
+    }
 
     public override int ModifyIncomingDamage(
         int damage,

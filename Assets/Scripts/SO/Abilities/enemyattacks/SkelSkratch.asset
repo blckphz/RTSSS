@@ -15,16 +15,19 @@ MonoBehaviour:
   abilityName: Scratch
   abilityIcon: {fileID: 0}
   description: 
+  damageType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 0
   timeRestriction: 0
   NeedEnemy: 1
   damage: 10
   cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 0
   usesPerTurn: 1
   useDuration: 0.25
-  targetType: 0
+  targetType: 3
   range: 1
   minDistance: 0
   rangeShape: 0

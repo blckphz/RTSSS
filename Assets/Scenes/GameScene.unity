@@ -122695,6 +122695,8 @@ MonoBehaviour:
   showWaterStatus: 1
   waterStatusText: On Water
   waterStatusColor: {r: 0.25, g: 0.8, b: 1, a: 1}
+  showPassiveNames: 1
+  passiveNameColor: {r: 1, g: 0.82, b: 0.35, a: 1}
   tooltipManager: {fileID: 733581652}
   gridManager: {fileID: 804482595}
   highlightManager: {fileID: 804482593}
@@ -126764,8 +126766,11 @@ MonoBehaviour:
   canvasGroup: {fileID: 733581653}
   backgroundPaddingY: 90
   backgroundWidth: 200
-  backgroundSizeMultiplier: 1.13
+  backgroundSizeMultiplier: 1.065
   textLengthFactor: 2
+  extraOffsetPerLine: 30
+  maxExtraOffset: 180
+  referenceLineCount: 2
   debugMode: 0
   mouseOffset: {x: 140, y: -80}
   fadeSpeed: 19
@@ -128321,7 +128326,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
   m_Value: 0
-  m_Size: 0.59477574
+  m_Size: 0.5947744
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -199227,7 +199232,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 7.566719, y: -11.204834, z: -29.884125, w: -17.211945}
+  m_margin: {x: 7.566719, y: -12.863037, z: -29.884125, w: -17.211945}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
