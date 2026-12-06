@@ -8,6 +8,6 @@ public class FlightPassive : PassiveSO
 {
     public override string GetTooltipDetails()
     {
-        return "<color=#55BFFF></color>";
+        return "<color=#55BFFF>Flying Unit.</color>";
     }
 }

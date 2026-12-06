@@ -110,7 +110,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             rerollButton.onClick.AddListener(RerollChoices);
             rerollButton.interactable = false;
         }
-
     }
 
     private void Update()
@@ -498,6 +497,10 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (remainingRerolls <= 0)
             return;
 
+        // Extra safety: artifacts cannot be rerolled.
+        if (!CanReroll())
+            return;
+
         List<UpgradeSO> availableUpgrades =
             GetAvailableUpgradesForCurrentSelection();
 
@@ -560,9 +563,29 @@ public class UpgradeChoiceUI : MonoBehaviour
         );
     }
 
+    // =====================================================
+    // REROLL AVAILABILITY
+    // =====================================================
+
+    private bool CanReroll()
+    {
+        // Artifact selections cannot be rerolled.
+        // Ring selections can still be rerolled.
+        return currentRingsOnly ||
+               currentRarity != UpgradeSO.Rarity.Artifact;
+    }
+
     private void UpdateRerollButton()
     {
         if (rerollButton == null)
+            return;
+
+        // Hide reroll button during Artifact selections.
+        bool canReroll = CanReroll();
+
+        rerollButton.gameObject.SetActive(canReroll);
+
+        if (!canReroll)
             return;
 
         rerollButton.interactable =
@@ -651,7 +674,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
 
         Canvas.ForceUpdateCanvases();
-
 
         descriptionCoroutine = null;
     }

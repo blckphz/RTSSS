@@ -8,6 +8,19 @@ public class PassiveManager : MonoBehaviour
     [SerializeField]
     private List<PassiveSO> passives = new();
 
+    public void InitializePassives(List<PassiveSO> characterPassives)
+    {
+        passives.Clear();
+
+        if (characterPassives == null)
+            return;
+
+        foreach (PassiveSO passive in characterPassives)
+        {
+            AddPassive(passive);
+        }
+    }
+
     public void AddPassive(PassiveSO passive)
     {
         if (passive == null || passives.Contains(passive))

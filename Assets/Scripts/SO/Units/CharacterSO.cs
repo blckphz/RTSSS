@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -36,6 +37,9 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     [Header("Abilities")]
     [SerializeField] private List<AbilitySO> abilities = new List<AbilitySO>();
 
+    [Header("Passive Abilities")]
+    [SerializeField] private List<PassiveSO> passives = new List<PassiveSO>();
+
     [Header("Attack Type")]
     public bool RangedAttacker;
 
@@ -55,7 +59,9 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     public List<AbilitySO> GetAbilities() { return abilities; }
     public int GetAbilityCount() { return abilities.Count; }
     public CharacterSO GetCharacterData() { return this; }
-    public int GetUpgradeCount() { return upgrades == null ? 0 : upgrades.Length; }
+
+    public List<PassiveSO> GetPassives() { return passives; }
+    public int GetPassiveCount() { return passives == null ? 0 : passives.Count; }
 
     public UpgradeSO GetUpgrade(int index)
     {
@@ -63,6 +69,11 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
             return null;
 
         return upgrades[index];
+    }
+
+    public int GetUpgradeCount()
+    {
+        return upgrades == null ? 0 : upgrades.Length;
     }
 
     public T GetAbility<T>() where T : AbilitySO
