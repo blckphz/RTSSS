@@ -1,5 +1,9 @@
+
 using UnityEngine;
 using Unity.Cinemachine;
+using StackTrace = System.Diagnostics.StackTrace;
+using StackFrame = System.Diagnostics.StackFrame;
+using System.IO;
 
 public class ScreenShaker : MonoBehaviour
 {
@@ -31,15 +35,15 @@ public class ScreenShaker : MonoBehaviour
     [SerializeField]
     private bool debugShakeCalls = true;
 
+    [SerializeField]
+    private bool showFullStackTrace = false;
+
     // =====================================================
     // UNITY
     // =====================================================
 
     private void Awake()
     {
-        // -------------------------------------------------
-        // SINGLETON
-        // -------------------------------------------------
         if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
@@ -48,12 +52,10 @@ public class ScreenShaker : MonoBehaviour
 
         Instance = this;
 
-        // -------------------------------------------------
-        // FIND CAMERA & PERLIN
-        // -------------------------------------------------
         if (cinemachineCamera == null)
         {
-            cinemachineCamera = GetComponent<CinemachineCamera>() ?? FindFirstObjectByType<CinemachineCamera>();
+            cinemachineCamera = GetComponent<CinemachineCamera>()
+                ?? FindFirstObjectByType<CinemachineCamera>();
         }
 
         if (cinemachineCamera != null)
@@ -61,9 +63,6 @@ public class ScreenShaker : MonoBehaviour
             perlin = cinemachineCamera.GetComponent<CinemachineBasicMultiChannelPerlin>();
         }
 
-        // -------------------------------------------------
-        // VALIDATION
-        // -------------------------------------------------
         if (cinemachineCamera == null)
         {
             Debug.LogError("[ScreenShaker] Could not find a CinemachineCamera!");
@@ -73,7 +72,7 @@ public class ScreenShaker : MonoBehaviour
         if (perlin == null)
         {
             Debug.LogError(
-                "[ScreenShaker] CinemachineCamera was found, but it does NOT have a CinemachineBasicMultiChannelPerlin component!",
+                "[ScreenShaker] CinemachineBasicMultiChannelPerlin missing!",
                 cinemachineCamera
             );
             return;
@@ -85,9 +84,7 @@ public class ScreenShaker : MonoBehaviour
     private void Update()
     {
         if (perlin == null || shakeTimer <= 0f)
-        {
             return;
-        }
 
         shakeTimer -= Time.unscaledDeltaTime;
 
@@ -116,8 +113,55 @@ public class ScreenShaker : MonoBehaviour
         }
 
         // -------------------------------------------------
+        // DEBUG CALLER INFORMATION
+        // -------------------------------------------------
+
+        if (debugShakeCalls)
+        {
+            StackTrace stackTrace = new StackTrace(1, true);
+
+            StackFrame callerFrame = stackTrace.GetFrame(0);
+
+            string callerInfo = "Unknown caller";
+
+            if (callerFrame != null)
+            {
+                var method = callerFrame.GetMethod();
+
+                string scriptName = method?.DeclaringType?.Name ?? "Unknown Script";
+                string methodName = method?.Name ?? "Unknown Method";
+
+                string fileName = callerFrame.GetFileName();
+                int lineNumber = callerFrame.GetFileLineNumber();
+
+                callerInfo = $"{scriptName}.{methodName}()";
+
+                if (!string.IsNullOrEmpty(fileName))
+                {
+                    callerInfo += $" | {Path.GetFileName(fileName)}:{lineNumber}";
+                }
+            }
+
+            Debug.Log(
+                $"<color=orange>[SCREEN SHAKE]</color>\n" +
+                $"Called from: {callerInfo}\n" +
+                $"Intensity: {intensity}\n" +
+                $"Duration: {duration}",
+                this
+            );
+
+
+
+            if (showFullStackTrace)
+            {
+                UnityEngine.Debug.Log(stackTrace.ToString(), this);
+            }
+        }
+
+        // -------------------------------------------------
         // PROTECT AGAINST INVALID VALUES
         // -------------------------------------------------
+
         startingIntensity = Mathf.Max(0f, intensity);
         shakeTimerTotal = Mathf.Max(0.01f, duration);
         shakeTimer = shakeTimerTotal;

@@ -124,9 +124,42 @@ public class UnitMoveBrainManager : MonoBehaviour
         cachedMovingUnit = movingUnit;
     }
 
+    private bool IsFlyingUnit(GameObject unit)
+    {
+        if (unit == null)
+            return false;
+
+        AttackUnit attack = unit.GetComponent<AttackUnit>();
+        CharacterSO data = attack != null ? attack.GetCharacterData() : null;
+
+        return data != null && data.unitType == UnitType.Flying;
+    }
+
+    private bool IsEnemyOccupant(GameObject movingUnit, Vector2Int position)
+    {
+        if (movingUnit == null)
+            return false;
+
+        GameObject occupant = gridManager.GetUnitAt(position);
+
+        if (occupant == null || occupant == movingUnit)
+            return false;
+
+        AttackUnit movingAttack = movingUnit.GetComponent<AttackUnit>();
+        AttackUnit otherAttack = occupant.GetComponent<AttackUnit>();
+
+        if (movingAttack == null || otherAttack == null)
+            return false;
+
+        return movingAttack.GetTeam() != otherAttack.GetTeam();
+    }
+
     private bool IsBlocked(Vector2Int position, GameObject movingUnit)
     {
         if (gridManager == null)
+            return true;
+
+        if (!gridManager.IsInsideGrid(position))
             return true;
 
         if (gridManager.IsWalkableObstacle(position))
@@ -137,6 +170,12 @@ public class UnitMoveBrainManager : MonoBehaviour
 
         if (movingUnit == null)
             return gridManager.GetUnitAt(position) != null;
+
+        if (IsFlyingUnit(movingUnit) &&
+            IsEnemyOccupant(movingUnit, position))
+        {
+            return false;
+        }
 
         if (cachedMovingUnit != movingUnit)
             BeginBlockedCellCache(movingUnit);
@@ -149,6 +188,16 @@ public class UnitMoveBrainManager : MonoBehaviour
         movingUnitBlockedCache[position] = blocked;
 
         return blocked;
+    }
+
+    public bool CanLandAt(GameObject movingUnit, Vector2Int position)
+    {
+        EnsureGridManager();
+
+        if (gridManager == null || movingUnit == null)
+            return false;
+
+        return gridManager.CanMoveToCell(movingUnit, position);
     }
 
     // ============================================================
@@ -210,7 +259,11 @@ public class UnitMoveBrainManager : MonoBehaviour
                 distanceCache[next] = currentDistance + 1;
                 bfsQueueCache.Enqueue(next);
 
-                results.Add(next);
+                if (!IsFlyingUnit(movingUnit) ||
+    CanLandAt(movingUnit, next))
+                {
+                    results.Add(next);
+                }
             }
         }
     }
@@ -275,11 +328,18 @@ public class UnitMoveBrainManager : MonoBehaviour
                 bfsQueueCache.Enqueue(next);
             }
         }
-
         foreach (KeyValuePair<Vector2Int, int> entry in distanceCache)
         {
-            if (entry.Value > 0 && entry.Value <= moveRange)
-                results[entry.Key] = entry.Value;
+            if (entry.Value <= 0 || entry.Value > moveRange)
+                continue;
+
+            if (IsFlyingUnit(movingUnit) &&
+                !CanLandAt(movingUnit, entry.Key))
+            {
+                continue;
+            }
+
+            results[entry.Key] = entry.Value;
         }
     }
 

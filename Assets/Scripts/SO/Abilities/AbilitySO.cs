@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +14,12 @@ public abstract class AbilitySO : ScriptableObject
         FourdirectionsAndDiragonal,
         Shotgun,
         Circle
+    }
+
+    public enum Grounded
+    {
+        Normal,
+        Grounded
     }
 
     public enum DamageType
@@ -52,8 +59,7 @@ public abstract class AbilitySO : ScriptableObject
     [TextArea]
     [SerializeField] private string description;
 
-    [SerializeField]
-    private DamageType damageType;
+    [SerializeField] private DamageType damageType;
 
     public AudioClip launchSFX;
 
@@ -83,8 +89,14 @@ public abstract class AbilitySO : ScriptableObject
     [SerializeField, Min(0)] private int usesPerTurn = 1;
     [SerializeField, Min(0f)] private float useDuration = 0.25f;
 
+    [Header("Screen Shake")]
+    [SerializeField] private bool enableScreenShake = true;
+    [SerializeField, Min(0f)] private float screenShakeIntensity = 1.5f;
+    [SerializeField, Min(0f)] private float screenShakeDuration = 0.15f;
+
     [Header("Targeting")]
     [SerializeField] private TargetType targetType = TargetType.Enemy;
+    [SerializeField] private Grounded groundtype = Grounded.Normal;
 
     [Header("Targeting Range")]
     [SerializeField, Min(1)] private int range = 1;
@@ -105,8 +117,11 @@ public abstract class AbilitySO : ScriptableObject
     public bool CanAttackWithThisAfterMove() => canAttackWithThisAfterMove;
     public bool NeedsEnemy() => NeedEnemy;
 
-    // NEW: Getter for the damage type.
     public DamageType GetDamageType() => damageType;
+
+    public bool ShouldShakeScreen() => enableScreenShake;
+    public float GetScreenShakeIntensity() => screenShakeIntensity;
+    public float GetScreenShakeDuration() => screenShakeDuration;
 
     public AbilitySlot GetAbilitySlot()
     {
@@ -249,10 +264,7 @@ public abstract class AbilitySO : ScriptableObject
 
     public int GetAbilityDamageRingBonus(GameObject user)
     {
-        if (user == null)
-            return 0;
-
-        if (UpdateManager.Instance == null)
+        if (user == null || UpdateManager.Instance == null)
             return 0;
 
         RingStat ringStat;
@@ -288,10 +300,7 @@ public abstract class AbilitySO : ScriptableObject
 
     public int GetAbilityRangeRingBonus(GameObject user)
     {
-        if (user == null)
-            return 0;
-
-        if (UpdateManager.Instance == null)
+        if (user == null || UpdateManager.Instance == null)
             return 0;
 
         RingStat ringStat;
@@ -451,18 +460,6 @@ public abstract class AbilitySO : ScriptableObject
         return false;
     }
 
-    private bool IsAllyTeam(Team userTeam, Team targetTeam)
-    {
-        if (userTeam == Team.Player || userTeam == Team.Ally)
-            return targetTeam == Team.Player ||
-                   targetTeam == Team.Ally;
-
-        if (userTeam == Team.Enemy)
-            return targetTeam == Team.Enemy;
-
-        return false;
-    }
-
     private bool IsNeutralTeam(Team targetTeam)
     {
         return targetTeam == Team.Neutral;
@@ -489,7 +486,6 @@ public abstract class AbilitySO : ScriptableObject
         switch (rangeShape)
         {
             case RangeShape.Diamond:
-
                 for (int x = -abilityRange; x <= abilityRange; x++)
                 {
                     for (int y = -abilityRange; y <= abilityRange; y++)
@@ -502,21 +498,12 @@ public abstract class AbilitySO : ScriptableObject
                         if (distance > abilityRange || distance < minimumDistance)
                             continue;
 
-                        AddValidTile(
-                            gridManager,
-                            tiles,
-                            origin + new Vector2Int(x, y)
-                        );
+                        AddValidTile(gridManager, tiles, origin + new Vector2Int(x, y));
                     }
                 }
                 break;
 
-            // ====================================================
-            // CIRCLE
-            // ====================================================
-
             case RangeShape.Circle:
-
                 for (int x = -abilityRange; x <= abilityRange; x++)
                 {
                     for (int y = -abilityRange; y <= abilityRange; y++)
@@ -532,21 +519,12 @@ public abstract class AbilitySO : ScriptableObject
                         if (distanceSquared < minimumDistance * minimumDistance)
                             continue;
 
-                        AddValidTile(
-                            gridManager,
-                            tiles,
-                            origin + new Vector2Int(x, y)
-                        );
+                        AddValidTile(gridManager, tiles, origin + new Vector2Int(x, y));
                     }
                 }
                 break;
 
-            // ====================================================
-            // BOX
-            // ====================================================
-
             case RangeShape.Box:
-
                 for (int x = -abilityRange; x <= abilityRange; x++)
                 {
                     for (int y = -abilityRange; y <= abilityRange; y++)
@@ -554,29 +532,17 @@ public abstract class AbilitySO : ScriptableObject
                         if (x == 0 && y == 0)
                             continue;
 
-                        int distance = Mathf.Max(
-                            Mathf.Abs(x),
-                            Mathf.Abs(y)
-                        );
+                        int distance = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
 
                         if (distance > abilityRange || distance < minimumDistance)
                             continue;
 
-                        AddValidTile(
-                            gridManager,
-                            tiles,
-                            origin + new Vector2Int(x, y)
-                        );
+                        AddValidTile(gridManager, tiles, origin + new Vector2Int(x, y));
                     }
                 }
                 break;
 
-            // ====================================================
-            // FOUR DIRECTIONS
-            // ====================================================
-
             case RangeShape.FourDirections:
-
                 for (int i = 1; i <= abilityRange; i++)
                 {
                     if (i < minimumDistance)
@@ -588,13 +554,8 @@ public abstract class AbilitySO : ScriptableObject
                     AddValidTile(gridManager, tiles, origin + Vector2Int.right * i);
                 }
                 break;
-
-            // ====================================================
-            // DIAGONAL
-            // ====================================================
 
             case RangeShape.Diagonal:
-
                 for (int i = 1; i <= abilityRange; i++)
                 {
                     if (i < minimumDistance)
@@ -607,12 +568,7 @@ public abstract class AbilitySO : ScriptableObject
                 }
                 break;
 
-            // ====================================================
-            // FOUR DIRECTIONS AND DIAGONALS
-            // ====================================================
-
             case RangeShape.FourdirectionsAndDiragonal:
-
                 for (int i = 1; i <= abilityRange; i++)
                 {
                     if (i < minimumDistance)
@@ -630,12 +586,7 @@ public abstract class AbilitySO : ScriptableObject
                 }
                 break;
 
-            // ====================================================
-            // SHOTGUN
-            // ====================================================
-
             case RangeShape.Shotgun:
-
                 Vector2Int direction = GetMouseDirection(gridManager, user);
 
                 for (int distance = 1; distance <= abilityRange; distance++)
@@ -649,27 +600,16 @@ public abstract class AbilitySO : ScriptableObject
                     {
                         Vector2Int offset;
 
-                        if (direction == Vector2Int.up ||
-                            direction == Vector2Int.down)
+                        if (direction == Vector2Int.up || direction == Vector2Int.down)
                         {
-                            offset = new Vector2Int(
-                                side,
-                                direction.y * distance
-                            );
+                            offset = new Vector2Int(side, direction.y * distance);
                         }
                         else
                         {
-                            offset = new Vector2Int(
-                                direction.x * distance,
-                                side
-                            );
+                            offset = new Vector2Int(direction.x * distance, side);
                         }
 
-                        AddValidTile(
-                            gridManager,
-                            tiles,
-                            origin + offset
-                        );
+                        AddValidTile(gridManager, tiles, origin + offset);
                     }
                 }
                 break;

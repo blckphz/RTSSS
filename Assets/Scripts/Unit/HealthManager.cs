@@ -296,10 +296,6 @@ public class HealthManager : MonoBehaviour
         int damage,
         AbilitySO.DamageType damageType)
     {
-        Debug.Log(
-            $"[PASSIVE DEBUG] {name}: Incoming damage = {damage}, " +
-            $"Type = {damageType}"
-        );
 
         if (damage <= 0 || IsDead())
         {
@@ -325,10 +321,6 @@ public class HealthManager : MonoBehaviour
         {
             int originalDamage = damage;
 
-            Debug.Log(
-                $"[PASSIVE DEBUG] {name}: PassiveManager found. " +
-                "Applying passive modifiers."
-            );
 
             damage = passiveManager.ModifyIncomingDamage(
                 damage,
@@ -379,10 +371,6 @@ public class HealthManager : MonoBehaviour
 
         health = Mathf.Max(0, health - damage);
 
-        Debug.Log(
-            $"[PASSIVE DEBUG] {name}: Final damage = {damage}. " +
-            $"Health: {oldHealth} -> {health}"
-        );
 
         if (IsCombinedDamageBatchActive())
         {

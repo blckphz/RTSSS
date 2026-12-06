@@ -179,11 +179,11 @@ public class tooltipManager : MonoBehaviour
         switch (damageType)
         {
             case AbilitySO.DamageType.Physical:
-                tooltipText.text = "Physical ATT";
+                tooltipText.text = "Physical";
                 break;
 
             case AbilitySO.DamageType.Magical:
-                tooltipText.text = "Magical ATT";
+                tooltipText.text = "Magical";
                 break;
 
             case AbilitySO.DamageType.Special:

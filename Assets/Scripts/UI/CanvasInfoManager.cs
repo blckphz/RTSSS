@@ -550,10 +550,6 @@ public class CanvasInfoManager : MonoBehaviour
         AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
         displayedAttackUnit = activeUnit;
 
-        textBuilder.AppendLine(
-            $"<link=\"character_name\"><color=white><u><b>{character.characterName}</b></u></color></link>");
-
-
         string teamColor = "white";
 
         if (activeUnit != null)
@@ -567,8 +563,32 @@ public class CanvasInfoManager : MonoBehaviour
             };
         }
 
+        // Get movement count for the character name.
+        string movementText = string.Empty;
+
+        if (showMovementActions && activeUnit != null)
+        {
+            UnitMoveBrain movementBrain = GetMovementBrain(activeUnit);
+
+            if (movementBrain != null)
+            {
+                int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
+                int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
+
+                Color movementColor = remaining > 0
+                    ? movementAvailableColor
+                    : movementUnavailableColor;
+
+                string movementColorHex =
+                    ColorUtility.ToHtmlStringRGB(movementColor);
+
+                movementText =
+                    $" <color=#{movementColorHex}>({remaining}/{total})</color>";
+            }
+        }
+
         textBuilder.AppendLine(
-            $"<link=\"character_name\"><color={teamColor}><u><b>{character.characterName}</b></u></color></link>");
+            $"<link=\"character_name\"><size=120%><color={teamColor}><b>{character.characterName}</b></color></size></link>{movementText}");
 
         if (IsStunned(activeUnit))
         {
@@ -582,11 +602,11 @@ public class CanvasInfoManager : MonoBehaviour
                 $"<color=#{ColorUtility.ToHtmlStringRGB(stealthColor)}><b>({stealthText})</b></color>");
         }
 
+        // Passives appear underneath the character name.
         AppendPassiveNames(activeUnit);
 
         textBuilder.AppendLine();
         textBuilder.AppendLine();
-
 
         List<AbilitySO> abilities = character.GetAbilities();
 
@@ -612,7 +632,6 @@ public class CanvasInfoManager : MonoBehaviour
 
                 if (!hasAvailableAbilities)
                 {
-                    textBuilder.AppendLine("<b>Abilities</b>\n");
                     hasAvailableAbilities = true;
                 }
 
@@ -685,7 +704,6 @@ public class CanvasInfoManager : MonoBehaviour
         if (!hasAvailableAbilities)
             textBuilder.Append("<b>No Available Abilities</b>\n");
 
-        AppendMovementActions(activeUnit);
         AppendConditions(activeUnit);
         AppendLobsterWaterStatus(activeUnit);
 
@@ -716,32 +734,6 @@ public class CanvasInfoManager : MonoBehaviour
             ?? unit.GetComponentInChildren<UnitMoveBrain>();
 
         return cachedMovementBrain;
-    }
-
-    private void AppendMovementActions(AttackUnit unit)
-    {
-        if (!showMovementActions || unit == null)
-            return;
-
-        UnitMoveBrain movementBrain = GetMovementBrain(unit);
-
-        if (movementBrain == null)
-            return;
-
-        int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
-        int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
-
-        Color displayColor = remaining > 0
-            ? movementAvailableColor
-            : movementUnavailableColor;
-
-        string colorHex = ColorUtility.ToHtmlStringRGB(displayColor);
-
-        textBuilder.AppendLine();
-        textBuilder.AppendLine("<b>Movement</b>");
-
-        textBuilder.AppendLine(
-            $"<color=#{colorHex}><b>Movement Actions: {remaining}/{total}</b></color>");
     }
 
     private void HandleMovementActionsChanged(UnitMoveBrain movementBrain)
@@ -908,7 +900,7 @@ public class CanvasInfoManager : MonoBehaviour
             if (passive == null)
                 continue;
 
-            textBuilder.Append(hasPassive ? ", " : " |  ");
+            textBuilder.Append(hasPassive ? ", " : " | ");
             hasPassive = true;
 
             textBuilder.Append(

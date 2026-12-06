@@ -281,12 +281,6 @@ public class ArrowProjectile : MonoBehaviour
             ? ability.GetDamageType()
             : AbilitySO.DamageType.Special;
 
-        Debug.Log(
-            $"[ArrowProjectile DEBUG] Sending {damage} " +
-            $"{damageType} damage to {target.name}",
-            target
-        );
-
         // Send typed damage so the target's passive resistance applies.
         health.TakeDamage(damage, damageType);
     }

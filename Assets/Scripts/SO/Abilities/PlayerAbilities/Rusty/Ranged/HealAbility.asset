@@ -13,13 +13,22 @@ MonoBehaviour:
   m_Name: HealAbility
   m_EditorClassIdentifier: Assembly-CSharp::HealAbilitySO
   abilityName: heal
+  abilityIcon: {fileID: 0}
   description: sdsd
+  damageType: 0
+  launchSFX: {fileID: 0}
+  abilitySlot: 0
+  timeRestriction: 0
+  NeedEnemy: 0
   damage: 10
   cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 1
   usesPerTurn: 1
   useDuration: 0.25
   targetType: 1
+  groundtype: 1
   range: 4
   minDistance: 0
   rangeShape: 0

@@ -247,6 +247,7 @@ GameObject:
   - component: {fileID: 4277256331865970164}
   - component: {fileID: 3515816567910904618}
   - component: {fileID: 8351422035230162662}
+  - component: {fileID: 245290908387099463}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -747,6 +748,20 @@ MonoBehaviour:
   frontSprite: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
   backSprite: {fileID: 21300000, guid: d3f5b9838e56e5e438e6bd4358884ec5, type: 3}
   aimCamera: {fileID: 0}
+--- !u!114 &245290908387099463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2305230657848179651}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44086fcdd80e50b4c816e06011bc264b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PassiveManager
+  passives:
+  - {fileID: 11400000, guid: f3b2a2c7e9b57874cbb2f6bb40a3999d, type: 2}
 --- !u!1 &3487603628489236066
 GameObject:
   m_ObjectHideFlags: 0

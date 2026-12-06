@@ -611,6 +611,7 @@ public class AttackUnit : MonoBehaviour
     // COMPLETE ABILITY
     // ============================================================
 
+
     private void CompleteAbilityUse(AbilitySO abilitySO)
     {
         if (abilitySO == null)
@@ -619,8 +620,18 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO.GetUsesPerTurn() > 0)
             ConsumeAbilityUse(abilitySO);
 
+        // Screen shake settings come from the activated ability.
+        if (abilitySO.ShouldShakeScreen())
+        {
+            ScreenShaker.ShakeScreen(
+                abilitySO.GetScreenShakeIntensity(),
+                abilitySO.GetScreenShakeDuration()
+            );
+        }
+
         OnAbilityUsed?.Invoke(this, abilitySO);
     }
+
 
     // ============================================================
     // ANIMATION EVENTS

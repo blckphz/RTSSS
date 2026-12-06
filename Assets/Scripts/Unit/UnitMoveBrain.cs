@@ -727,8 +727,8 @@ public class UnitMoveBrain : MonoBehaviour
     // ============================================================
 
     private IEnumerator ExecuteMoveRoutine(
-        List<Vector2Int> path,
-        int steps)
+     List<Vector2Int> path,
+     int steps)
     {
         if (path == null || path.Count < 2 || steps <= 0)
         {
@@ -755,80 +755,198 @@ public class UnitMoveBrain : MonoBehaviour
             path.Count - 1
         );
 
+        CharacterSO characterData = GetCharacterData();
+
+        bool isFlying =
+            characterData != null &&
+            characterData.unitType == UnitType.Flying;
+
         float duration = Mathf.Max(0f, moveDuration);
 
-        for (int i = 1; i <= actualSteps; i++)
+        Vector2Int originalTile = path[0];
+        Vector2Int finalTile = path[actualSteps];
+
+        if (isFlying)
         {
-            if (currentMovementSequence != movementSequence)
-                break;
+            UnitMoveBrainManager manager =
+                UnitMoveBrainManager.Instance;
 
-            Vector2Int fromTile = path[i - 1];
-            Vector2Int toTile = path[i];
-
-            Vector2Int direction = toTile - fromTile;
-
-            SetFacingDirection(direction);
-
-            if (animationController != null)
-                animationController.SetMovementDirection(direction);
-
-            bool started = gridManager.StartMoveUnit(
-                gameObject,
-                fromTile,
-                toTile
-            );
-
-            if (!started)
-                break;
-
-            BeginGridMove(gridManager, fromTile);
-
-            Vector3 startPosition =
-                gridManager.GridToWorldPosition(fromTile);
-
-            Vector3 endPosition =
-                gridManager.GridToWorldPosition(toTile);
-
-            float elapsed = 0f;
-
-            while (
-                elapsed < duration &&
-                currentMovementSequence == movementSequence
-            )
+            // Never finish a flight on an occupied enemy tile.
+            while (actualSteps > 0 &&
+                   !manager.CanLandAt(gameObject, finalTile))
             {
-                elapsed += Time.deltaTime;
+                actualSteps--;
 
-                float t = duration <= 0f
-                    ? 1f
-                    : Mathf.Clamp01(elapsed / duration);
+                finalTile = path[actualSteps];
+            }
 
-                transform.position = Vector3.Lerp(
-                    startPosition,
-                    endPosition,
-                    t
-                );
+            if (actualSteps <= 0)
+            {
+                StopWalkAnimation();
+                SetMovingState(false);
+                movementCoroutine = null;
+                yield break;
+            }
+
+            // Register only the final landing tile.
+            if (!gridManager.StartMoveUnit(
+                gameObject,
+                originalTile,
+                finalTile))
+            {
+                StopWalkAnimation();
+                SetMovingState(false);
+                movementCoroutine = null;
+                yield break;
+            }
+
+            BeginGridMove(gridManager, originalTile);
+
+            for (int i = 1; i <= actualSteps; i++)
+            {
+                if (currentMovementSequence != movementSequence)
+                    break;
+
+                Vector2Int fromTile = path[i - 1];
+                Vector2Int toTile = path[i];
+
+                Vector2Int direction = toTile - fromTile;
+
+                SetFacingDirection(direction);
+
+                if (animationController != null)
+                    animationController.SetMovementDirection(direction);
+
+                Vector3 startPosition =
+                    gridManager.GridToWorldPosition(fromTile);
+
+                Vector3 endPosition =
+                    gridManager.GridToWorldPosition(toTile);
+
+                float elapsed = 0f;
+
+                while (
+                    elapsed < duration &&
+                    currentMovementSequence == movementSequence
+                )
+                {
+                    elapsed += Time.deltaTime;
+
+                    float t = duration <= 0f
+                        ? 1f
+                        : Mathf.Clamp01(elapsed / duration);
+
+                    transform.position = Vector3.Lerp(
+                        startPosition,
+                        endPosition,
+                        t
+                    );
+
+                    yield return null;
+                }
+
+                if (currentMovementSequence != movementSequence)
+                    break;
+
+                transform.position = endPosition;
+
+                ConsumeSteps(1);
+
+                OnWalkParticleTile?.Invoke(endPosition);
 
                 yield return null;
             }
 
-            if (currentMovementSequence != movementSequence)
-                break;
+            if (currentMovementSequence == movementSequence)
+            {
+                transform.position =
+                    gridManager.GridToWorldPosition(finalTile);
 
-            transform.position = endPosition;
+                FinishGridMove(gridManager, finalTile);
 
-            FinishGridMove(gridManager, toTile);
+                if (tilePin != null)
+                    tilePin.SetTile(finalTile);
 
-            if (tilePin != null)
-                tilePin.SetTile(toTile);
+                if (attackUnit != null)
+                    attackUnit.SetLogicalGridPosition(finalTile);
+            }
+        }
+        else
+        {
+            // Original ground movement behavior.
+            for (int i = 1; i <= actualSteps; i++)
+            {
+                if (currentMovementSequence != movementSequence)
+                    break;
 
-            if (attackUnit != null)
-                attackUnit.SetLogicalGridPosition(toTile);
+                Vector2Int fromTile = path[i - 1];
+                Vector2Int toTile = path[i];
 
-            ConsumeSteps(1);
+                Vector2Int direction = toTile - fromTile;
 
-            OnWalkParticleTile?.Invoke(endPosition);
+                SetFacingDirection(direction);
 
-            yield return null;
+                if (animationController != null)
+                    animationController.SetMovementDirection(direction);
+
+                bool started = gridManager.StartMoveUnit(
+                    gameObject,
+                    fromTile,
+                    toTile
+                );
+
+                if (!started)
+                    break;
+
+                BeginGridMove(gridManager, fromTile);
+
+                Vector3 startPosition =
+                    gridManager.GridToWorldPosition(fromTile);
+
+                Vector3 endPosition =
+                    gridManager.GridToWorldPosition(toTile);
+
+                float elapsed = 0f;
+
+                while (
+                    elapsed < duration &&
+                    currentMovementSequence == movementSequence
+                )
+                {
+                    elapsed += Time.deltaTime;
+
+                    float t = duration <= 0f
+                        ? 1f
+                        : Mathf.Clamp01(elapsed / duration);
+
+                    transform.position = Vector3.Lerp(
+                        startPosition,
+                        endPosition,
+                        t
+                    );
+
+                    yield return null;
+                }
+
+                if (currentMovementSequence != movementSequence)
+                    break;
+
+                transform.position = endPosition;
+
+                FinishGridMove(gridManager, toTile);
+
+                if (tilePin != null)
+                    tilePin.SetTile(toTile);
+
+                if (attackUnit != null)
+                    attackUnit.SetLogicalGridPosition(toTile);
+
+                ConsumeSteps(1);
+
+                OnWalkParticleTile?.Invoke(endPosition);
+
+                yield return null;
+            }
         }
 
         StopWalkAnimation();

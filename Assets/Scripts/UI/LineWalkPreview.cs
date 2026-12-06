@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -29,33 +30,23 @@ public class LineWalkPreview : MonoBehaviour
 
     [Header("Movement Preview")]
 
-    [Tooltip(
-        "Only show the preview when a unit is currently selected."
-    )]
+    [Tooltip("Only show the preview when a unit is currently selected.")]
     [SerializeField]
     private bool requireSelectedUnit = true;
 
-    [Tooltip(
-        "Only show movement previews for Player units."
-    )]
+    [Tooltip("Only show movement previews for Player units.")]
     [SerializeField]
     private bool onlyShowForPlayerUnits = true;
 
-    [Tooltip(
-        "Hide the preview after the unit has consumed its movement."
-    )]
+    [Tooltip("Hide the preview after the unit has consumed its movement.")]
     [SerializeField]
     private bool hideWhenNoMovementRemaining = true;
 
-    [Tooltip(
-        "Hide the movement path while an ability is selected."
-    )]
+    [Tooltip("Hide the movement path while an ability is selected.")]
     [SerializeField]
     private bool hideWhenAbilitySelected = true;
 
-    [Tooltip(
-        "If the mouse is outside movement range, draw the path only up to the furthest reachable point."
-    )]
+    [Tooltip("If the mouse is outside movement range, draw the path only up to the furthest reachable point.")]
     [SerializeField]
     private bool clampPathToMoveRange = true;
 
@@ -66,9 +57,7 @@ public class LineWalkPreview : MonoBehaviour
 
     [Header("Range")]
 
-    [Tooltip(
-        "Use Manhattan movement range. Range forms a diamond around the unit."
-    )]
+    [Tooltip("Use Manhattan movement range. Range forms a diamond around the unit.")]
     [SerializeField]
     private bool useManhattanRange = true;
 
@@ -142,15 +131,6 @@ public class LineWalkPreview : MonoBehaviour
     // ROUND STATE
     // ============================================================
 
-    /*
-     * This is controlled by RoundManager.
-     *
-     * When true, the walk preview is completely disabled.
-     *
-     * This is necessary because simply disabling the LineRenderer
-     * from another script would not be enough. Update() could
-     * immediately call DrawPath() again on the next frame.
-     */
     private bool playerWalkPreviewDisabled;
 
 
@@ -162,26 +142,22 @@ public class LineWalkPreview : MonoBehaviour
     {
         if (lineRenderer == null)
         {
-            lineRenderer =
-                GetComponent<LineRenderer>();
+            lineRenderer = GetComponent<LineRenderer>();
         }
 
         if (previewCamera == null)
         {
-            previewCamera =
-                Camera.main;
+            previewCamera = Camera.main;
         }
 
         if (gridManager == null)
         {
-            gridManager =
-                FindFirstObjectByType<GridManager>();
+            gridManager = FindFirstObjectByType<GridManager>();
         }
 
         if (canvasInfoManager == null)
         {
-            canvasInfoManager =
-                FindFirstObjectByType<CanvasInfoManager>();
+            canvasInfoManager = FindFirstObjectByType<CanvasInfoManager>();
         }
 
         ConfigureLineRenderer();
@@ -218,8 +194,7 @@ public class LineWalkPreview : MonoBehaviour
         {
             if (canvasInfoManager == null)
             {
-                canvasInfoManager =
-                    FindFirstObjectByType<CanvasInfoManager>();
+                canvasInfoManager = FindFirstObjectByType<CanvasInfoManager>();
             }
 
             if (
@@ -228,7 +203,6 @@ public class LineWalkPreview : MonoBehaviour
             )
             {
                 HideLine();
-
                 return;
             }
         }
@@ -321,24 +295,13 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-        lineRenderer.useWorldSpace =
-            useWorldSpace;
+        lineRenderer.useWorldSpace = useWorldSpace;
 
-        // IMPORTANT:
-        // We intentionally do NOT set startWidth/endWidth here.
-        // Your Inspector values remain untouched.
-
-        lineRenderer.positionCount =
-            0;
-
-        lineRenderer.alignment =
-            LineAlignment.View;
-
-        lineRenderer.textureMode =
-            LineTextureMode.Stretch;
-
-        lineRenderer.enabled =
-            false;
+        // Inspector controls startWidth and endWidth.
+        lineRenderer.positionCount = 0;
+        lineRenderer.alignment = LineAlignment.View;
+        lineRenderer.textureMode = LineTextureMode.Stretch;
+        lineRenderer.enabled = false;
     }
 
 
@@ -356,14 +319,11 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-        currentSelectedUnit =
-            selected;
+        currentSelectedUnit = selected;
 
-        hasHoveredCell =
-            false;
+        hasHoveredCell = false;
 
         path.Clear();
-
         previewPath.Clear();
 
         HideLine();
@@ -380,9 +340,7 @@ public class LineWalkPreview : MonoBehaviour
             }
             else
             {
-                Debug.Log(
-                    "[LineWalkPreview] No selected unit."
-                );
+                Debug.Log("[LineWalkPreview] No selected unit.");
             }
         }
     }
@@ -402,17 +360,10 @@ public class LineWalkPreview : MonoBehaviour
 
         if (previewCamera == null)
         {
-            previewCamera =
-                Camera.main;
+            previewCamera = Camera.main;
         }
 
-        if (previewCamera == null)
-        {
-            HideLine();
-            return;
-        }
-
-        if (gridManager == null)
+        if (previewCamera == null || gridManager == null)
         {
             HideLine();
             return;
@@ -426,26 +377,22 @@ public class LineWalkPreview : MonoBehaviour
                 new Vector3(
                     mousePosition.x,
                     mousePosition.y,
-                    Mathf.Abs(
-                        previewCamera.transform.position.z
-                    )
+                    Mathf.Abs(previewCamera.transform.position.z)
                 )
             );
 
         Vector2Int hoveredCell =
-            gridManager.WorldToGridPosition(
-                worldPosition
-            );
+            gridManager.WorldToGridPosition(worldPosition);
 
 
         // --------------------------------------------------------
         // OUTSIDE GRID
         // --------------------------------------------------------
 
-        if (!gridManager.IsInsideGrid(
-                hoveredCell))
+        if (!gridManager.IsInsideGrid(hoveredCell))
         {
             HideLine();
+            hasHoveredCell = false;
             return;
         }
 
@@ -462,15 +409,10 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-        currentHoveredCell =
-            hoveredCell;
+        currentHoveredCell = hoveredCell;
+        hasHoveredCell = true;
 
-        hasHoveredCell =
-            true;
-
-        BuildPreview(
-            hoveredCell
-        );
+        BuildPreview(hoveredCell);
     }
 
 
@@ -478,9 +420,7 @@ public class LineWalkPreview : MonoBehaviour
     // BUILD PREVIEW
     // ============================================================
 
-    private void BuildPreview(
-        Vector2Int destination
-    )
+    private void BuildPreview(Vector2Int destination)
     {
         // --------------------------------------------------------
         // ENEMY TURN LOCK
@@ -520,13 +460,7 @@ public class LineWalkPreview : MonoBehaviour
         UnitMoveBrain moveBrain =
             currentSelectedUnit.GetComponent<UnitMoveBrain>();
 
-        if (moveBrain == null)
-        {
-            HideLine();
-            return;
-        }
-
-        if (!moveBrain.CanMoveThisTurn())
+        if (moveBrain == null || !moveBrain.CanMoveThisTurn())
         {
             HideLine();
             return;
@@ -536,9 +470,7 @@ public class LineWalkPreview : MonoBehaviour
             currentSelectedUnit.gameObject;
 
         Vector2Int start =
-            gridManager.GetUnitGridPosition(
-                selectedObject
-            );
+            gridManager.GetUnitGridPosition(selectedObject);
 
 
         // --------------------------------------------------------
@@ -556,8 +488,7 @@ public class LineWalkPreview : MonoBehaviour
         // INVALID CELL
         // --------------------------------------------------------
 
-        if (!gridManager.IsInsideGrid(
-                destination))
+        if (!gridManager.IsInsideGrid(destination))
         {
             HideLine();
             return;
@@ -568,8 +499,7 @@ public class LineWalkPreview : MonoBehaviour
         // OCCUPIED DESTINATION
         // --------------------------------------------------------
 
-        if (gridManager.IsCellOccupied(
-                destination))
+        if (gridManager.IsCellOccupied(destination))
         {
             HideLine();
             return;
@@ -580,8 +510,7 @@ public class LineWalkPreview : MonoBehaviour
         // GET MOVE RANGE
         // --------------------------------------------------------
 
-        int moveRange =
-            moveBrain.GetMoveRange();
+        int moveRange = moveBrain.GetMoveRange();
 
         if (moveRange <= 0)
         {
@@ -595,11 +524,7 @@ public class LineWalkPreview : MonoBehaviour
         // --------------------------------------------------------
 
         int manhattanDistance =
-            GetManhattanDistance(
-                start,
-                destination
-            );
-
+            GetManhattanDistance(start, destination);
 
         if (
             useManhattanRange &&
@@ -615,6 +540,16 @@ public class LineWalkPreview : MonoBehaviour
         // --------------------------------------------------------
         // FIND PATH
         // --------------------------------------------------------
+
+        // IMPORTANT:
+        // Clear the previous line before attempting a new path.
+        // This prevents an old reachable path remaining visible
+        // when the new destination is unreachable.
+
+        HideLine();
+
+        path.Clear();
+        previewPath.Clear();
 
         bool foundPath =
             FindPath(
@@ -643,46 +578,26 @@ public class LineWalkPreview : MonoBehaviour
 
         previewPath.Clear();
 
-
         int movementCostUsed = 0;
 
         previewPath.Add(start);
 
-
-        for (
-            int i = 1;
-            i < path.Count;
-            i++
-        )
+        for (int i = 1; i < path.Count; i++)
         {
-            Vector2Int previous =
-                path[i - 1];
-
-            Vector2Int current =
-                path[i];
+            Vector2Int previous = path[i - 1];
+            Vector2Int current = path[i];
 
             int stepCost =
-                GetMovementCost(
-                    previous,
-                    current
-                );
+                GetMovementCost(previous, current);
 
-            if (
-                movementCostUsed +
-                stepCost >
-                moveRange
-            )
+            if (movementCostUsed + stepCost > moveRange)
             {
                 break;
             }
 
-            movementCostUsed +=
-                stepCost;
+            movementCostUsed += stepCost;
 
-            previewPath.Add(
-                current
-            );
-
+            previewPath.Add(current);
 
             if (current == destination)
             {
@@ -719,9 +634,7 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-        DrawPath(
-            previewPath
-        );
+        DrawPath(previewPath);
     }
 
 
@@ -729,20 +642,10 @@ public class LineWalkPreview : MonoBehaviour
     // MOVEMENT COST
     // ============================================================
 
-    private int GetMovementCost(
-        Vector2Int from,
-        Vector2Int to
-    )
+    private int GetMovementCost(Vector2Int from, Vector2Int to)
     {
-        int dx =
-            Mathf.Abs(
-                to.x - from.x
-            );
-
-        int dy =
-            Mathf.Abs(
-                to.y - from.y
-            );
+        int dx = Mathf.Abs(to.x - from.x);
+        int dy = Mathf.Abs(to.y - from.y);
 
         if (dx == 1 && dy == 1)
         {
@@ -757,18 +660,11 @@ public class LineWalkPreview : MonoBehaviour
     // MANHATTAN DISTANCE
     // ============================================================
 
-    private int GetManhattanDistance(
-        Vector2Int a,
-        Vector2Int b
-    )
+    private int GetManhattanDistance(Vector2Int a, Vector2Int b)
     {
         return
-            Mathf.Abs(
-                a.x - b.x
-            ) +
-            Mathf.Abs(
-                a.y - b.y
-            );
+            Mathf.Abs(a.x - b.x) +
+            Mathf.Abs(a.y - b.y);
     }
 
 
@@ -790,27 +686,19 @@ public class LineWalkPreview : MonoBehaviour
         cameFrom.Clear();
         gScore.Clear();
 
-
         if (start == destination)
         {
             result.Add(start);
             return true;
         }
 
-
         openList.Add(start);
-
-        gScore[start] =
-            0;
-
+        gScore[start] = 0;
 
         while (openList.Count > 0)
         {
             Vector2Int current =
-                GetBestOpenNode(
-                    destination
-                );
-
+                GetBestOpenNode(destination);
 
             if (current == destination)
             {
@@ -823,41 +711,25 @@ public class LineWalkPreview : MonoBehaviour
                 return result.Count > 0;
             }
 
+            openList.Remove(current);
+            closedSet.Add(current);
 
-            openList.Remove(
-                current
-            );
-
-            closedSet.Add(
-                current
-            );
-
-
-            if (!gScore.TryGetValue(
-                    current,
-                    out int currentG
-                ))
+            if (!gScore.TryGetValue(current, out int currentG))
             {
                 continue;
             }
 
-
             foreach (
                 Vector2Int neighbour
-                in GetNeighbours(
-                    current,
-                    unit
-                )
+                in GetNeighbours(current, unit)
             )
             {
-                if (closedSet.Contains(
-                        neighbour))
+                if (closedSet.Contains(neighbour))
                 {
                     continue;
                 }
 
-                if (!gridManager.IsInsideGrid(
-                        neighbour))
+                if (!gridManager.IsInsideGrid(neighbour))
                 {
                     continue;
                 }
@@ -869,9 +741,7 @@ public class LineWalkPreview : MonoBehaviour
 
                 if (
                     neighbour != destination &&
-                    gridManager.IsCellOccupied(
-                        neighbour
-                    )
+                    gridManager.IsCellOccupied(neighbour)
                 )
                 {
                     continue;
@@ -883,42 +753,26 @@ public class LineWalkPreview : MonoBehaviour
                 // ------------------------------------------------
 
                 int movementCost =
-                    GetMovementCost(
-                        current,
-                        neighbour
-                    );
+                    GetMovementCost(current, neighbour);
 
                 int tentativeG =
-                    currentG +
-                    movementCost;
-
+                    currentG + movementCost;
 
                 if (
-                    !gScore.TryGetValue(
-                        neighbour,
-                        out int existingG
-                    ) ||
+                    !gScore.TryGetValue(neighbour, out int existingG) ||
                     tentativeG < existingG
                 )
                 {
-                    cameFrom[neighbour] =
-                        current;
+                    cameFrom[neighbour] = current;
+                    gScore[neighbour] = tentativeG;
 
-                    gScore[neighbour] =
-                        tentativeG;
-
-
-                    if (!openList.Contains(
-                            neighbour))
+                    if (!openList.Contains(neighbour))
                     {
-                        openList.Add(
-                            neighbour
-                        );
+                        openList.Add(neighbour);
                     }
                 }
             }
         }
-
 
         return false;
     }
@@ -928,46 +782,26 @@ public class LineWalkPreview : MonoBehaviour
     // BEST OPEN NODE
     // ============================================================
 
-    private Vector2Int GetBestOpenNode(
-        Vector2Int destination
-    )
+    private Vector2Int GetBestOpenNode(Vector2Int destination)
     {
-        Vector2Int best =
-            openList[0];
+        Vector2Int best = openList[0];
 
         int bestScore =
-            GetFScore(
-                best,
-                destination
-            );
+            GetFScore(best, destination);
 
-
-        for (
-            int i = 1;
-            i < openList.Count;
-            i++
-        )
+        for (int i = 1; i < openList.Count; i++)
         {
-            Vector2Int candidate =
-                openList[i];
+            Vector2Int candidate = openList[i];
 
             int candidateScore =
-                GetFScore(
-                    candidate,
-                    destination
-                );
-
+                GetFScore(candidate, destination);
 
             if (candidateScore < bestScore)
             {
-                best =
-                    candidate;
-
-                bestScore =
-                    candidateScore;
+                best = candidate;
+                bestScore = candidateScore;
             }
         }
-
 
         return best;
     }
@@ -977,26 +811,15 @@ public class LineWalkPreview : MonoBehaviour
     // F SCORE
     // ============================================================
 
-    private int GetFScore(
-        Vector2Int position,
-        Vector2Int destination
-    )
+    private int GetFScore(Vector2Int position, Vector2Int destination)
     {
         int g =
-            gScore.TryGetValue(
-                position,
-                out int value
-            )
+            gScore.TryGetValue(position, out int value)
                 ? value
                 : int.MaxValue;
 
-
         int h =
-            GetManhattanDistance(
-                position,
-                destination
-            );
-
+            GetManhattanDistance(position, destination);
 
         return g + h;
     }
@@ -1018,9 +841,7 @@ public class LineWalkPreview : MonoBehaviour
 
         bool diagonal =
             moveBrain != null &&
-            CanWalkDiagonally(
-                moveBrain
-            );
+            CanWalkDiagonally(moveBrain);
 
 
         // ========================================================
@@ -1035,20 +856,11 @@ public class LineWalkPreview : MonoBehaviour
             Vector2Int.right
         };
 
-
-        for (
-            int i = 0;
-            i < cardinal.Length;
-            i++
-        )
+        for (int i = 0; i < cardinal.Length; i++)
         {
-            Vector2Int next =
-                current +
-                cardinal[i];
+            Vector2Int next = current + cardinal[i];
 
-
-            if (gridManager.IsInsideGrid(
-                    next))
+            if (gridManager.IsInsideGrid(next))
             {
                 yield return next;
             }
@@ -1064,7 +876,6 @@ public class LineWalkPreview : MonoBehaviour
             yield break;
         }
 
-
         Vector2Int[] diagonals =
         {
             new Vector2Int(1, 1),
@@ -1073,23 +884,13 @@ public class LineWalkPreview : MonoBehaviour
             new Vector2Int(-1, -1)
         };
 
-
-        for (
-            int i = 0;
-            i < diagonals.Length;
-            i++
-        )
+        for (int i = 0; i < diagonals.Length; i++)
         {
-            Vector2Int direction =
-                diagonals[i];
+            Vector2Int direction = diagonals[i];
 
-            Vector2Int next =
-                current +
-                direction;
+            Vector2Int next = current + direction;
 
-
-            if (!gridManager.IsInsideGrid(
-                    next))
+            if (!gridManager.IsInsideGrid(next))
             {
                 continue;
             }
@@ -1100,32 +901,18 @@ public class LineWalkPreview : MonoBehaviour
             // ----------------------------------------------------
 
             Vector2Int horizontal =
-                current +
-                new Vector2Int(
-                    direction.x,
-                    0
-                );
+                current + new Vector2Int(direction.x, 0);
 
             Vector2Int vertical =
-                current +
-                new Vector2Int(
-                    0,
-                    direction.y
-                );
-
+                current + new Vector2Int(0, direction.y);
 
             if (
-                gridManager.IsCellOccupied(
-                    horizontal
-                ) ||
-                gridManager.IsCellOccupied(
-                    vertical
-                )
+                gridManager.IsCellOccupied(horizontal) ||
+                gridManager.IsCellOccupied(vertical)
             )
             {
                 continue;
             }
-
 
             yield return next;
         }
@@ -1136,15 +923,12 @@ public class LineWalkPreview : MonoBehaviour
     // DIAGONAL MOVEMENT
     // ============================================================
 
-    private bool CanWalkDiagonally(
-        UnitMoveBrain moveBrain
-    )
+    private bool CanWalkDiagonally(UnitMoveBrain moveBrain)
     {
         if (moveBrain == null)
         {
             return false;
         }
-
 
         AttackUnit attackUnit =
             moveBrain.GetAttackUnit();
@@ -1154,10 +938,8 @@ public class LineWalkPreview : MonoBehaviour
             return false;
         }
 
-
         CharacterSO characterData =
             attackUnit.GetCharacterData();
-
 
         return
             characterData != null &&
@@ -1177,37 +959,21 @@ public class LineWalkPreview : MonoBehaviour
     {
         result.Clear();
 
+        Vector2Int current = destination;
 
-        Vector2Int current =
-            destination;
-
-
-        result.Add(
-            current
-        );
-
+        result.Add(current);
 
         while (current != start)
         {
-            if (!cameFrom.TryGetValue(
-                    current,
-                    out Vector2Int previous
-                ))
+            if (!cameFrom.TryGetValue(current, out Vector2Int previous))
             {
                 result.Clear();
                 return;
             }
 
-
-            current =
-                previous;
-
-
-            result.Add(
-                current
-            );
+            current = previous;
+            result.Add(current);
         }
-
 
         result.Reverse();
     }
@@ -1217,22 +983,13 @@ public class LineWalkPreview : MonoBehaviour
     // DRAW PATH
     // ============================================================
 
-    private void DrawPath(
-        List<Vector2Int> pathToDraw
-    )
+    private void DrawPath(List<Vector2Int> pathToDraw)
     {
-        /*
-         * Safety check.
-         *
-         * Even if something calls DrawPath() directly while the
-         * enemy turn is active, do not allow the line to appear.
-         */
         if (playerWalkPreviewDisabled)
         {
             HideLine();
             return;
         }
-
 
         if (
             lineRenderer == null ||
@@ -1244,37 +1001,19 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
+        lineRenderer.positionCount = pathToDraw.Count;
 
-        lineRenderer.positionCount =
-            pathToDraw.Count;
-
-
-        for (
-            int i = 0;
-            i < pathToDraw.Count;
-            i++
-        )
+        for (int i = 0; i < pathToDraw.Count; i++)
         {
             Vector3 position =
-                gridManager.GridToWorldPosition(
-                    pathToDraw[i]
-                );
+                gridManager.GridToWorldPosition(pathToDraw[i]);
 
+            position.z = lineHeight;
 
-            position.z =
-                lineHeight;
-
-
-            lineRenderer.SetPosition(
-                i,
-                position
-            );
+            lineRenderer.SetPosition(i, position);
         }
 
-
-        lineRenderer.enabled =
-            true;
-
+        lineRenderer.enabled = true;
 
         if (debugPreview)
         {
@@ -1301,16 +1040,13 @@ public class LineWalkPreview : MonoBehaviour
             return 0;
         }
 
-
         UnitMoveBrain moveBrain =
             currentSelectedUnit.GetComponent<UnitMoveBrain>();
-
 
         if (moveBrain == null)
         {
             return 0;
         }
-
 
         return moveBrain.GetMoveRange();
     }
@@ -1327,12 +1063,8 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-
-        lineRenderer.positionCount =
-            0;
-
-        lineRenderer.enabled =
-            false;
+        lineRenderer.positionCount = 0;
+        lineRenderer.enabled = false;
     }
 
 
@@ -1342,11 +1074,9 @@ public class LineWalkPreview : MonoBehaviour
 
     public void ClearPreview()
     {
-        hasHoveredCell =
-            false;
+        hasHoveredCell = false;
 
         path.Clear();
-
         previewPath.Clear();
 
         HideLine();
@@ -1373,11 +1103,9 @@ public class LineWalkPreview : MonoBehaviour
     // ROUND STATE API
     // ============================================================
 
-    public void SetPlayerWalkPreviewDisabled(
-        bool disabled)
+    public void SetPlayerWalkPreviewDisabled(bool disabled)
     {
-        playerWalkPreviewDisabled =
-            disabled;
+        playerWalkPreviewDisabled = disabled;
 
         if (disabled)
         {

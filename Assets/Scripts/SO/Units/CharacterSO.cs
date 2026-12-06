@@ -2,6 +2,12 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum UnitType
+{
+    Normal,
+    Flying
+}
+
 [CreateAssetMenu(fileName = "NewCharacter", menuName = "Characters/Character")]
 public class CharacterSO : ScriptableObject, ICharacterHolder
 {
@@ -19,6 +25,9 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     public int maxHealth = 100;
     public int moveRange;
     public bool canwalkdiagonally;
+
+    [Header("Unit Type")]
+    public UnitType unitType = UnitType.Normal;
 
     [Header("Grid Footprint")]
     [Tooltip("Enemy footprint width/depth in grid tiles. 1 = 1x1, 3 = 3x3. Player characters and allies always use 1x1.")]
@@ -39,6 +48,7 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
         if (isPlayerCharacter || team == Team.Player ||
             string.Equals(team.ToString(), "Ally", StringComparison.OrdinalIgnoreCase))
             return 1;
+
         return Mathf.Max(1, enemyFootprintSize);
     }
 
@@ -49,15 +59,19 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
 
     public UpgradeSO GetUpgrade(int index)
     {
-        if (upgrades == null || index < 0 || index >= upgrades.Length) return null;
+        if (upgrades == null || index < 0 || index >= upgrades.Length)
+            return null;
+
         return upgrades[index];
     }
 
     public T GetAbility<T>() where T : AbilitySO
     {
         if (abilities == null) return null;
+
         for (int i = 0; i < abilities.Count; i++)
             if (abilities[i] is T ability) return ability;
+
         return null;
     }
 }

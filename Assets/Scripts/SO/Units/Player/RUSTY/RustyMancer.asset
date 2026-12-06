@@ -21,6 +21,7 @@ MonoBehaviour:
   maxHealth: 100
   moveRange: 4
   canwalkdiagonally: 0
+  unitType: 0
   enemyFootprintSize: 1
   abilities:
   - {fileID: 11400000, guid: ef07fb65b86de7448930e443cf24632c, type: 2}
