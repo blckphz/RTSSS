@@ -44,7 +44,6 @@ public class CardUI :
     private bool hovering;
     private bool validPlacement;
 
-
     // =====================================================
     // UNITY
     // =====================================================
@@ -62,7 +61,6 @@ public class CardUI :
 
         originalScale = transform.localScale;
     }
-
 
     // =====================================================
     // SETUP
@@ -119,7 +117,6 @@ public class CardUI :
         UpdateHandPosition();
     }
 
-
     // =====================================================
     // HAND POSITION
     // =====================================================
@@ -136,7 +133,6 @@ public class CardUI :
     {
         return originalAnchoredPosition;
     }
-
 
     // =====================================================
     // POINTER HOVER
@@ -161,7 +157,6 @@ public class CardUI :
 
         transform.localScale = originalScale;
     }
-
 
     // =====================================================
     // BEGIN DRAG
@@ -190,7 +185,6 @@ public class CardUI :
         UpdateGhost(eventData.position);
     }
 
-
     // =====================================================
     // DRAG
     // =====================================================
@@ -204,7 +198,6 @@ public class CardUI :
 
         UpdateGhost(eventData.position);
     }
-
 
     // =====================================================
     // END DRAG
@@ -237,7 +230,6 @@ public class CardUI :
         validPlacement = false;
     }
 
-
     // =====================================================
     // CAN START DRAG
     // =====================================================
@@ -266,7 +258,6 @@ public class CardUI :
         return true;
     }
 
-
     // =====================================================
     // SAVE CARD POSITION
     // =====================================================
@@ -280,7 +271,6 @@ public class CardUI :
 
         originalParent = transform.parent;
     }
-
 
     // =====================================================
     // FOLLOW MOUSE
@@ -317,7 +307,6 @@ public class CardUI :
         }
     }
 
-
     // =====================================================
     // CREATE GHOST
     // =====================================================
@@ -343,7 +332,6 @@ public class CardUI :
 
         ghostObject.SetActive(true);
     }
-
 
     // =====================================================
     // APPLY CHARACTER ICON TO GHOST
@@ -379,7 +367,6 @@ public class CardUI :
             spriteRenderer.color = Color.white;
         }
     }
-
 
     // =====================================================
     // DISABLE GHOST BEHAVIOUR
@@ -420,7 +407,6 @@ public class CardUI :
                 graphic.raycastTarget = false;
         }
     }
-
 
     // =====================================================
     // UPDATE GHOST
@@ -475,7 +461,6 @@ public class CardUI :
             !gridManager.IsCellOccupied(currentGridPosition);
     }
 
-
     // =====================================================
     // INVALID PLACEMENT
     // =====================================================
@@ -488,6 +473,32 @@ public class CardUI :
             highlightManager.ClearPlacementTile();
     }
 
+    // =====================================================
+    // INITIALIZE UNIT PASSIVES
+    // =====================================================
+
+    private void InitializeUnitPassives(GameObject unit)
+    {
+        if (unit == null || character == null)
+            return;
+
+        PassiveManager passiveManager =
+            unit.GetComponent<PassiveManager>();
+
+        if (passiveManager == null)
+        {
+            Debug.LogWarning(
+                $"[CardUI] PassiveManager missing on {unit.name}.",
+                unit
+            );
+
+            return;
+        }
+
+        passiveManager.InitializePassives(
+            character.GetPassives()
+        );
+    }
 
     // =====================================================
     // PLACE CARD
@@ -558,6 +569,10 @@ public class CardUI :
             unitData = placedObject.AddComponent<UnitData>();
 
         unitData.Initialize(character);
+
+        // INITIALIZE PASSIVES
+
+        InitializeUnitPassives(placedObject);
 
         // HEALTH
 
@@ -677,7 +692,6 @@ public class CardUI :
         return true;
     }
 
-
     // =====================================================
     // RETURN CARD TO HAND
     // =====================================================
@@ -713,7 +727,6 @@ public class CardUI :
         }
     }
 
-
     // =====================================================
     // DESTROY GHOST
     // =====================================================
@@ -727,7 +740,6 @@ public class CardUI :
 
         ghostObject = null;
     }
-
 
     // =====================================================
     // GETTERS

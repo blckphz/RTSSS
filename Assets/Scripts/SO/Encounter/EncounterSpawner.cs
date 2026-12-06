@@ -390,6 +390,7 @@ public class EncounterSpawner : MonoBehaviour
             return true;
 
         float minimumDistance = Mathf.Max(1, minimumBushSpacing);
+
         float minimumDistanceSquared =
             minimumDistance * minimumDistance;
 
@@ -438,6 +439,35 @@ public class EncounterSpawner : MonoBehaviour
     }
 
     // =========================================================
+    // INITIALIZE UNIT PASSIVES
+    // =========================================================
+
+    private void InitializeUnitPassives(
+        GameObject unit,
+        CharacterSO character)
+    {
+        if (unit == null)
+            return;
+
+        PassiveManager passiveManager =
+            unit.GetComponent<PassiveManager>();
+
+        if (passiveManager == null)
+        {
+            Debug.LogWarning(
+                $"[{unit.name}] PassiveManager is missing.",
+                unit
+            );
+
+            return;
+        }
+
+        passiveManager.InitializePassives(
+            character != null ? character.GetPassives() : null
+        );
+    }
+
+    // =========================================================
     // SPAWN UNIT AT SPECIFIC GRID POSITION
     // =========================================================
 
@@ -473,6 +503,9 @@ public class EncounterSpawner : MonoBehaviour
             unitData = unit.AddComponent<UnitData>();
 
         unitData.Initialize(character);
+
+        // INITIALIZE PASSIVES
+        InitializeUnitPassives(unit, character);
 
         EncounterUnit encounterUnit =
             unit.GetComponent<EncounterUnit>();

@@ -761,7 +761,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PassiveManager
   passives:
-  - {fileID: 11400000, guid: f3b2a2c7e9b57874cbb2f6bb40a3999d, type: 2}
+  - {fileID: 0}
 --- !u!1 &3487603628489236066
 GameObject:
   m_ObjectHideFlags: 0
