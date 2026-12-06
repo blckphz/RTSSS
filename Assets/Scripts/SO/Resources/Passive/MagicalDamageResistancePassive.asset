@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DMGResistancePassiveSO
   passiveName: Wonder Guard
   passiveIcon: {fileID: 0}
-  description: Decreases Magaica Damage Intake
+  description: 
   resistedDamageType: 1
   resistancePercent: 50.4

@@ -563,7 +563,6 @@ public class CanvasInfoManager : MonoBehaviour
             };
         }
 
-        // Get movement count for the character name.
         string movementText = string.Empty;
 
         if (showMovementActions && activeUnit != null)
@@ -582,8 +581,7 @@ public class CanvasInfoManager : MonoBehaviour
                 string movementColorHex =
                     ColorUtility.ToHtmlStringRGB(movementColor);
 
-                movementText =
-                    $" <color=#{movementColorHex}>({remaining}/{total})</color>";
+                movementText = $" ({remaining}/{total})";
             }
         }
 
@@ -602,7 +600,6 @@ public class CanvasInfoManager : MonoBehaviour
                 $"<color=#{ColorUtility.ToHtmlStringRGB(stealthColor)}><b>({stealthText})</b></color>");
         }
 
-        // Passives appear underneath the character name.
         AppendPassiveNames(activeUnit);
 
         textBuilder.AppendLine();
@@ -630,10 +627,7 @@ public class CanvasInfoManager : MonoBehaviour
                 if (ability == null || !ability.CanUseDuringCurrentTime())
                     continue;
 
-                if (!hasAvailableAbilities)
-                {
-                    hasAvailableAbilities = true;
-                }
+                hasAvailableAbilities = true;
 
                 string selectedText = string.Empty;
 
@@ -669,9 +663,12 @@ public class CanvasInfoManager : MonoBehaviour
                         ? activeUnit.GetEffectiveRange(ability)
                         : ability.GetRange();
 
+                    float critChance = ability.GetCriticalChance();
+
+                    // Both the label AND the number are hoverable.
                     textBuilder.AppendLine(
-                        $"<link=\"damage_{i}\">Damage</link>: {damage} | Range: {range} | " +
-                        $"<link=\"status_crit_{i}\">Crit</link>: {ability.GetCriticalChance():0.#}%");
+                        $"<link=\"damage_{i}\">Damage: {damage}</link> | Range: {range} | " +
+                        $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
                 }
 
                 AppendSpecialAbilityInfo(ability, activeUnit);
@@ -880,6 +877,10 @@ public class CanvasInfoManager : MonoBehaviour
             ?? unit.GetComponentInChildren<PassiveManager>();
     }
 
+    // ============================================================
+    // PASSIVE NAMES - NO LEADING SEPARATOR
+    // ============================================================
+
     private void AppendPassiveNames(AttackUnit unit)
     {
         if (!showPassiveNames || unit == null)
@@ -900,7 +901,9 @@ public class CanvasInfoManager : MonoBehaviour
             if (passive == null)
                 continue;
 
-            textBuilder.Append(hasPassive ? ", " : " | ");
+            if (hasPassive)
+                textBuilder.Append(", ");
+
             hasPassive = true;
 
             textBuilder.Append(
@@ -1088,6 +1091,10 @@ public class CanvasInfoManager : MonoBehaviour
             TriggerIconPop();
     }
 
+    // ============================================================
+    // HOVER DETECTION
+    // ============================================================
+
     private void CheckAbilityHover()
     {
         if (infoText == null ||
@@ -1122,6 +1129,29 @@ public class CanvasInfoManager : MonoBehaviour
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
+        // ENEMY NAME - DAY/NIGHT TOOLTIP
+        if (linkId == "character_name")
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                if (displayedAttackUnit != null &&
+                    displayedAttackUnit.GetTeam() == Team.Enemy)
+                {
+                    tooltipManager?.ShowDayNightTooltip(displayedAttackUnit);
+                }
+                else
+                {
+                    HideStatusTooltip();
+                }
+            }
+
+            return;
+        }
+
+        // PASSIVE TOOLTIP
         if (linkId.StartsWith("passive_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1159,6 +1189,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
+        // DAMAGE TOOLTIP - LABEL AND NUMBER
         if (linkId.StartsWith("damage_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1185,6 +1216,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
+        // STATUS TOOLTIP - CRIT LABEL AND NUMBER
         if (linkId.StartsWith("status_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1196,6 +1228,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
+        // ABILITY HOVER
         if (linkId.StartsWith("ability_"))
         {
             HideStatusTooltip();

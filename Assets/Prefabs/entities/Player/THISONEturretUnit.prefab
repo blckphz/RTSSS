@@ -320,7 +320,7 @@ MonoBehaviour:
   useDirectionalEnemyAttackAnimation: 0
   attackAnimatorLayerName: attackLayer
   playerLocked: 0
-  dayNightType: 2
+  dayNightType: 0
   dayDamageBonus: 0
   nightDamageBonus: 0
   dayMoveRangeBonus: 0

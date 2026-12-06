@@ -18,8 +18,10 @@ public abstract class PassiveSO : ScriptableObject
         return string.Empty;
     }
 
-    public abstract int ModifyIncomingDamage(
+    public virtual int ModifyIncomingDamage(
         int damage,
-        AbilitySO.DamageType damageType
-    );
+        AbilitySO.DamageType damageType)
+    {
+        return damage;
+    }
 }

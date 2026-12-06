@@ -122111,7 +122111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1244.02, y: 1179.1211}
+  m_AnchoredPosition: {x: -1244.02, y: 1179.1217}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -124759,7 +124759,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 3.8636363
+  orthographic size: 12.272727
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -127445,6 +127445,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScreenShaker
   cinemachineCamera: {fileID: 786705236}
   debugShakeCalls: 1
+  showFullStackTrace: 0
 --- !u!114 &786705241
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -128328,7 +128329,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.0000007180171
+  m_Value: -0.0000014360342
   m_Size: 0.5947794
   m_NumberOfSteps: 0
   m_OnValueChanged:

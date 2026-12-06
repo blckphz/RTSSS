@@ -165,6 +165,72 @@ public class tooltipManager : MonoBehaviour
     }
 
     // =========================================================
+    // DAY / NIGHT TOOLTIP
+    // =========================================================
+
+    public void ShowDayNightTooltip(AttackUnit unit)
+    {
+        if (tooltipText == null || unit == null)
+            return;
+
+        ShowTooltipObject();
+
+        AttackUnit.DayNightType type = unit.GetDayNightType();
+
+        int damageBonus = unit.GetCurrentDayNightDamageBonus();
+        int moveBonus = unit.GetCurrentDayNightMoveRangeBonus();
+
+        DayNightManager dayNightManager =
+            FindFirstObjectByType<DayNightManager>();
+
+        bool isDay = dayNightManager != null && dayNightManager.IsDay();
+
+        StringBuilder builder = new StringBuilder();
+
+        builder.AppendLine("<b> Day/Night Bonus</b>");
+
+
+
+        switch (type)
+        {
+            case AttackUnit.DayNightType.DayType:
+
+                builder.AppendLine();
+
+                builder.AppendLine(
+                    $"Damage Bonus: {(damageBonus >= 0 ? "+" : "")}{damageBonus}");
+
+                builder.AppendLine(
+                    $"Movement Bonus: {(moveBonus >= 0 ? "+" : "")}{moveBonus}");
+
+
+                break;
+
+            case AttackUnit.DayNightType.NightType:
+
+                builder.AppendLine();
+
+                builder.AppendLine(
+                    $"Damage Bonus: {(damageBonus >= 0 ? "+" : "")}{damageBonus}");
+
+                builder.AppendLine(
+                    $"Movement Bonus: {(moveBonus >= 0 ? "+" : "")}{moveBonus}");
+
+
+                break;
+
+            case AttackUnit.DayNightType.NeutralType:
+
+
+                break;
+        }
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+    }
+
+    // =========================================================
     // DAMAGE TYPE TOOLTIP
     // =========================================================
 

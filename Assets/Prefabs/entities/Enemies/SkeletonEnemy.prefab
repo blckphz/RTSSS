@@ -1073,6 +1073,7 @@ MonoBehaviour:
   passives:
   - {fileID: 11400000, guid: f3b2a2c7e9b57874cbb2f6bb40a3999d, type: 2}
   - {fileID: 11400000, guid: c5146b601640c6345be4b59009b33e88, type: 2}
+  - {fileID: 11400000, guid: 528c496c124d3e24dac0ac86031efe91, type: 2}
 --- !u!1 &6813290244355957228
 GameObject:
   m_ObjectHideFlags: 0

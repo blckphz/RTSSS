@@ -14,6 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DMGResistancePassiveSO
   passiveName: Thick Shell
   passiveIcon: {fileID: 4130640169021434097, guid: aadb2cbdb21f4954cb2e640f28d3d5fd, type: 3}
-  description: Decreases Physical Damage Intake
+  description: 
   resistedDamageType: 0
   resistancePercent: 14.3
