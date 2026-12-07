@@ -263,26 +263,52 @@ public class tooltipManager : MonoBehaviour
     // POINTER DETECTION
     // ---------------------------------------------------------
 
-    public bool IsPointerOverTooltip1()
+    // ---------------------------------------------------------
+    // POINTER DETECTION - PERK LIST ONLY
+    // ---------------------------------------------------------
+
+    public bool IsPointerOverPerkListTooltip()
     {
+        // Never freeze for status, damage, artifact, or other tooltips.
         if (!isShowing ||
+            !isShowingPassiveList ||
             tooltipObject == null ||
             !tooltipObject.activeInHierarchy ||
             Mouse.current == null)
+        {
             return false;
+        }
 
-        RectTransform rect =
-            tooltipObject.GetComponent<RectTransform>();
+        Vector2 mousePosition = Mouse.current.position.ReadValue();
+        Camera eventCamera = GetEventCamera();
 
-        if (rect == null)
-            return false;
+        // Check the first visible background.
+        bool overBackground1 =
+            IsPointerInsideBackground(tooltipBackground, mousePosition, eventCamera);
 
-        return RectTransformUtility.RectangleContainsScreenPoint(
-            rect,
-            Mouse.current.position.ReadValue(),
-            GetEventCamera());
+        // Check the second visible background too, if assigned.
+        bool overBackground2 =
+            IsPointerInsideBackground(tooltipBackground2, mousePosition, eventCamera);
+
+        return overBackground1 || overBackground2;
     }
 
+    private bool IsPointerInsideBackground(
+        RectTransform background,
+        Vector2 mousePosition,
+        Camera eventCamera)
+    {
+        if (background == null ||
+            !background.gameObject.activeInHierarchy)
+        {
+            return false;
+        }
+
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            background,
+            mousePosition,
+            eventCamera);
+    }
     private Camera GetEventCamera()
     {
         if (canvas == null)

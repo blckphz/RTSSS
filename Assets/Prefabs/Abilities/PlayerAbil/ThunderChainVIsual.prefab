@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 1446322783192841993}
   - component: {fileID: 7062547309988503444}
   m_Layer: 0
-  m_Name: ThunderVIsual
+  m_Name: ThunderChainVIsual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

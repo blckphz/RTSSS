@@ -86,26 +86,17 @@ public class ChainLightningProjectile : MonoBehaviour
 
         this.chainTargets =
             chainTargets != null
-                ? new List<GameObject>(
-                    chainTargets
-                )
+                ? new List<GameObject>(chainTargets)
                 : new List<GameObject>();
 
         this.speed = speed;
-
         this.damage = damage;
 
-        this.stunPercentage =
-            stunPercentage;
-
-        this.stunDuration =
-            stunDuration;
+        this.stunPercentage = stunPercentage;
+        this.stunDuration = stunDuration;
 
         this.turretCharges =
-            Mathf.Max(
-                1,
-                turretCharges
-            );
+            Mathf.Max(1, turretCharges);
 
         currentTargetIndex = 0;
 
@@ -125,16 +116,14 @@ public class ChainLightningProjectile : MonoBehaviour
             return;
         }
 
-        elapsedTime +=
-            Time.deltaTime;
+        elapsedTime += Time.deltaTime;
 
         float t =
             travelTime > 0f
                 ? elapsedTime / travelTime
                 : 1f;
 
-        t =
-            Mathf.Clamp01(t);
+        t = Mathf.Clamp01(t);
 
         transform.position =
             Vector3.Lerp(
@@ -158,41 +147,26 @@ public class ChainLightningProjectile : MonoBehaviour
     {
         currentTarget = null;
 
-        while (
-            currentTargetIndex <
-            chainTargets.Count
-        )
+        while (currentTargetIndex < chainTargets.Count)
         {
             GameObject candidate =
-                chainTargets[
-                    currentTargetIndex
-                ];
+                chainTargets[currentTargetIndex];
 
             currentTargetIndex++;
 
             if (candidate == null)
-            {
                 continue;
-            }
 
             if (!candidate.activeInHierarchy)
-            {
                 continue;
-            }
 
             AttackUnit attackUnit =
                 candidate.GetComponent<AttackUnit>();
 
-            if (
-                attackUnit != null &&
-                attackUnit.IsDead()
-            )
-            {
+            if (attackUnit != null && attackUnit.IsDead())
                 continue;
-            }
 
-            currentTarget =
-                candidate;
+            currentTarget = candidate;
 
             break;
         }
@@ -207,8 +181,7 @@ public class ChainLightningProjectile : MonoBehaviour
         // START POSITION
         // ========================================================
 
-        startPosition =
-            transform.position;
+        startPosition = transform.position;
 
 
         // ========================================================
@@ -216,14 +189,11 @@ public class ChainLightningProjectile : MonoBehaviour
         // ========================================================
 
         Transform visualTarget =
-            FindTargetPoint(
-                currentTarget
-            );
+            FindTargetPoint(currentTarget);
 
         if (visualTarget != null)
         {
-            targetPosition =
-                visualTarget.position;
+            targetPosition = visualTarget.position;
         }
         else
         {
@@ -259,37 +229,22 @@ public class ChainLightningProjectile : MonoBehaviour
     // FIND TARGET POINT
     // ============================================================
 
-    private Transform FindTargetPoint(
-        GameObject target)
+    private Transform FindTargetPoint(GameObject target)
     {
         if (target == null)
-        {
             return null;
-        }
 
         Transform[] children =
-            target.GetComponentsInChildren<Transform>(
-                true
-            );
+            target.GetComponentsInChildren<Transform>(true);
 
-        for (
-            int i = 0;
-            i < children.Length;
-            i++
-        )
+        for (int i = 0; i < children.Length; i++)
         {
-            Transform child =
-                children[i];
+            Transform child = children[i];
 
             if (child == null)
-            {
                 continue;
-            }
 
-            if (
-                child.name ==
-                targetPointName
-            )
+            if (child.name == targetPointName)
             {
                 return child;
             }
@@ -317,8 +272,7 @@ public class ChainLightningProjectile : MonoBehaviour
         // ========================================================
 
         turretbehav turret =
-            currentTarget.GetComponent<
-                turretbehav>();
+            currentTarget.GetComponent<turretbehav>();
 
         if (turret != null)
         {
@@ -342,9 +296,7 @@ public class ChainLightningProjectile : MonoBehaviour
              * Chain immediately ends.
              */
 
-            turret.AddChainLightningCharges(
-                turretCharges
-            );
+            turret.AddChainLightningCharges(turretCharges);
 
             Destroy(gameObject);
 
@@ -356,13 +308,15 @@ public class ChainLightningProjectile : MonoBehaviour
         // NORMAL TARGET
         // ========================================================
 
-        DealDamage(
-            currentTarget
-        );
+        // Play ability launch sound on every enemy hit.
+        if (AudioFXManager.Instance != null)
+        {
+            AudioFXManager.Instance.PlayAbilityLaunch();
+        }
 
-        TryApplyStun(
-            currentTarget
-        );
+        DealDamage(currentTarget);
+
+        TryApplyStun(currentTarget);
 
         currentTarget = null;
 
@@ -374,13 +328,13 @@ public class ChainLightningProjectile : MonoBehaviour
     // DAMAGE
     // ============================================================
 
-
     private void DealDamage(GameObject target)
     {
         if (target == null)
             return;
 
-        AttackUnit targetUnit = target.GetComponent<AttackUnit>();
+        AttackUnit targetUnit =
+            target.GetComponent<AttackUnit>();
 
         /*
          * Player targets are allowed to be aimed at,
@@ -389,7 +343,8 @@ public class ChainLightningProjectile : MonoBehaviour
         if (targetUnit != null && targetUnit.GetTeam() == Team.Player)
             return;
 
-        HealthManager health = target.GetComponent<HealthManager>();
+        HealthManager health =
+            target.GetComponent<HealthManager>();
 
         if (health == null)
             return;
@@ -409,9 +364,10 @@ public class ChainLightningProjectile : MonoBehaviour
         // Get the damage type from the original ability.
         // If no ability was supplied by an older caller,
         // treat the damage as Special.
-        AbilitySO.DamageType damageType = ability != null
-            ? ability.GetDamageType()
-            : AbilitySO.DamageType.Special;
+        AbilitySO.DamageType damageType =
+            ability != null
+                ? ability.GetDamageType()
+                : AbilitySO.DamageType.Special;
 
         Debug.Log(
             $"[ChainLightning DEBUG] Sending {finalDamage} " +
@@ -433,63 +389,40 @@ public class ChainLightningProjectile : MonoBehaviour
     }
 
 
-
     // ============================================================
     // STUN
     // ============================================================
 
-    private void TryApplyStun(
-        GameObject target)
+    private void TryApplyStun(GameObject target)
     {
         if (target == null)
-        {
             return;
-        }
 
         if (stunPercentage <= 0f)
-        {
             return;
-        }
 
         if (stunDuration <= 0)
-        {
             return;
-        }
 
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
 
         if (targetUnit == null)
-        {
             return;
-        }
 
         /*
          * Player targets cannot be stunned.
          */
-        if (
-            targetUnit.GetTeam() ==
-            Team.Player
-        )
-        {
+        if (targetUnit.GetTeam() == Team.Player)
             return;
-        }
 
         if (targetUnit.IsDead())
-        {
             return;
-        }
 
-        float roll =
-            Random.Range(
-                0f,
-                100f
-            );
+        float roll = Random.Range(0f, 100f);
 
         if (roll > stunPercentage)
-        {
             return;
-        }
 
         ConditionManager.ApplyStun(
             target,

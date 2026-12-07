@@ -265514,6 +265514,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScreenShaker
   cinemachineCamera: {fileID: 1797357287}
   debugShakeCalls: 0
+  showFullStackTrace: 0
 --- !u!1 &1979839083
 GameObject:
   m_ObjectHideFlags: 0

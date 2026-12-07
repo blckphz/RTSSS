@@ -122111,7 +122111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1244.02, y: 1179.1259}
+  m_AnchoredPosition: {x: -1244.02, y: 1179.1268}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -128496,8 +128496,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.0000075391795
-  m_Size: 0.59477544
+  m_Value: -0.000008975214
+  m_Size: 0.59477484
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -130139,6 +130139,8 @@ MonoBehaviour:
   unitClickVolume: 1
   abilitySelectClip: {fileID: 8300000, guid: d2b11c5c615a2b44abaeb5d2cd9c4e4b, type: 3}
   abilitySelectVolume: 1
+  abilityLaunchClip: {fileID: 8300000, guid: fd4d763e45592c647823a51d3ffe2885, type: 3}
+  abilityLaunchVolume: 1
   unitDeselectClip: {fileID: 8300000, guid: 7af5f42366a060846a47aaef794b2b58, type: 3}
   unitDeselectVolume: 1
   unitDamageClip: {fileID: 8300000, guid: f445b9f87b911774298f1923e6774a80, type: 3}
@@ -130966,7 +130968,7 @@ MonoBehaviour:
   extraOffsetPerLine: 30
   maxExtraOffset: 220
   referenceLineCount: 2
-  mouseOffset: {x: 110, y: -60}
+  mouseOffset: {x: 120, y: -20}
   tooltipText2: {fileID: 1720086404}
   tooltipObject2: {fileID: 1053780176}
   tooltipBackground3: {fileID: 647318698}

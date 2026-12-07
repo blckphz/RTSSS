@@ -47,6 +47,9 @@ public class HealthManager : MonoBehaviour
 
     [Header("Damage Sound")]
     [SerializeField] private bool enableDamageSound = true;
+    [SerializeField] private AudioClip damageSoundClip;
+    [SerializeField, Range(0f, 1f)]
+    private float damageSoundVolume = 1f;
 
     [Header("Heal Sound")]
     [SerializeField] private bool enableHealSound = true;
@@ -296,7 +299,6 @@ public class HealthManager : MonoBehaviour
         int damage,
         AbilitySO.DamageType damageType)
     {
-
         if (damage <= 0 || IsDead())
         {
             Debug.LogWarning(
@@ -306,11 +308,9 @@ public class HealthManager : MonoBehaviour
             return;
         }
 
-        // Make sure this unit has its PassiveManager.
         if (passiveManager == null)
             passiveManager = GetComponent<PassiveManager>();
 
-        // Apply passive resistance.
         if (passiveManager == null)
         {
             Debug.LogWarning(
@@ -320,7 +320,6 @@ public class HealthManager : MonoBehaviour
         else
         {
             int originalDamage = damage;
-
 
             damage = passiveManager.ModifyIncomingDamage(
                 damage,
@@ -342,7 +341,6 @@ public class HealthManager : MonoBehaviour
             return;
         }
 
-        // Apply existing boss damage modification.
         BossLobsterBrain lobster =
             GetComponent<BossLobsterBrain>();
 
@@ -366,11 +364,9 @@ public class HealthManager : MonoBehaviour
             return;
         }
 
-        // Apply damage to health.
         int oldHealth = health;
 
         health = Mathf.Max(0, health - damage);
-
 
         if (IsCombinedDamageBatchActive())
         {
@@ -515,14 +511,19 @@ public class HealthManager : MonoBehaviour
 
     private void PlayDamageSound()
     {
-        if (!enableDamageSound)
+        if (!enableDamageSound || damageSoundClip == null)
             return;
 
         if (audioFXManager == null)
             audioFXManager = AudioFXManager.Instance;
 
         if (audioFXManager != null)
-            audioFXManager.PlayUnitDamage();
+        {
+            audioFXManager.PlayUnitDamage(
+                damageSoundClip,
+                damageSoundVolume
+            );
+        }
     }
 
     private void PlayHealSound()

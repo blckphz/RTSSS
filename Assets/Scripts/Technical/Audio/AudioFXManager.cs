@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 public class AudioFXManager : MonoBehaviour
@@ -8,126 +9,95 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField]
     private AudioSource audioSource;
 
-
     // ============================================================
     // UNIT HOVER
     // ============================================================
 
     [Header("Unit Hover")]
-    [SerializeField]
-    private AudioClip unitHoverClip;
-
+    [SerializeField] private AudioClip unitHoverClip;
     [SerializeField, Range(0f, 1f)]
     private float unitHoverVolume = 1f;
-
 
     // ============================================================
     // UNIT CLICK
     // ============================================================
 
     [Header("Unit Click")]
-    [SerializeField]
-    private AudioClip unitClickClip;
-
+    [SerializeField] private AudioClip unitClickClip;
     [SerializeField, Range(0f, 1f)]
     private float unitClickVolume = 1f;
-
 
     // ============================================================
     // ABILITY SELECT
     // ============================================================
 
     [Header("Ability Select")]
-    [SerializeField]
-    private AudioClip abilitySelectClip;
-
+    [SerializeField] private AudioClip abilitySelectClip;
     [SerializeField, Range(0f, 1f)]
     private float abilitySelectVolume = 1f;
 
+    // ============================================================
+    // ABILITY LAUNCH
+    // ============================================================
+
+    [Header("Ability Launch")]
+    [SerializeField] private AudioClip abilityLaunchClip;
+    [SerializeField, Range(0f, 1f)]
+    private float abilityLaunchVolume = 1f;
 
     // ============================================================
     // UNIT DESELECT
     // ============================================================
 
     [Header("Unit Deselect")]
-    [SerializeField]
-    private AudioClip unitDeselectClip;
-
+    [SerializeField] private AudioClip unitDeselectClip;
     [SerializeField, Range(0f, 1f)]
     private float unitDeselectVolume = 1f;
-
-
-    // ============================================================
-    // UNIT DAMAGE
-    // ============================================================
-
-    [Header("Unit Damage")]
-    [SerializeField]
-    private AudioClip unitDamageClip;
-
-    [SerializeField, Range(0f, 1f)]
-    private float unitDamageVolume = 1f;
-
 
     // ============================================================
     // UNIT HEAL
     // ============================================================
 
     [Header("Unit Heal")]
-    [SerializeField]
-    private AudioClip unitHealClip;
-
+    [SerializeField] private AudioClip unitHealClip;
     [SerializeField, Range(0f, 1f)]
     private float unitHealVolume = 1f;
-
 
     // ============================================================
     // UNIT FOOTSTEP
     // ============================================================
 
     [Header("Unit Footstep")]
-    [SerializeField]
-    private AudioClip unitFootstepClip;
-
+    [SerializeField] private AudioClip unitFootstepClip;
     [SerializeField, Range(0f, 1f)]
     private float unitFootstepVolume = 1f;
-
 
     // ============================================================
     // MAP NODE HOVER
     // ============================================================
 
     [Header("Map Node Hover")]
-    [SerializeField]
-    private AudioClip mapNodeHoverClip;
-
+    [SerializeField] private AudioClip mapNodeHoverClip;
     [SerializeField, Range(0f, 1f)]
     private float mapNodeHoverVolume = 1f;
-
 
     // ============================================================
     // LEVEL ENTER
     // ============================================================
 
     [Header("Level Enter")]
-    [SerializeField]
-    private AudioClip levelEnterClip;
-
+    [SerializeField] private AudioClip levelEnterClip;
     [SerializeField, Range(0f, 1f)]
     private float levelEnterVolume = 1f;
-
 
     // ============================================================
     // TURN BANNER
     // ============================================================
 
     [Header("Turn Banner")]
-    [SerializeField]
-    private AudioClip turnBannerClip;
-
+    [SerializeField] private AudioClip turnBannerClip;
     [SerializeField, Range(0f, 1f)]
     private float turnBannerVolume = 0.8f;
-
 
     // ============================================================
     // UNITY
@@ -135,10 +105,7 @@ public class AudioFXManager : MonoBehaviour
 
     private void Awake()
     {
-        if (
-            Instance != null &&
-            Instance != this
-        )
+        if (Instance != null && Instance != this)
         {
             Destroy(gameObject);
             return;
@@ -147,20 +114,13 @@ public class AudioFXManager : MonoBehaviour
         Instance = this;
 
         if (audioSource == null)
-        {
-            audioSource =
-                GetComponent<AudioSource>();
-        }
+            audioSource = GetComponent<AudioSource>();
 
         if (audioSource == null)
-        {
-            audioSource =
-                gameObject.AddComponent<AudioSource>();
-        }
+            audioSource = gameObject.AddComponent<AudioSource>();
 
         audioSource.playOnAwake = false;
     }
-
 
     // ============================================================
     // UNIT HOVER
@@ -168,20 +128,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitHover()
     {
-        if (
-            unitHoverClip == null ||
-            audioSource == null
-        )
-        {
+        if (unitHoverClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitHoverClip,
-            unitHoverVolume
-        );
+        audioSource.PlayOneShot(unitHoverClip, unitHoverVolume);
     }
-
 
     // ============================================================
     // UNIT CLICK
@@ -189,20 +140,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitClick()
     {
-        if (
-            unitClickClip == null ||
-            audioSource == null
-        )
-        {
+        if (unitClickClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitClickClip,
-            unitClickVolume
-        );
+        audioSource.PlayOneShot(unitClickClip, unitClickVolume);
     }
-
 
     // ============================================================
     // ABILITY SELECT
@@ -210,20 +152,23 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayAbilitySelect()
     {
-        if (
-            abilitySelectClip == null ||
-            audioSource == null
-        )
-        {
+        if (abilitySelectClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            abilitySelectClip,
-            abilitySelectVolume
-        );
+        audioSource.PlayOneShot(abilitySelectClip, abilitySelectVolume);
     }
 
+    // ============================================================
+    // ABILITY LAUNCH
+    // ============================================================
+
+    public void PlayAbilityLaunch()
+    {
+        if (abilityLaunchClip == null || audioSource == null)
+            return;
+
+        audioSource.PlayOneShot(abilityLaunchClip, abilityLaunchVolume);
+    }
 
     // ============================================================
     // UNIT DESELECT
@@ -231,41 +176,24 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitDeselect()
     {
-        if (
-            unitDeselectClip == null ||
-            audioSource == null
-        )
-        {
+        if (unitDeselectClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitDeselectClip,
-            unitDeselectVolume
-        );
+        audioSource.PlayOneShot(unitDeselectClip, unitDeselectVolume);
     }
-
 
     // ============================================================
     // UNIT DAMAGE
     // ============================================================
 
-    public void PlayUnitDamage()
+    // Receives the damage sound directly from HealthManager.
+    public void PlayUnitDamage(AudioClip clip, float volume = 1f)
     {
-        if (
-            unitDamageClip == null ||
-            audioSource == null
-        )
-        {
+        if (clip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitDamageClip,
-            unitDamageVolume
-        );
+        audioSource.PlayOneShot(clip, volume);
     }
-
 
     // ============================================================
     // UNIT HEAL
@@ -273,20 +201,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitHeal()
     {
-        if (
-            unitHealClip == null ||
-            audioSource == null
-        )
-        {
+        if (unitHealClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitHealClip,
-            unitHealVolume
-        );
+        audioSource.PlayOneShot(unitHealClip, unitHealVolume);
     }
-
 
     // ============================================================
     // UNIT FOOTSTEP
@@ -294,20 +213,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitFootstep()
     {
-        if (
-            unitFootstepClip == null ||
-            audioSource == null
-        )
-        {
+        if (unitFootstepClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            unitFootstepClip,
-            unitFootstepVolume
-        );
+        audioSource.PlayOneShot(unitFootstepClip, unitFootstepVolume);
     }
-
 
     // ============================================================
     // MAP NODE HOVER
@@ -315,20 +225,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayMapNodeHover()
     {
-        if (
-            mapNodeHoverClip == null ||
-            audioSource == null
-        )
-        {
+        if (mapNodeHoverClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            mapNodeHoverClip,
-            mapNodeHoverVolume
-        );
+        audioSource.PlayOneShot(mapNodeHoverClip, mapNodeHoverVolume);
     }
-
 
     // ============================================================
     // LEVEL ENTER
@@ -336,20 +237,11 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayLevelEnter()
     {
-        if (
-            levelEnterClip == null ||
-            audioSource == null
-        )
-        {
+        if (levelEnterClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            levelEnterClip,
-            levelEnterVolume
-        );
+        audioSource.PlayOneShot(levelEnterClip, levelEnterVolume);
     }
-
 
     // ============================================================
     // TURN BANNER
@@ -357,17 +249,9 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayTurnBanner()
     {
-        if (
-            turnBannerClip == null ||
-            audioSource == null
-        )
-        {
+        if (turnBannerClip == null || audioSource == null)
             return;
-        }
 
-        audioSource.PlayOneShot(
-            turnBannerClip,
-            turnBannerVolume
-        );
+        audioSource.PlayOneShot(turnBannerClip, turnBannerVolume);
     }
 }

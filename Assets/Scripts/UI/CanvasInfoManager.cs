@@ -200,6 +200,7 @@ public class CanvasInfoManager : MonoBehaviour
     private void Update()
     {
 
+
         CheckAbilityHover();
         AnimateBackgroundPulse();
 
@@ -563,6 +564,7 @@ public class CanvasInfoManager : MonoBehaviour
             };
         }
 
+
         string movementText = string.Empty;
 
         if (showMovementActions && activeUnit != null)
@@ -574,7 +576,12 @@ public class CanvasInfoManager : MonoBehaviour
                 int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
                 int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
 
-                movementText = $" ({remaining}/{total})";
+                // Hide movement counter whenever total is 0.
+                if (total > 0)
+                {
+                    movementText =
+                        $" <link=\"movement_action\"><color=#{ColorUtility.ToHtmlStringRGB(movementAvailableColor)}>({remaining}/{total})</color></link>";
+                }
             }
         }
 
@@ -1091,17 +1098,17 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (linkIndex == -1)
         {
-            // Keep Tooltip 1 open and frozen while the pointer
-            // moves from the PERKS link onto the passive list.
+            // Keep Tooltip 1 open ONLY when displaying the PERKS list
+            // and the mouse is physically over its background.
             if (tooltipManager != null &&
-                tooltipManager.IsPointerOverTooltip1())
+                tooltipManager.IsPointerOverPerkListTooltip())
             {
                 tooltipManager.SetTooltip1MovementFrozen(true);
                 return;
             }
 
-            // The pointer has left both the info panel link
-            // and Tooltip 1.
+            // Mouse has left the PERKS tooltip background.
+            // Hide it and allow normal hover behaviour again.
             if (lastLinkIndex != -1)
             {
                 lastLinkIndex = -1;
@@ -1118,6 +1125,26 @@ public class CanvasInfoManager : MonoBehaviour
             return;
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
+
+
+        // MOVEMENT ACTION TOOLTIP
+        if (linkId == "movement_action")
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                tooltipManager?.SetTooltip1MovementFrozen(false);
+                tooltipManager?.HideSecondTooltip();
+
+                tooltipManager?.ShowSecondTooltip("<b>Movement Action</b>");
+            }
+
+            return;
+        }
+
+
 
         // CHARACTER NAME - DAY/NIGHT TOOLTIP
         // CHARACTER NAME - TEAM TOOLTIP
