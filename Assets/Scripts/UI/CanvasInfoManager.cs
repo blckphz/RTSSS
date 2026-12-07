@@ -199,6 +199,7 @@ public class CanvasInfoManager : MonoBehaviour
 
     private void Update()
     {
+
         CheckAbilityHover();
         AnimateBackgroundPulse();
 

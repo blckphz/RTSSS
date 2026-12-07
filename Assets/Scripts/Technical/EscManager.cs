@@ -1,7 +1,10 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 public class EscManager : MonoBehaviour
 {
@@ -23,6 +26,21 @@ public class EscManager : MonoBehaviour
     [SerializeField] private Sprite normalSpeedSprite;
     [SerializeField] private Sprite fastSpeedSprite;
 
+    [Header("Info UI")]
+    [SerializeField] private CanvasJuiceManager canvasJuiceManager;
+    [SerializeField] private CanvasInfoManager canvasInfoManager;
+
+    [Header("Chromatic Aberration")]
+    [SerializeField] private Volume postProcessingVolume;
+
+    [SerializeField] private float chromaticTransitionDuration = 0.5f;
+
+    [Range(0f, 1f)]
+    [SerializeField] private float pausedChromaticIntensity = 1f;
+
+    [Header("Debug")]
+    [SerializeField] private bool enableDebugLogs = true;
+
     // ============================================================
     // INTERNAL
     // ============================================================
@@ -31,42 +49,253 @@ public class EscManager : MonoBehaviour
 
     private bool isFastSpeed = false;
 
+    private ChromaticAberration chromaticAberration;
+    private Coroutine chromaticCoroutine;
+    private VolumeProfile runtimeProfile;
+
+    // ============================================================
+    // DEBUG HELPERS
+    // ============================================================
+
+    private void Log(string message)
+    {
+        if (enableDebugLogs)
+            Debug.Log("[EscManager] " + message, this);
+    }
+
+    private void LogWarning(string message)
+    {
+        if (enableDebugLogs)
+            Debug.LogWarning("[EscManager] " + message, this);
+    }
+
+    private void LogError(string message)
+    {
+        Debug.LogError("[EscManager] " + message, this);
+    }
+
     // ============================================================
     // AWAKE
     // ============================================================
 
     private void Awake()
     {
-        Debug.Log("[EscManager] Awake called.");
+        Log("Awake started.");
 
         Time.timeScale = 1f;
         isPaused = false;
         isFastSpeed = false;
 
-        transitionManager = FindFirstObjectByType<TransitionManager>();
+        Log("Game time scale reset to 1.");
+
+        transitionManager =
+            FindFirstObjectByType<TransitionManager>();
 
         if (transitionManager == null)
-        {
-            Debug.LogError("[EscManager] TransitionManager not found!");
-        }
+            LogWarning("TransitionManager not found!");
         else
+            Log("TransitionManager found.");
+
+        if (canvasJuiceManager == null)
         {
-            Debug.Log("[EscManager] TransitionManager found.");
+            canvasJuiceManager =
+                FindFirstObjectByType<CanvasJuiceManager>();
         }
+
+        if (canvasJuiceManager == null)
+            LogWarning("CanvasJuiceManager not found!");
+        else
+            Log("CanvasJuiceManager found.");
+
+        if (canvasInfoManager == null)
+        {
+            canvasInfoManager =
+                FindFirstObjectByType<CanvasInfoManager>();
+        }
+
+        if (canvasInfoManager == null)
+            LogWarning("CanvasInfoManager not found!");
+        else
+            Log("CanvasInfoManager found.");
 
         if (pauseMenu != null)
         {
             pauseMenu.SetActive(false);
+            Log("Pause menu initialized.");
         }
         else
         {
-            Debug.LogWarning("[EscManager] Pause Menu is not assigned.");
+            LogWarning("Pause Menu is not assigned!");
         }
 
         if (speedButtonImage != null)
         {
             speedButtonImage.sprite = normalSpeedSprite;
+            Log("Speed button initialized to normal speed.");
         }
+
+        InitializeChromaticAberration();
+
+        Log("Awake completed.");
+    }
+
+    // ============================================================
+    // CHROMATIC ABERRATION INITIALIZATION
+    // ============================================================
+
+    private void InitializeChromaticAberration()
+    {
+        Log("Initializing Chromatic Aberration...");
+
+        if (postProcessingVolume == null)
+        {
+            Log("No Volume assigned. Searching scene...");
+
+            postProcessingVolume =
+                FindFirstObjectByType<Volume>();
+        }
+
+        if (postProcessingVolume == null)
+        {
+            LogError("No Volume found in the scene!");
+            return;
+        }
+
+        Log("Volume found: " + postProcessingVolume.name);
+
+        if (postProcessingVolume.profile == null)
+        {
+            LogError("Volume Profile is missing!");
+            return;
+        }
+
+        Log("Original Volume Profile found: " +
+            postProcessingVolume.profile.name);
+
+        runtimeProfile =
+            Instantiate(postProcessingVolume.profile);
+
+        runtimeProfile.name =
+            postProcessingVolume.profile.name + " (Runtime)";
+
+        postProcessingVolume.profile = runtimeProfile;
+
+        Log("Runtime Volume Profile created successfully.");
+
+        if (!runtimeProfile.TryGet(
+            out chromaticAberration))
+        {
+            LogWarning(
+                "Chromatic Aberration not found. Adding override..."
+            );
+
+            chromaticAberration =
+                runtimeProfile.Add<ChromaticAberration>(true);
+
+            Log("Chromatic Aberration added successfully.");
+        }
+        else
+        {
+            Log("Chromatic Aberration override found.");
+        }
+
+        if (chromaticAberration == null)
+        {
+            LogError("Chromatic Aberration initialization failed!");
+            return;
+        }
+
+        chromaticAberration.active = true;
+        chromaticAberration.intensity.overrideState = true;
+        chromaticAberration.intensity.value = 0f;
+
+        Log("Chromatic Aberration ready.");
+        Log("Initial intensity: 0%");
+        Log("Target pause intensity: " +
+            (pausedChromaticIntensity * 100f) + "%");
+    }
+
+    // ============================================================
+    // CHROMATIC ABERRATION TRANSITION
+    // ============================================================
+
+    private void SetChromaticAberration(float targetIntensity)
+    {
+        if (chromaticAberration == null)
+        {
+            LogWarning(
+                "Cannot change Chromatic Aberration: override is missing."
+            );
+            return;
+        }
+
+        Log("Starting Chromatic Aberration transition.");
+        Log("Current intensity: " +
+            (chromaticAberration.intensity.value * 100f) + "%");
+
+        Log("Target intensity: " +
+            (targetIntensity * 100f) + "%");
+
+        if (chromaticCoroutine != null)
+        {
+            Log("Stopping previous Chromatic Aberration transition.");
+
+            StopCoroutine(chromaticCoroutine);
+            chromaticCoroutine = null;
+        }
+
+        chromaticCoroutine =
+            StartCoroutine(
+                TransitionChromaticAberration(targetIntensity)
+            );
+    }
+
+    private IEnumerator TransitionChromaticAberration(
+        float targetIntensity)
+    {
+        float startIntensity =
+            chromaticAberration.intensity.value;
+
+        float elapsed = 0f;
+
+        Log("Chromatic Aberration coroutine started.");
+
+        if (chromaticTransitionDuration <= 0f)
+        {
+            chromaticAberration.intensity.value =
+                targetIntensity;
+
+            Log("Transition duration is zero. Intensity set instantly.");
+
+            chromaticCoroutine = null;
+            yield break;
+        }
+
+        while (elapsed < chromaticTransitionDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            float t = Mathf.Clamp01(
+                elapsed / chromaticTransitionDuration
+            );
+
+            // Ease-in cubic: slow start, faster finish.
+            t = t * t * t;
+
+            chromaticAberration.intensity.value =
+                Mathf.Lerp(startIntensity, targetIntensity, t);
+
+            yield return null;
+        }
+
+        chromaticAberration.intensity.value =
+            targetIntensity;
+
+        Log("Chromatic Aberration transition completed.");
+        Log("Final intensity: " +
+            (targetIntensity * 100f) + "%");
+
+        chromaticCoroutine = null;
     }
 
     // ============================================================
@@ -75,24 +304,47 @@ public class EscManager : MonoBehaviour
 
     private void OnEnable()
     {
+        Log("OnEnable called.");
+
         if (pauseAction != null)
         {
             pauseAction.action.Enable();
             pauseAction.action.performed += OnPausePressed;
+
+            Log("Pause input action enabled and subscribed.");
+        }
+        else
+        {
+            LogWarning("Pause Action is not assigned!");
         }
     }
 
     private void OnDisable()
     {
+        Log("OnDisable called.");
+
         if (pauseAction != null)
         {
             pauseAction.action.performed -= OnPausePressed;
             pauseAction.action.Disable();
+
+            Log("Pause input action unsubscribed.");
+        }
+
+        if (chromaticCoroutine != null)
+        {
+            StopCoroutine(chromaticCoroutine);
+            chromaticCoroutine = null;
+
+            Log("Chromatic Aberration coroutine stopped.");
         }
     }
 
-    private void OnPausePressed(InputAction.CallbackContext context)
+    private void OnPausePressed(
+        InputAction.CallbackContext context)
     {
+        Log("ESC / Pause input received.");
+
         TogglePause();
     }
 
@@ -102,6 +354,9 @@ public class EscManager : MonoBehaviour
 
     public void TogglePause()
     {
+        Log("TogglePause called. Current state: " +
+            (isPaused ? "PAUSED" : "RUNNING"));
+
         if (isPaused)
             ResumeGame();
         else
@@ -115,16 +370,46 @@ public class EscManager : MonoBehaviour
     public void PauseGame()
     {
         if (isPaused)
+        {
+            LogWarning("PauseGame ignored. Already paused.");
             return;
+        }
+
+        Log("Pausing game...");
+
+        if (canvasJuiceManager != null)
+        {
+            canvasJuiceManager.HideInfoBoxImmediate();
+            Log("Info box hidden immediately.");
+        }
+        else
+        {
+            LogWarning("CanvasJuiceManager unavailable.");
+        }
+
+        if (canvasInfoManager != null)
+        {
+            canvasInfoManager.ClearInfo();
+            Log("Character info, ability info and highlights cleared.");
+        }
+        else
+        {
+            LogWarning("CanvasInfoManager unavailable.");
+        }
+
+        SetChromaticAberration(pausedChromaticIntensity);
 
         isPaused = true;
-
         Time.timeScale = 0f;
 
         if (pauseMenu != null)
+        {
             pauseMenu.SetActive(true);
+            Log("Pause menu activated.");
+        }
 
-        Debug.Log("[EscManager] Game paused.");
+        Log("GAME PAUSED.");
+        Log("Time scale: " + Time.timeScale);
     }
 
     // ============================================================
@@ -134,16 +419,27 @@ public class EscManager : MonoBehaviour
     public void ResumeGame()
     {
         if (!isPaused)
+        {
+            LogWarning("ResumeGame ignored. Game is not paused.");
             return;
+        }
+
+        Log("Resuming game...");
+
+        SetChromaticAberration(0f);
 
         isPaused = false;
 
         Time.timeScale = isFastSpeed ? 1.5f : 1f;
 
         if (pauseMenu != null)
+        {
             pauseMenu.SetActive(false);
+            Log("Pause menu deactivated.");
+        }
 
-        Debug.Log("[EscManager] Game resumed.");
+        Log("GAME RESUMED.");
+        Log("Time scale: " + Time.timeScale);
     }
 
     // ============================================================
@@ -155,9 +451,7 @@ public class EscManager : MonoBehaviour
         isFastSpeed = !isFastSpeed;
 
         if (!isPaused)
-        {
             Time.timeScale = isFastSpeed ? 1.5f : 1f;
-        }
 
         if (speedButtonImage != null)
         {
@@ -165,8 +459,9 @@ public class EscManager : MonoBehaviour
                 isFastSpeed ? fastSpeedSprite : normalSpeedSprite;
         }
 
-        Debug.Log("[EscManager] Game Speed: " +
-                  (isFastSpeed ? "1.5x" : "1x"));
+        Log("Game speed toggled.");
+        Log("Fast speed: " + isFastSpeed);
+        Log("Current time scale: " + Time.timeScale);
     }
 
     // ============================================================
@@ -175,7 +470,21 @@ public class EscManager : MonoBehaviour
 
     public void GoToMainMenu()
     {
-        Debug.Log("[EscManager] GoToMainMenu called.");
+        Log("GoToMainMenu called.");
+
+        if (chromaticCoroutine != null)
+        {
+            StopCoroutine(chromaticCoroutine);
+            chromaticCoroutine = null;
+
+            Log("Chromatic Aberration transition stopped.");
+        }
+
+        if (chromaticAberration != null)
+        {
+            chromaticAberration.intensity.value = 0f;
+            Log("Chromatic Aberration reset to 0%.");
+        }
 
         Time.timeScale = 1f;
         isPaused = false;
@@ -185,18 +494,46 @@ public class EscManager : MonoBehaviour
 
         if (transitionManager == null)
         {
-            transitionManager = FindFirstObjectByType<TransitionManager>();
+            Log("Searching for TransitionManager...");
+
+            transitionManager =
+                FindFirstObjectByType<TransitionManager>();
         }
 
         if (transitionManager != null)
         {
-            Debug.Log("[EscManager] Starting return transition.");
+            Log("TransitionManager found. Starting transition.");
 
             transitionManager.PlayBackTransition();
         }
         else
         {
-            Debug.LogError("[EscManager] Cannot return. TransitionManager missing!");
+            LogError(
+                "Cannot return to main menu. TransitionManager missing!"
+            );
+        }
+    }
+
+    // ============================================================
+    // CLEANUP
+    // ============================================================
+
+    private void OnDestroy()
+    {
+        Log("OnDestroy called.");
+
+        if (chromaticCoroutine != null)
+        {
+            StopCoroutine(chromaticCoroutine);
+            chromaticCoroutine = null;
+        }
+
+        if (runtimeProfile != null)
+        {
+            Destroy(runtimeProfile);
+            runtimeProfile = null;
+
+            Log("Runtime Volume Profile destroyed.");
         }
     }
 }

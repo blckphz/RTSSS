@@ -120,10 +120,7 @@ public class CanvasJuiceManager : MonoBehaviour
         Instance = this;
 
         if (canvasInfoManager == null)
-        {
-            canvasInfoManager =
-                FindFirstObjectByType<CanvasInfoManager>();
-        }
+            canvasInfoManager = FindFirstObjectByType<CanvasInfoManager>();
 
         CacheInfoBoxPosition();
 
@@ -144,9 +141,7 @@ public class CanvasJuiceManager : MonoBehaviour
     {
         if (cameraLockAction != null)
         {
-            cameraLockAction.action.performed +=
-                OnCameraLockPerformed;
-
+            cameraLockAction.action.performed += OnCameraLockPerformed;
             cameraLockAction.action.Enable();
         }
     }
@@ -155,9 +150,7 @@ public class CanvasJuiceManager : MonoBehaviour
     {
         if (cameraLockAction != null)
         {
-            cameraLockAction.action.performed -=
-                OnCameraLockPerformed;
-
+            cameraLockAction.action.performed -= OnCameraLockPerformed;
             cameraLockAction.action.Disable();
         }
     }
@@ -212,8 +205,7 @@ public class CanvasJuiceManager : MonoBehaviour
         if (infoBoxMoveCoroutine != null)
             StopCoroutine(infoBoxMoveCoroutine);
 
-        infoBoxMoveCoroutine =
-            StartCoroutine(ShowInfoBoxCoroutine());
+        infoBoxMoveCoroutine = StartCoroutine(ShowInfoBoxCoroutine());
     }
 
     private IEnumerator ShowInfoBoxCoroutine()
@@ -224,10 +216,7 @@ public class CanvasJuiceManager : MonoBehaviour
         Vector3 startScale = infoBox.transform.localScale;
         Vector3 targetScale = cachedInfoBoxScale;
 
-        float startAlpha = canvasGroup != null
-            ? canvasGroup.alpha
-            : 0f;
-
+        float startAlpha = canvasGroup != null ? canvasGroup.alpha : 0f;
         float elapsed = 0f;
 
         if (canvasGroup != null)
@@ -251,17 +240,17 @@ public class CanvasJuiceManager : MonoBehaviour
 
             if (infoBox != null)
             {
-                infoBox.transform.position = Vector3.Lerp(
-                    startPosition, targetPosition, eased);
+                infoBox.transform.position =
+                    Vector3.Lerp(startPosition, targetPosition, eased);
 
-                infoBox.transform.localScale = Vector3.Lerp(
-                    startScale, targetScale, eased);
+                infoBox.transform.localScale =
+                    Vector3.Lerp(startScale, targetScale, eased);
             }
 
             if (canvasGroup != null)
             {
-                canvasGroup.alpha = Mathf.Lerp(
-                    startAlpha, hoverTransparency, eased);
+                canvasGroup.alpha =
+                    Mathf.Lerp(startAlpha, hoverTransparency, eased);
             }
 
             yield return null;
@@ -284,7 +273,7 @@ public class CanvasJuiceManager : MonoBehaviour
     }
 
     // =========================================================
-    // HIDE INFO BOX
+    // HIDE INFO BOX - NORMAL ANIMATED VERSION
     // =========================================================
 
     private void HideInfoBox()
@@ -298,8 +287,7 @@ public class CanvasJuiceManager : MonoBehaviour
         if (infoBoxMoveCoroutine != null)
             StopCoroutine(infoBoxMoveCoroutine);
 
-        infoBoxMoveCoroutine =
-            StartCoroutine(HideInfoBoxCoroutine());
+        infoBoxMoveCoroutine = StartCoroutine(HideInfoBoxCoroutine());
     }
 
     private IEnumerator HideInfoBoxCoroutine()
@@ -331,18 +319,15 @@ public class CanvasJuiceManager : MonoBehaviour
 
             if (infoBox != null)
             {
-                infoBox.transform.position = Vector3.Lerp(
-                    startPosition, targetPosition, eased);
+                infoBox.transform.position =
+                    Vector3.Lerp(startPosition, targetPosition, eased);
 
-                infoBox.transform.localScale = Vector3.Lerp(
-                    startScale, targetScale, eased);
+                infoBox.transform.localScale =
+                    Vector3.Lerp(startScale, targetScale, eased);
             }
 
             if (canvasGroup != null)
-            {
-                canvasGroup.alpha = Mathf.Lerp(
-                    startAlpha, 0f, eased);
-            }
+                canvasGroup.alpha = Mathf.Lerp(startAlpha, 0f, eased);
 
             yield return null;
         }
@@ -364,11 +349,49 @@ public class CanvasJuiceManager : MonoBehaviour
     }
 
     // =========================================================
+    // INSTANT HIDE - USED BY ESC
+    // =========================================================
+
+    public void HideInfoBoxImmediate()
+    {
+        // Stop any info box animation currently running.
+        if (infoBoxMoveCoroutine != null)
+        {
+            StopCoroutine(infoBoxMoveCoroutine);
+            infoBoxMoveCoroutine = null;
+        }
+
+        if (fadeCoroutine != null)
+        {
+            StopCoroutine(fadeCoroutine);
+            fadeCoroutine = null;
+        }
+
+        // Immediately hide the entire info box.
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = 0f;
+            canvasGroup.interactable = false;
+            canvasGroup.blocksRaycasts = false;
+        }
+
+        if (infoBox != null)
+        {
+            infoBox.transform.position = GetHiddenInfoBoxPosition();
+            infoBox.transform.localScale = GetHiddenInfoBoxScale();
+            infoBox.SetActive(false);
+        }
+
+        // Clear selection and following.
+        currentSelectedUnit = null;
+        StopFollowingUnit();
+    }
+
+    // =========================================================
     // CAMERA LOCK INPUT
     // =========================================================
 
-    private void OnCameraLockPerformed(
-        InputAction.CallbackContext context)
+    private void OnCameraLockPerformed(InputAction.CallbackContext context)
     {
         ToggleInspectMode();
     }
@@ -451,6 +474,9 @@ public class CanvasJuiceManager : MonoBehaviour
 
         currentSelectedUnit = unit;
 
+        if (infoBox != null && !infoBox.activeSelf)
+            infoBox.SetActive(true);
+
         ShowInfoBox();
 
         if (!inspectMode)
@@ -498,11 +524,8 @@ public class CanvasJuiceManager : MonoBehaviour
         Vector3 targetPosition = unit.position + unitCameraOffset;
         targetPosition.z = cameraTarget.position.z;
 
-        cameraMoveCoroutine =
-            StartCoroutine(MoveCameraCoroutine(targetPosition));
-
-        followCoroutine =
-            StartCoroutine(FollowUnitCoroutine(unit));
+        cameraMoveCoroutine = StartCoroutine(MoveCameraCoroutine(targetPosition));
+        followCoroutine = StartCoroutine(FollowUnitCoroutine(unit));
     }
 
     private IEnumerator FollowUnitCoroutine(Transform unit)
@@ -516,9 +539,7 @@ public class CanvasJuiceManager : MonoBehaviour
             !HasSelectedAbility()
         )
         {
-            Vector3 targetPosition =
-                unit.position + unitCameraOffset;
-
+            Vector3 targetPosition = unit.position + unitCameraOffset;
             targetPosition.z = cameraTarget.position.z;
 
             cameraTarget.position = Vector3.Lerp(
@@ -581,8 +602,7 @@ public class CanvasJuiceManager : MonoBehaviour
             cameraMoveCoroutine = null;
         }
 
-        cameraMoveCoroutine =
-            StartCoroutine(MoveCameraCoroutine(targetPosition));
+        cameraMoveCoroutine = StartCoroutine(MoveCameraCoroutine(targetPosition));
     }
 
     // =========================================================
@@ -620,14 +640,12 @@ public class CanvasJuiceManager : MonoBehaviour
             targetPosition = cameraTarget.position;
         }
 
-        cameraMoveCoroutine =
-            StartCoroutine(MoveCameraCoroutine(targetPosition));
+        cameraMoveCoroutine = StartCoroutine(MoveCameraCoroutine(targetPosition));
 
         if (normalCameraCoroutine != null)
             StopCoroutine(normalCameraCoroutine);
 
-        normalCameraCoroutine =
-            StartCoroutine(EnableFreeCameraAfterMove());
+        normalCameraCoroutine = StartCoroutine(EnableFreeCameraAfterMove());
     }
 
     // =========================================================
@@ -660,14 +678,12 @@ public class CanvasJuiceManager : MonoBehaviour
             targetPosition = cameraTarget.position;
         }
 
-        cameraMoveCoroutine =
-            StartCoroutine(MoveCameraCoroutine(targetPosition));
+        cameraMoveCoroutine = StartCoroutine(MoveCameraCoroutine(targetPosition));
 
         if (normalCameraCoroutine != null)
             StopCoroutine(normalCameraCoroutine);
 
-        normalCameraCoroutine =
-            StartCoroutine(EnableFreeCameraAfterMove());
+        normalCameraCoroutine = StartCoroutine(EnableFreeCameraAfterMove());
     }
 
     private IEnumerator EnableFreeCameraAfterMove()
@@ -712,13 +728,9 @@ public class CanvasJuiceManager : MonoBehaviour
             DisableFreeCamera();
 
             if (HasSelectedAbility())
-            {
                 MoveCameraToAbilityPosition();
-            }
             else
-            {
                 MoveCameraToNormalPosition();
-            }
 
             return;
         }
@@ -736,7 +748,6 @@ public class CanvasJuiceManager : MonoBehaviour
             yield break;
 
         Vector3 startPosition = cameraTarget.position;
-
         float elapsed = 0f;
 
         while (elapsed < cameraMoveDuration)
@@ -779,8 +790,7 @@ public class CanvasJuiceManager : MonoBehaviour
         if (fadeCoroutine != null)
             StopCoroutine(fadeCoroutine);
 
-        fadeCoroutine =
-            StartCoroutine(FadeCanvasCoroutine(targetAlpha));
+        fadeCoroutine = StartCoroutine(FadeCanvasCoroutine(targetAlpha));
     }
 
     private IEnumerator FadeCanvasCoroutine(float targetAlpha)
@@ -796,8 +806,7 @@ public class CanvasJuiceManager : MonoBehaviour
                 ? elapsed / fadeDuration
                 : 1f;
 
-            canvasGroup.alpha = Mathf.Lerp(
-                startAlpha, targetAlpha, t);
+            canvasGroup.alpha = Mathf.Lerp(startAlpha, targetAlpha, t);
 
             yield return null;
         }
