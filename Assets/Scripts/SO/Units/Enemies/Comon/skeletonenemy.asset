@@ -10,19 +10,24 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 381b258122f803748bf0fb8d171d4015, type: 3}
-  m_Name: skeletonbasic
+  m_Name: skeletonenemy
   m_EditorClassIdentifier: Assembly-CSharp::CharacterSO
   characterName: Skeleton
   icon: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
+  BackSprite: {fileID: 0}
   prefabToSpawn: {fileID: 0}
   team: 2
   isPlayerCharacter: 0
   maxHealth: 3
   moveRange: 3
   canwalkdiagonally: 0
+  unitType: 0
   enemyFootprintSize: 1
   abilities:
   - {fileID: 11400000, guid: c42698cf0e813784883b12434a83c04b, type: 2}
   - {fileID: 11400000, guid: f650461bc1e71ed43ae7b343f3067477, type: 2}
+  passives:
+  - {fileID: 11400000, guid: f3b2a2c7e9b57874cbb2f6bb40a3999d, type: 2}
+  - {fileID: 11400000, guid: 528c496c124d3e24dac0ac86031efe91, type: 2}
   RangedAttacker: 0
   upgrades: []

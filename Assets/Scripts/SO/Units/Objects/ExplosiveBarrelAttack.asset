@@ -14,22 +14,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BombAttack
   abilityName: 
   abilityIcon: {fileID: 0}
-  description: 
+  description: 'Deal Damage to any unit '
+  damageType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 0
   timeRestriction: 0
   NeedEnemy: 0
   damage: 30
   cooldown: 0
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 1
   usesPerTurn: 1
   useDuration: 0
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
   targetType: 3
+  groundtype: 0
   range: 2
   minDistance: 0
   rangeShape: 1
-  bombPrefab: {fileID: 6696783540544688903, guid: 80f73fe7f148d51469ff390a05d7ef9d, type: 3}
+  bombProjectilePrefab: {fileID: 0}
   projectileSpeed: 8
   explosionPrefab: {fileID: 2004172624130830715, guid: a5b780eea8e76804c9bf4cdf4862f345, type: 3}
-  explosionDelay: 0
   explosionRadius: 2
+  explosionDelay: 0

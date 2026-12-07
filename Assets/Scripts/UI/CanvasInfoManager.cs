@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -195,7 +194,7 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         StopAllUIAnimations();
-        HideStatusTooltip();
+        HideAllTooltips();
     }
 
     private void Update()
@@ -512,7 +511,7 @@ public class CanvasInfoManager : MonoBehaviour
         lastHoveredAbilityIndex = -1;
         lastLinkIndex = -1;
 
-        HideStatusTooltip();
+        HideAllTooltips();
 
         AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
 
@@ -573,13 +572,6 @@ public class CanvasInfoManager : MonoBehaviour
             {
                 int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
                 int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
-
-                Color movementColor = remaining > 0
-                    ? movementAvailableColor
-                    : movementUnavailableColor;
-
-                string movementColorHex =
-                    ColorUtility.ToHtmlStringRGB(movementColor);
 
                 movementText = $" ({remaining}/{total})";
             }
@@ -665,7 +657,6 @@ public class CanvasInfoManager : MonoBehaviour
 
                     float critChance = ability.GetCriticalChance();
 
-                    // Both the label AND the number are hoverable.
                     textBuilder.AppendLine(
                         $"<link=\"damage_{i}\">Damage: {damage}</link> | Range: {range} | " +
                         $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
@@ -708,9 +699,9 @@ public class CanvasInfoManager : MonoBehaviour
         UpdateCharacterIcon();
     }
 
-    // ============================================================
+    // ---------------------------------------------------------
     // MOVEMENT DISPLAY
-    // ============================================================
+    // ---------------------------------------------------------
 
     private UnitMoveBrain GetMovementBrain(AttackUnit unit)
     {
@@ -770,7 +761,7 @@ public class CanvasInfoManager : MonoBehaviour
         lastLinkIndex = -1;
 
         ClearAbilityHighlights();
-        HideStatusTooltip();
+        HideAllTooltips();
         UpdateCharacterIcon();
     }
 
@@ -877,9 +868,9 @@ public class CanvasInfoManager : MonoBehaviour
             ?? unit.GetComponentInChildren<PassiveManager>();
     }
 
-    // ============================================================
-    // PASSIVE NAMES - NO LEADING SEPARATOR
-    // ============================================================
+    // ---------------------------------------------------------
+    // PERKS LABEL
+    // ---------------------------------------------------------
 
     private void AppendPassiveNames(AttackUnit unit)
     {
@@ -892,23 +883,10 @@ public class CanvasInfoManager : MonoBehaviour
         if (passives == null || passives.Count == 0)
             return;
 
-        bool hasPassive = false;
+        string color = ColorUtility.ToHtmlStringRGB(passiveNameColor);
 
-        for (int i = 0; i < passives.Count; i++)
-        {
-            PassiveSO passive = passives[i];
-
-            if (passive == null)
-                continue;
-
-            if (hasPassive)
-                textBuilder.Append(", ");
-
-            hasPassive = true;
-
-            textBuilder.Append(
-                $"<link=\"passive_{i}\">{passive.GetPassiveName()}</link>");
-        }
+        textBuilder.AppendLine(
+            $"<link=\"perks\"><color=#{color}><u><b>PERKS</b></u></color></link>");
     }
 
     private void AppendLobsterWaterStatus(AttackUnit unit)
@@ -1091,9 +1069,9 @@ public class CanvasInfoManager : MonoBehaviour
             TriggerIconPop();
     }
 
-    // ============================================================
+    // ---------------------------------------------------------
     // HOVER DETECTION
-    // ============================================================
+    // ---------------------------------------------------------
 
     private void CheckAbilityHover()
     {
@@ -1101,7 +1079,7 @@ public class CanvasInfoManager : MonoBehaviour
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
         {
-            HideStatusTooltip();
+            HideAllTooltips();
             return;
         }
 
@@ -1112,10 +1090,21 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (linkIndex == -1)
         {
+            // Keep Tooltip 1 open and frozen while the pointer
+            // moves from the PERKS link onto the passive list.
+            if (tooltipManager != null &&
+                tooltipManager.IsPointerOverTooltip1())
+            {
+                tooltipManager.SetTooltip1MovementFrozen(true);
+                return;
+            }
+
+            // The pointer has left both the info panel link
+            // and Tooltip 1.
             if (lastLinkIndex != -1)
             {
                 lastLinkIndex = -1;
-                HideStatusTooltip();
+                HideAllTooltips();
                 ClearAbilityHover();
             }
 
@@ -1129,7 +1118,8 @@ public class CanvasInfoManager : MonoBehaviour
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // ENEMY NAME - DAY/NIGHT TOOLTIP
+        // CHARACTER NAME - DAY/NIGHT TOOLTIP
+        // CHARACTER NAME - TEAM TOOLTIP
         if (linkId == "character_name")
         {
             if (linkIndex != lastLinkIndex)
@@ -1137,55 +1127,57 @@ public class CanvasInfoManager : MonoBehaviour
                 lastLinkIndex = linkIndex;
                 ClearAbilityHover();
 
-                if (displayedAttackUnit != null &&
-                    displayedAttackUnit.GetTeam() == Team.Enemy)
+                if (displayedAttackUnit != null)
                 {
-                    tooltipManager?.ShowDayNightTooltip(displayedAttackUnit);
+                    tooltipManager?.SetTooltip1MovementFrozen(false);
+                    tooltipManager?.HideSecondTooltip();
+
+                    tooltipManager?.ShowSecondTooltip(
+                        $"<b>{displayedAttackUnit.GetTeam()}</b>");
                 }
                 else
                 {
-                    HideStatusTooltip();
+                    HideAllTooltips();
                 }
             }
 
             return;
         }
 
-        // PASSIVE TOOLTIP
-        if (linkId.StartsWith("passive_"))
+        // PERKS HEADER - SHOW PASSIVE NAMES IN TOOLTIP 1
+        if (linkId == "perks")
         {
             if (linkIndex != lastLinkIndex)
             {
                 lastLinkIndex = linkIndex;
                 ClearAbilityHover();
 
-                if (displayedAttackUnit == null)
-                    return;
+                if (displayedAttackUnit != null)
+                {
+                    PassiveManager manager =
+                        GetPassiveManager(displayedAttackUnit);
 
-                PassiveManager manager = GetPassiveManager(displayedAttackUnit);
+                    List<PassiveSO> passives =
+                        manager != null ? manager.GetPassives() : null;
 
-                if (manager == null ||
-                    !int.TryParse(linkId.Substring(8), out int passiveIndex))
-                    return;
+                    // Make sure Tooltip 1 can position itself.
+                    tooltipManager?.SetTooltip1MovementFrozen(false);
 
-                List<PassiveSO> passives = manager.GetPassives();
+                    tooltipManager?.HideSecondTooltip();
 
-                if (passives == null ||
-                    passiveIndex < 0 ||
-                    passiveIndex >= passives.Count ||
-                    passives[passiveIndex] == null)
-                    return;
+                    // Display and position Tooltip 1 first.
+                    tooltipManager?.ShowPassivesTooltip(passives);
 
-                tooltipManager?.ShowSinglePassiveTooltip(passives[passiveIndex]);
+                    // Freeze it only after it has been positioned.
+                    tooltipManager?.SetTooltip1MovementFrozen(true);
+                }
+            }
+            else
+            {
+                // Keep Tooltip 1 stationary while hovering PERKS.
+                tooltipManager?.SetTooltip1MovementFrozen(true);
             }
 
-            return;
-        }
-
-        if (CombatUtility.IsPlayerInputLocked())
-        {
-            HideStatusTooltip();
-            ClearAbilityHighlights();
             return;
         }
 
@@ -1200,13 +1192,17 @@ public class CanvasInfoManager : MonoBehaviour
                 if (int.TryParse(linkId.Substring(7), out int index) &&
                     displayedCharacter != null)
                 {
-                    List<AbilitySO> abilities = displayedCharacter.GetAbilities();
+                    List<AbilitySO> abilities =
+                        displayedCharacter.GetAbilities();
 
                     if (abilities != null &&
                         index >= 0 &&
                         index < abilities.Count &&
                         abilities[index] != null)
                     {
+                        tooltipManager?.SetTooltip1MovementFrozen(false);
+                        tooltipManager?.HideSecondTooltip();
+
                         tooltipManager?.ShowDamageTypeTooltip(
                             abilities[index].GetDamageType());
                     }
@@ -1222,6 +1218,9 @@ public class CanvasInfoManager : MonoBehaviour
             if (linkIndex != lastLinkIndex)
             {
                 lastLinkIndex = linkIndex;
+                tooltipManager?.SetTooltip1MovementFrozen(false);
+                HideSecondTooltip();
+
                 ShowStatusTooltip(linkId.Substring(7));
             }
 
@@ -1231,7 +1230,7 @@ public class CanvasInfoManager : MonoBehaviour
         // ABILITY HOVER
         if (linkId.StartsWith("ability_"))
         {
-            HideStatusTooltip();
+            HideAllTooltips();
 
             if (linkIndex == lastLinkIndex)
                 return;
@@ -1254,7 +1253,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        HideStatusTooltip();
+        HideAllTooltips();
         ClearAbilityHover();
     }
 
@@ -1537,6 +1536,16 @@ public class CanvasInfoManager : MonoBehaviour
         tooltipManager?.HideTooltip();
     }
 
+    private void HideSecondTooltip()
+    {
+        tooltipManager?.HideSecondTooltip();
+    }
+    private void HideAllTooltips()
+    {
+        tooltipManager?.HideAllTooltips();
+        tooltipManager?.SetTooltip1MovementFrozen(false);
+    }
+
     private void ClearAbilityHover()
     {
         lastHoveredAbilityIndex = -1;
@@ -1567,7 +1576,7 @@ public class CanvasInfoManager : MonoBehaviour
         lastLinkIndex = -1;
 
         ClearAbilityHighlights();
-        HideStatusTooltip();
+        HideAllTooltips();
 
         UpdateCharacterIcon();
         RefreshCurrentSelection();
@@ -1612,7 +1621,7 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         ClearAbilityHighlights();
-        HideStatusTooltip();
+        HideAllTooltips();
 
         if (infoText != null)
             infoText.text = string.Empty;

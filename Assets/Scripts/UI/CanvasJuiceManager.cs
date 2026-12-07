@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
@@ -13,7 +14,6 @@ public class CanvasJuiceManager : MonoBehaviour
     [Header("Canvas / Info Box")]
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private GameObject infoBox;
-    [SerializeField] private RectTransform tooltip;
     [SerializeField] private Camera uiCamera;
 
     // =========================================================
@@ -164,7 +164,7 @@ public class CanvasJuiceManager : MonoBehaviour
 
     private void Update()
     {
-        UpdateTooltipPosition();
+        // Tooltip positioning is handled exclusively by tooltipManager.
     }
 
     // =========================================================
@@ -807,20 +807,5 @@ public class CanvasJuiceManager : MonoBehaviour
         canvasGroup.blocksRaycasts = targetAlpha > 0f;
 
         fadeCoroutine = null;
-    }
-
-    // =========================================================
-    // TOOLTIP
-    // =========================================================
-
-    private void UpdateTooltipPosition()
-    {
-        if (tooltip == null || Mouse.current == null)
-            return;
-
-        Vector2 mousePosition =
-            Mouse.current.position.ReadValue();
-
-        tooltip.position = mousePosition;
     }
 }

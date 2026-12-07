@@ -27,7 +27,11 @@ MonoBehaviour:
   canAttackWithThisAfterMove: 1
   usesPerTurn: 3
   useDuration: 0.25
-  targetType: 0
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
+  targetType: 3
+  groundtype: 0
   range: 6
   minDistance: 0
   rangeShape: 2
