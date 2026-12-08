@@ -305,7 +305,10 @@ public class trapbehav : MonoBehaviour
 
         if (health != null)
         {
-            health.TakeDamage(damage);
+            health.TakeDamage(
+                damage,
+                AbilitySO.DamageType.Special,
+                owner);
         }
 
 

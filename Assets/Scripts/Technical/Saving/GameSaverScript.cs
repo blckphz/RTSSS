@@ -94,6 +94,22 @@ public class GameSaverScript : MonoBehaviour
         return File.Exists(SavePath);
     }
 
+    // CHECK SAVE CAN BE CONTINUED
+    // True only when the file parses and holds a map and a squad,
+    // so the Continue button never leads into a broken run.
+    public bool HasContinuableSave()
+    {
+        if (!HasSaveFile())
+            return false;
+
+        GameSaveData data = LoadGame();
+
+        return data != null &&
+               data.nodes != null &&
+               data.nodes.Count > 0 &&
+               !string.IsNullOrEmpty(data.selectedSquadId);
+    }
+
     // DELETE SAVE
     public void DeleteSave()
     {

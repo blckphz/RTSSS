@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class turretbehav : MonoBehaviour, IconditionsPuller
+public class turretbehav : MonoBehaviour,
+    IconditionsPuller,
+    IRoundStartListener
 {
     [Header("Chain Lightning")]
     [SerializeField, Min(0)]
@@ -210,6 +212,12 @@ public class turretbehav : MonoBehaviour, IconditionsPuller
     // ============================================================
     // CONSUME ONE CHARGE
     // ============================================================
+
+    // IRoundStartListener: a charge is used up at the start of a round.
+    public void OnRoundStart()
+    {
+        ConsumeChainLightningCharge();
+    }
 
     public void ConsumeChainLightningCharge()
     {

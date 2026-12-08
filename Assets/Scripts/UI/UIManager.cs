@@ -126,13 +126,11 @@ public class UIManager : MonoBehaviour
                     return;
                 }
 
-                if (selectedAbility is ChainLightning)
-                {
-                    TryUseSelectedAbility(mousePosition, clickedTrigger);
-                    return;
-                }
-
-                if (selectedAbility is HealAbilitySO)
+                // Abilities that are used on your own units (charging
+                // a turret, healing an ally, ...) fire instead of
+                // selecting the clicked unit.
+                if (selectedAbility != null &&
+                    selectedAbility.CanTargetFriendlyUnits)
                 {
                     TryUseSelectedAbility(mousePosition, clickedTrigger);
                     return;

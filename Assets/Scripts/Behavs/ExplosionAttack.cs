@@ -630,7 +630,7 @@ public class ExplosionAttack : MonoBehaviour
 
             // IMPORTANT: Use the typed TakeDamage overload so
             // the target's passive resistances can be applied.
-            targetHealth.TakeDamage(finalDamage, damageType);
+            targetHealth.TakeDamage(finalDamage, damageType, owner);
 
             if (isCritical)
             {

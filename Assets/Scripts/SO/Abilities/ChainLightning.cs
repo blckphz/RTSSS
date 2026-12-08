@@ -349,7 +349,7 @@ public class ChainLightning : AbilitySO
         }
 
         GridManager gridManager =
-            FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         if (gridManager == null || projectilePrefab == null)
             return false;
@@ -917,5 +917,49 @@ public class ChainLightning : AbilitySO
             return -1;
 
         return Mathf.RoundToInt(effectiveRange);
+    }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    // Clicking a friendly turret charges it instead of selecting it.
+    public override bool CanTargetFriendlyUnits => true;
+
+    // Chain Lightning may also target a player turret that has
+    // unlocked charging.
+    public override bool TryOverrideTargetValidity(
+        AttackUnit user,
+        GameObject target,
+        Team userTeam,
+        Team targetTeam,
+        out bool isValid)
+    {
+        isValid = false;
+
+        if (targetTeam != Team.Player)
+            return false;
+
+        turretbehav turret = GetTurret(target);
+
+        if (turret == null || !turret.IsChainLightningUnlocked())
+            return false;
+
+        isValid = true;
+        return true;
+    }
+
+    public override void AppendTooltipLines(
+        System.Text.StringBuilder builder,
+        AttackUnit user)
+    {
+        GameObject userObject = user != null ? user.gameObject : null;
+
+        int bounces = GetEffectiveMaxJumps(userObject);
+        int detectionRange = GetEffectiveBounceRangeForDisplay(userObject);
+
+        builder.AppendLine($"Bounces: {bounces}");
+        builder.AppendLine(
+            $"Bounce Detection: {(detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles")}");
     }
 }

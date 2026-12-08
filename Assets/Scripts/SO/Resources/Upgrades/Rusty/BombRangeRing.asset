@@ -17,6 +17,9 @@ MonoBehaviour:
   Description: Increases Bomb attack range
   Icon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
   rarity: 0
-  target: 0
-  stat: 11
-  bonusAmount: 1
+  statBonuses:
+  - appliesTo: 0
+    onlyTheseCharacters: []
+    abilitySlot: 3
+    stat: range
+    amount: 1

@@ -62,13 +62,70 @@ public class BushBehav : MonoBehaviour
 
     private void OnEnable()
     {
+        if (!activeBushes.Contains(this))
+            activeBushes.Add(this);
+
         SubscribeToRoundManager();
     }
 
 
     private void OnDisable()
     {
+        activeBushes.Remove(this);
+
         UnsubscribeFromRoundManager();
+    }
+
+
+    // =========================================================
+    // SHARED LOOKUPS
+    // =========================================================
+
+    // Every enabled bush. Bushes register themselves, so nothing has
+    // to search the scene for them.
+    private static readonly System.Collections.Generic.List<BushBehav>
+        activeBushes =
+            new System.Collections.Generic.List<BushBehav>();
+
+    private static AttackUnit cachedHero;
+    private static int lastHeroSearchFrame = -1;
+
+    // The hero: the unit whose character is marked as the player
+    // character. Found once and remembered; searched again at most
+    // once per frame while there is none.
+    private static AttackUnit GetHero()
+    {
+        if (cachedHero != null &&
+            cachedHero.isActiveAndEnabled &&
+            !cachedHero.IsDead())
+        {
+            return cachedHero;
+        }
+
+        cachedHero = null;
+
+        if (lastHeroSearchFrame == Time.frameCount)
+            return null;
+
+        lastHeroSearchFrame = Time.frameCount;
+
+        AttackUnit[] units =
+            FindObjectsByType<AttackUnit>(FindObjectsSortMode.None);
+
+        for (int i = 0; i < units.Length; i++)
+        {
+            CharacterSO character = units[i].GetCharacterData();
+
+            if (character != null &&
+                character.isPlayerCharacter &&
+                !units[i].IsDead())
+            {
+                cachedHero = units[i];
+                break;
+            }
+        }
+
+        return cachedHero;
     }
 
 
@@ -93,7 +150,7 @@ public class BushBehav : MonoBehaviour
     private void Update()
     {
         AttackUnit player =
-            FindFirstObjectByType<AttackUnit>();
+            GetHero();
 
         if (player != null)
         {
@@ -197,7 +254,7 @@ public class BushBehav : MonoBehaviour
 
 
         AttackUnit player =
-            FindFirstObjectByType<AttackUnit>();
+            GetHero();
 
         if (player == null)
         {
@@ -362,10 +419,8 @@ public class BushBehav : MonoBehaviour
 
         if (hidden)
         {
-            BushBehav[] bushes =
-                FindObjectsByType<BushBehav>(
-                    FindObjectsSortMode.None
-                );
+            System.Collections.Generic.List<BushBehav> bushes =
+                activeBushes;
 
             foreach (
                 BushBehav bush
@@ -481,7 +536,7 @@ public class BushBehav : MonoBehaviour
             return;
         }
 
-        AudioSource.PlayClipAtPoint(
+        GameAudio.PlaySfxAtPoint(
             clip,
             transform.position,
             bushSoundVolume
@@ -512,10 +567,8 @@ public class BushBehav : MonoBehaviour
         Vector2Int playerTile =
             player.GetCurrentGridPosition();
 
-        BushBehav[] bushes =
-            FindObjectsByType<BushBehav>(
-                FindObjectsSortMode.None
-            );
+        System.Collections.Generic.List<BushBehav> bushes =
+            activeBushes;
 
         foreach (
             BushBehav bush

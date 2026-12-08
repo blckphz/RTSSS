@@ -94,13 +94,9 @@ public class UnitAttackBrain : MonoBehaviour
         if (targetUnit == null)
             return false;
 
-        // Bush stealth.
-        if (attackUnit.GetTeam() != Team.Player &&
-            targetUnit.GetTeam() == Team.Player &&
-            BushBehav.IsHidden(targetUnit.gameObject))
-        {
+        // Hidden units (bush, stealth effects) cannot be targeted.
+        if (Stealth.IsHiddenFrom(attackUnit, targetUnit))
             return false;
-        }
 
         AbilitySO best = GetBestAbilityForTarget(target);
 
@@ -192,13 +188,8 @@ public class UnitAttackBrain : MonoBehaviour
             AttackUnit targetUnit =
                 target.GetComponentInParent<AttackUnit>();
 
-            if (attackUnit.GetTeam() != Team.Player &&
-                targetUnit != null &&
-                targetUnit.GetTeam() == Team.Player &&
-                BushBehav.IsHidden(targetUnit.gameObject))
-            {
+            if (Stealth.IsHiddenFrom(attackUnit, targetUnit))
                 return false;
-            }
 
             return attackUnit.Attack(target, ability);
         }
@@ -248,13 +239,9 @@ public class UnitAttackBrain : MonoBehaviour
         if (targetUnit == null)
             return null;
 
-        // Bush stealth.
-        if (attackUnit.GetTeam() != Team.Player &&
-            targetUnit.GetTeam() == Team.Player &&
-            BushBehav.IsHidden(targetUnit.gameObject))
-        {
+        // Hidden units (bush, stealth effects) cannot be targeted.
+        if (Stealth.IsHiddenFrom(attackUnit, targetUnit))
             return null;
-        }
 
         GridManager gridManager = attackUnit.GetGridManager();
 
@@ -342,13 +329,9 @@ public class UnitAttackBrain : MonoBehaviour
             if (!attackUnit.IsValidTarget(target))
                 continue;
 
-            // Bush stealth.
-            if (attackUnit.GetTeam() != Team.Player &&
-                otherUnit.GetTeam() == Team.Player &&
-                BushBehav.IsHidden(otherUnit.gameObject))
-            {
+            // Hidden units (bush, stealth effects) cannot be targeted.
+            if (Stealth.IsHiddenFrom(attackUnit, otherUnit))
                 continue;
-            }
 
             if (!ability.CanHit(
                     gridManager,

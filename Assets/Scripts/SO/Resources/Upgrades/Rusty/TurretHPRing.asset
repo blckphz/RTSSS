@@ -17,6 +17,9 @@ MonoBehaviour:
   Description: Increases Turret Max Health
   Icon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
   rarity: 1
-  target: 1
-  stat: 0
-  bonusAmount: 50
+  statBonuses:
+  - appliesTo: 1
+    onlyTheseCharacters: []
+    abilitySlot: 0
+    stat: max_health
+    amount: 50

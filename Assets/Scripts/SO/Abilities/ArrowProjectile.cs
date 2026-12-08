@@ -282,7 +282,7 @@ public class ArrowProjectile : MonoBehaviour
             : AbilitySO.DamageType.Special;
 
         // Send typed damage so the target's passive resistance applies.
-        health.TakeDamage(damage, damageType);
+        health.TakeDamage(damage, damageType, owner);
     }
 
 

@@ -196,7 +196,7 @@ public class EggAbil : AbilitySO
         }
 
         GridManager gridManager =
-            FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         if (gridManager == null)
         {
@@ -569,4 +569,12 @@ public class EggAbil : AbilitySO
 
         return count;
     }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    // The attack is finished when the egg lands, not when the throw
+    // animation ends.
+    public override bool FinishesOnExternalSignal => true;
 }

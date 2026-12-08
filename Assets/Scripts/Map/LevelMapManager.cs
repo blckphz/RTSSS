@@ -101,6 +101,9 @@ public class LevelMapManager : MonoBehaviour
     private LevelNode currentNode;
     private bool mapGenerated;
 
+    // The final node was just won; the run ends once its reward is picked.
+    private bool runCompletePending;
+
     private void Start()
     {
         GameSession session = GameSession.Instance;
@@ -109,9 +112,9 @@ public class LevelMapManager : MonoBehaviour
             session.NewRunPending &&
             !session.IsLoadingSavedRun)
         {
-            if (UpdateManager.Instance != null)
-                UpdateManager.Instance.BeginNewRun();
-
+            // Upgrades for a new run are reset by GameStateManager.Awake,
+            // before any Start runs, so it cannot wipe units that
+            // registered in the meantime.
             GenerateMap();
             return;
         }
@@ -155,14 +158,18 @@ public class LevelMapManager : MonoBehaviour
         mapGenerated = true;
 
         ShowMap();
-        SaveMap();
 
-        if (GameSession.Instance != null &&
-            GameSession.Instance.NewRunPending &&
-            !GameSession.Instance.IsLoadingSavedRun)
-        {
-            GameSession.Instance.StartingUpgradesComplete();
-        }
+        GameSession session = GameSession.Instance;
+
+        if (session != null)
+            session.NewRunMapGenerated();
+
+        // While the starting upgrade is still being chosen, the first
+        // save is left to GameStateManager. Saving here would write a
+        // run without its starting upgrade, and Continue would never
+        // offer that choice again.
+        if (session == null || !session.StartingUpgradePending)
+            SaveMap();
     }
 
     private bool ValidateMapSettings()
@@ -498,6 +505,24 @@ public class LevelMapManager : MonoBehaviour
         if (GameSaverScript.Instance == null)
             return;
 
+        // Nothing to save yet. Writing now would replace a good save
+        // with an empty map.
+        if (!mapGenerated)
+            return;
+
+        // A dead hero's run is over. This covers a win and a death in
+        // the same moment (for example one explosion killing both the
+        // last enemy and the hero), which would otherwise bring back
+        // the save that the game over just deleted.
+        PlayerDataManager playerData = PlayerDataManager.Instance;
+
+        if (playerData != null &&
+            playerData.IsInitialized() &&
+            playerData.IsDead())
+        {
+            return;
+        }
+
         GameSaveData saveData = new GameSaveData();
         saveData.selectedSquadId = GetSelectedSquadId();
 
@@ -561,7 +586,29 @@ public class LevelMapManager : MonoBehaviour
         if (saveData.purchasedUpgradeIds == null)
             saveData.purchasedUpgradeIds = new List<string>();
 
+        saveData.playerHealth = GetPlayerHealthForSave(previousSave);
+
         GameSaverScript.Instance.SaveGame(saveData);
+    }
+
+    private int GetPlayerHealthForSave(GameSaveData previousSave)
+    {
+        PlayerDataManager playerData = PlayerDataManager.Instance;
+
+        // The hero has been on the field this run: its health is known.
+        if (playerData != null &&
+            playerData.IsInitialized() &&
+            playerData.IsAlive())
+        {
+            return playerData.GetHealth();
+        }
+
+        // The hero has not been spawned since the run was loaded:
+        // keep what the save already says.
+        if (previousSave != null && previousSave.HasPlayerHealth())
+            return previousSave.playerHealth;
+
+        return GameSaveData.UnknownHealth;
     }
 
     // LOAD MAP
@@ -652,6 +699,14 @@ public class LevelMapManager : MonoBehaviour
         {
             UpdateManager.Instance.RestorePurchasedUpgrades(
                 data.purchasedUpgradeIds ?? new List<string>()
+            );
+        }
+
+        // The hero spawns with the health it had when the run was saved.
+        if (PlayerDataManager.Instance != null)
+        {
+            PlayerDataManager.Instance.RestoreFromSave(
+                data.HasPlayerHealth() ? data.playerHealth : 0
             );
         }
 
@@ -1007,7 +1062,18 @@ public class LevelMapManager : MonoBehaviour
             currentNode.Encounter == bossEncounter ||
             completedEncounter == bossEncounter;
 
+        // The last row has no nodes after it: winning it ends the run.
+        bool isFinalNode = currentNode.Row >= mapNodes.Count - 1;
+
         CompleteCurrentNode();
+
+        runCompletePending = isFinalNode;
+
+        // A finished run must not be continuable. Delete the save now
+        // rather than after the reward, so quitting on the reward
+        // screen cannot leave a save with nothing left to play.
+        if (isFinalNode && GameSaverScript.Instance != null)
+            GameSaverScript.Instance.DeleteSave();
 
         if (upgradeChoiceUI == null)
             upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
@@ -1019,7 +1085,12 @@ public class LevelMapManager : MonoBehaviour
             victoryManager.SetContinueButtonInteractable(false);
 
         if (upgradeChoiceUI == null)
+        {
+            // No reward screen: carry on instead of leaving the
+            // Continue button disabled forever.
+            OnRewardSelected();
             return;
+        }
 
         if (isBoss)
             upgradeChoiceUI.ShowArtifactChoices(OnRewardSelected);
@@ -1029,6 +1100,13 @@ public class LevelMapManager : MonoBehaviour
 
     private void OnRewardSelected()
     {
+        if (runCompletePending)
+        {
+            runCompletePending = false;
+            CompleteRun();
+            return;
+        }
+
         if (victoryManager == null)
             victoryManager = FindFirstObjectByType<VictoryManager>();
 
@@ -1036,6 +1114,25 @@ public class LevelMapManager : MonoBehaviour
             victoryManager.SetContinueButtonInteractable(true);
 
         SaveMap();
+    }
+
+    private void CompleteRun()
+    {
+        if (GameSaverScript.Instance != null)
+            GameSaverScript.Instance.DeleteSave();
+
+        GameStateManager gameStateManager =
+            FindFirstObjectByType<GameStateManager>();
+
+        if (gameStateManager != null)
+            gameStateManager.RunCompleted();
+
+        RunCompleteUI.Show(
+            "Run complete",
+            "You cleared the final encounter.",
+            "Main menu",
+            RunFlow.ReturnToMainMenu
+        );
     }
 
     private void CompleteCurrentNode()

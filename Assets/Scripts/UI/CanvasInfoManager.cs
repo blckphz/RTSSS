@@ -129,8 +129,6 @@ public class CanvasInfoManager : MonoBehaviour
     private AttackUnit cachedLobsterUnit;
     private BossLobsterBrain cachedLobsterBrain;
 
-    private GameObject cachedTurretOwner;
-    private turretbehav cachedTurret;
 
     private AttackUnit cachedMovementOwner;
     private UnitMoveBrain cachedMovementBrain;
@@ -648,10 +646,11 @@ public class CanvasInfoManager : MonoBehaviour
                 if (!string.IsNullOrEmpty(description))
                     textBuilder.AppendLine(description);
 
-                if (ability is HealAbilitySO healAbility)
+                if (ability.TryGetCustomStatLine(
+                        activeUnit,
+                        out string customStatLine))
                 {
-                    textBuilder.AppendLine(
-                        $"Heal: {healAbility.GetHealAmount()} | Range: {ability.GetRange()}");
+                    textBuilder.AppendLine(customStatLine);
                 }
                 else
                 {
@@ -663,7 +662,8 @@ public class CanvasInfoManager : MonoBehaviour
                         ? activeUnit.GetEffectiveRange(ability)
                         : ability.GetRange();
 
-                    float critChance = ability.GetCriticalChance();
+                    float critChance = ability.GetCriticalChance(
+                        activeUnit != null ? activeUnit.gameObject : null);
 
                     textBuilder.AppendLine(
                         $"<link=\"damage_{i}\">Damage: {damage}</link> | Range: {range} | " +
@@ -790,63 +790,33 @@ public class CanvasInfoManager : MonoBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(infoText.rectTransform);
     }
 
+    // Each ability writes its own extra lines (bounces, blast radius,
+    // penetration, ...). See AbilitySO.AppendTooltipLines.
     private void AppendSpecialAbilityInfo(AbilitySO ability, AttackUnit activeUnit)
     {
-        if (ability is ChainLightning chainLightning)
-        {
-            GameObject user = activeUnit != null ? activeUnit.gameObject : null;
-
-            int bounces = chainLightning.GetEffectiveMaxJumps(user);
-            int detectionRange = chainLightning.GetEffectiveBounceRangeForDisplay(user);
-
-            textBuilder.AppendLine($"Bounces: {bounces}");
-            textBuilder.AppendLine(
-                $"Bounce Detection: {(detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles")}");
-        }
-        else if (ability is BombAttack bombAttack)
-        {
-            int radius = bombAttack.GetEffectiveExplosionRadius(
-                activeUnit != null ? activeUnit.gameObject : null);
-
-            if (activeUnit != null && UpdateManager.Instance != null)
-            {
-                radius += UpdateManager.Instance.GetPlayerRingBonus(
-                    activeUnit.gameObject, RingStat.ExplosionSize);
-            }
-
-            textBuilder.AppendLine($"Blast Radius: {radius}");
-        }
-        else if (ability is ArrowAttack arrowAttack)
-        {
-            int penetration = arrowAttack.GetMaxTargets();
-
-            if (activeUnit != null)
-            {
-                turretbehav turret = FindTurretBehaviour(activeUnit.gameObject);
-
-                if (turret != null)
-                    penetration += turret.GetChainLightningMaxTargetsBonus();
-            }
-
-            textBuilder.AppendLine($"Penetration: {penetration}");
-        }
+        if (ability != null)
+            ability.AppendTooltipLines(textBuilder, activeUnit);
     }
 
-    private turretbehav FindTurretBehaviour(GameObject user)
+    // Conditions from the unit's own component plus its status effects.
+    private List<string> CollectConditions(AttackUnit unit)
     {
-        if (user == null)
-            return null;
+        IconditionsPuller puller =
+            unit.GetComponent<IconditionsPuller>();
 
-        if (cachedTurretOwner == user)
-            return cachedTurret;
+        List<string> conditions =
+            puller != null ? puller.GetConditions() : null;
 
-        cachedTurretOwner = user;
+        if (unit.StatusEffects == null)
+            return conditions;
 
-        cachedTurret = user.GetComponent<turretbehav>()
-            ?? user.GetComponentInParent<turretbehav>()
-            ?? user.GetComponentInChildren<turretbehav>();
+        List<string> combined = conditions != null
+            ? new List<string>(conditions)
+            : new List<string>();
 
-        return cachedTurret;
+        StatusEffectManager.AppendConditionLabels(unit.gameObject, combined);
+
+        return combined;
     }
 
     private BossLobsterBrain GetLobsterBrain(AttackUnit unit)
@@ -972,8 +942,7 @@ public class CanvasInfoManager : MonoBehaviour
         if (!showStunText || unit == null)
             return false;
 
-        IconditionsPuller puller = unit.GetComponent<IconditionsPuller>();
-        List<string> conditions = puller?.GetConditions();
+        List<string> conditions = CollectConditions(unit);
 
         if (conditions == null)
             return false;
@@ -992,7 +961,8 @@ public class CanvasInfoManager : MonoBehaviour
     {
         return showStealthText &&
                unit != null &&
-               BushBehav.IsHidden(unit.gameObject);
+               (BushBehav.IsHidden(unit.gameObject) ||
+                StatusEffectManager.HidesUnit(unit));
     }
 
     private void AppendConditions(AttackUnit unit)
@@ -1000,8 +970,7 @@ public class CanvasInfoManager : MonoBehaviour
         if (!showConditions || unit == null)
             return;
 
-        IconditionsPuller puller = unit.GetComponent<IconditionsPuller>();
-        List<string> conditions = puller?.GetConditions();
+        List<string> conditions = CollectConditions(unit);
 
         if (conditions == null || conditions.Count == 0)
             return;
@@ -1458,7 +1427,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        if (ability is HealAbilitySO)
+        if (ability.IsHealing)
             highlightManager.ShowHealTiles(tiles, selectedObject);
         else
             highlightManager.ShowAbilityTiles(tiles, selectedObject);
@@ -1550,7 +1519,12 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         if (statusId.Equals("crit", StringComparison.OrdinalIgnoreCase))
-            critDamageBonus = ability.GetCriticalDamageBonus();
+        {
+            AttackUnit critUnit = UIManager.CurrentSelection?.GetAttackUnit();
+
+            critDamageBonus = ability.GetCriticalDamageBonus(
+                critUnit != null ? critUnit.gameObject : null);
+        }
 
         tooltipManager.ShowStatusTooltip(
             statusId,
@@ -1630,9 +1604,6 @@ public class CanvasInfoManager : MonoBehaviour
 
         cachedLobsterUnit = null;
         cachedLobsterBrain = null;
-
-        cachedTurretOwner = null;
-        cachedTurret = null;
 
         cachedMovementOwner = null;
         cachedMovementBrain = null;

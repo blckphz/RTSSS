@@ -616,12 +616,7 @@ public class GridHighlightManager : MonoBehaviour
             return;
         }
 
-        bool isDirectionalAbility =
-            ability is ShotgunBehav ||
-            ability is FrontAttack;
-
-        if (!isDirectionalAbility &&
-            ability.GetRangeShape() != AbilitySO.RangeShape.Shotgun)
+        if (!ability.IsDirectional)
             return;
 
         Vector2Int newDirection = GetCurrentMouseDirection();

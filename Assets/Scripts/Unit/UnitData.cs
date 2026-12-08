@@ -5,36 +5,17 @@ public class UnitData : MonoBehaviour
 {
     [SerializeField] private CharacterSO character;
 
-    // Runtime upgrades
-    private readonly Dictionary<AbilitySO, int> abilityBonusJumps = new();
-
-    private readonly Dictionary<AbilitySO, float> abilityBonusBounceRange = new();
-
-    // Chain Lightning stun chance bonuses
-    private readonly Dictionary<AbilitySO, float> abilityBonusStunChance = new();
-
-    // Bomb explosion stun chance bonus from rings
-    private float bonusBombStunChance;
+    // Runtime bonuses for this unit: one table instead of one field per
+    // upgrade. Upgrades, artifacts and buffs all write into it, keyed
+    // by a stat name (see StatKeys) and optionally by an ability.
+    private readonly StatTable stats = new StatTable();
 
     // Cached reference
     private AttackUnit cachedAttackUnit;
 
-    // Engineer turret heal upgrade
-    private float meleeTurretHealPercentage;
-    private float meleeTurretDamageHealPercentage;
-
-    // Explosion knockback upgrade
-    private bool explosionKnockbackUnlocked = false;
-
     // Boss settings
     [Header("Boss Settings")]
     [SerializeField] private bool isBoss = false;
-
-    // Bomb stun upgrade
-    private bool bombStunUpgradeUnlocked;
-    private float bombStunChance;
-    private int bombStunDuration;
-
 
     // ============================================================
     // INITIALIZATION
@@ -211,17 +192,83 @@ public class UnitData : MonoBehaviour
 
 
     // ============================================================
-    // BONUS CHAIN JUMPS
+    // STATS
     // ============================================================
+    //
+    // This is the one place bonuses live. A new class does not add
+    // fields here: its upgrades write a stat name, and its abilities
+    // read the same name.
+
+    // Adds to a bonus stored on this unit. Leave ability null for a
+    // bonus that applies to the whole unit.
+    public void AddStat(string stat, float amount, AbilitySO ability = null)
+    {
+        stats.Add(stat, amount, ability);
+    }
+
+    // Replaces a bonus stored on this unit.
+    public void SetStat(string stat, float value, AbilitySO ability = null)
+    {
+        stats.Set(stat, value, ability);
+    }
+
+    // The total bonus for a stat, from every source:
+    // what is stored on this unit, purchased rings (Stat Bonuses) that
+    // apply to this character, and active status effects.
+    public float GetStat(string stat, AbilitySO ability = null)
+    {
+        float total = stats.Get(stat, ability);
+
+        if (UpdateManager.Instance != null)
+        {
+            // Rings are matched by character. Fall back to the
+            // AttackUnit's character if this component has none yet.
+            CharacterSO ringCharacter = character;
+
+            if (ringCharacter == null)
+            {
+                AttackUnit unit = GetAttackUnit();
+
+                if (unit != null)
+                    ringCharacter = unit.GetCharacterData();
+            }
+
+            total += UpdateManager.Instance.GetStatUpgradeBonus(
+                ringCharacter,
+                stat,
+                ability
+            );
+        }
+
+        total += StatusEffectManager.GetStatBonus(
+            GetAttackUnit(),
+            stat,
+            ability
+        );
+
+        return total;
+    }
+
+    // True when a stat used as an on/off switch is on.
+    public bool HasStat(string stat, AbilitySO ability = null)
+    {
+        return GetStat(stat, ability) > 0f;
+    }
+
+
+    // ============================================================
+    // RUSTYMANCER SHORTCUTS
+    // ============================================================
+    //
+    // Kept so Rusty's abilities and upgrades read the same as before.
+    // Each one is a thin wrapper around the stat table.
 
     public void AddBonusJumps(AbilitySO ability, int amount)
     {
         if (ability == null || amount <= 0)
             return;
 
-        abilityBonusJumps.TryGetValue(ability, out int currentBonus);
-
-        abilityBonusJumps[ability] = currentBonus + amount;
+        stats.Add(StatKeys.Jumps, amount, ability);
     }
 
     public int GetBonusJumps(AbilitySO ability)
@@ -229,24 +276,15 @@ public class UnitData : MonoBehaviour
         if (ability == null)
             return 0;
 
-        return abilityBonusJumps.TryGetValue(ability, out int bonus)
-            ? bonus
-            : 0;
+        return Mathf.RoundToInt(GetStat(StatKeys.Jumps, ability));
     }
-
-
-    // ============================================================
-    // BONUS BOUNCE RANGE
-    // ============================================================
 
     public void AddBonusBounceRange(AbilitySO ability, float amount)
     {
         if (ability == null || amount <= 0f)
             return;
 
-        abilityBonusBounceRange.TryGetValue(ability, out float currentBonus);
-
-        abilityBonusBounceRange[ability] = currentBonus + amount;
+        stats.Add(StatKeys.BounceRange, amount, ability);
     }
 
     public float GetBonusBounceRange(AbilitySO ability)
@@ -254,32 +292,16 @@ public class UnitData : MonoBehaviour
         if (ability == null)
             return 0f;
 
-        return abilityBonusBounceRange.TryGetValue(ability, out float bonus)
-            ? bonus
-            : 0f;
+        return GetStat(StatKeys.BounceRange, ability);
     }
 
-
-    // ============================================================
-    // BONUS STUN CHANCE (CHAIN LIGHTNING RING UPGRADE)
-    // ============================================================
-
+    // Chain lightning stun chance, in percent.
     public void AddBonusStunChance(AbilitySO ability, float amount)
     {
         if (ability == null || amount <= 0f)
             return;
 
-        abilityBonusStunChance.TryGetValue(
-            ability,
-            out float currentBonus
-        );
-
-        abilityBonusStunChance[ability] = currentBonus + amount;
-
-        Debug.Log(
-            $"[UnitData] {gameObject.name} gained +{amount}% stun chance. " +
-            $"Total bonus: {abilityBonusStunChance[ability]}%"
-        );
+        stats.Add(StatKeys.StunChancePercent, amount, ability);
     }
 
     public float GetBonusStunChance(AbilitySO ability)
@@ -287,51 +309,34 @@ public class UnitData : MonoBehaviour
         if (ability == null)
             return 0f;
 
-        return abilityBonusStunChance.TryGetValue(
-            ability,
-            out float bonus
-        )
-            ? bonus
-            : 0f;
+        return GetStat(StatKeys.StunChancePercent, ability);
     }
 
-
-    // ============================================================
-    // BONUS BOMB EXPLOSION STUN CHANCE (RING UPGRADE)
-    // ============================================================
-
+    // Bomb explosion stun chance from rings, 0-1.
     public void AddBonusBombStunChance(float amount)
     {
         if (amount <= 0f)
             return;
 
-        bonusBombStunChance += amount;
-
-        Debug.Log(
-            $"[BOMB STUN RING] {gameObject.name} gained " +
-            $"+{amount * 100f}% bomb stun chance. " +
-            $"Total ring bonus: +{bonusBombStunChance * 100f}%"
-        );
+        stats.Add(StatKeys.BombStunBonusChance, amount);
     }
 
     public float GetBonusBombStunChance()
     {
-        return bonusBombStunChance;
+        return GetStat(StatKeys.BombStunBonusChance);
     }
-
-
-    // ============================================================
-    // ENGINEER TURRET HEAL UPGRADE
-    // ============================================================
 
     public void SetMeleeTurretHealPercentage(float percentage)
     {
-        meleeTurretHealPercentage = Mathf.Max(0f, percentage);
+        stats.Set(
+            StatKeys.MeleeTurretHealPercent,
+            Mathf.Max(0f, percentage)
+        );
     }
 
     public float GetMeleeTurretHealPercentage()
     {
-        return Mathf.Max(0f, meleeTurretHealPercentage);
+        return Mathf.Max(0f, GetStat(StatKeys.MeleeTurretHealPercent));
     }
 
     public int GetMeleeTurretHealAmount(int turretMaxHealth)
@@ -345,12 +350,18 @@ public class UnitData : MonoBehaviour
 
     public void SetMeleeTurretDamageHealPercentage(float percentage)
     {
-        meleeTurretDamageHealPercentage = Mathf.Max(0f, percentage);
+        stats.Set(
+            StatKeys.MeleeTurretDamageHealPercent,
+            Mathf.Max(0f, percentage)
+        );
     }
 
     public float GetMeleeTurretDamageHealPercentage()
     {
-        return Mathf.Max(0f, meleeTurretDamageHealPercentage);
+        return Mathf.Max(
+            0f,
+            GetStat(StatKeys.MeleeTurretDamageHealPercent)
+        );
     }
 
     public int GetMeleeTurretDamageHealAmount(int meleeDamage)
@@ -368,73 +379,38 @@ public class UnitData : MonoBehaviour
                GetMeleeTurretDamageHealPercentage() > 0f;
     }
 
-
-    // ============================================================
-    // EXPLOSION KNOCKBACK UPGRADE
-    // ============================================================
-
     public void UnlockExplosionKnockback()
     {
-        explosionKnockbackUnlocked = true;
-
-        Debug.Log(
-            $"[UnitData] {gameObject.name} unlocked explosion knockback."
-        );
+        stats.Set(StatKeys.ExplosionKnockback, 1f);
     }
 
     public bool HasExplosionKnockbackUpgrade()
     {
-        return explosionKnockbackUnlocked;
+        return HasStat(StatKeys.ExplosionKnockback);
     }
-
-
-    // ============================================================
-    // BOMB STUN UPGRADE
-    // ============================================================
 
     public void UnlockBombStunUpgrade(
         float chance,
         int duration)
     {
-        bombStunUpgradeUnlocked = true;
-
-        bombStunChance = Mathf.Clamp01(chance);
-
-        bombStunDuration = Mathf.Max(1, duration);
-
-        Debug.Log(
-            $"[BOMB STUN UNLOCKED] {gameObject.name} | " +
-            $"Base chance: {bombStunChance * 100f}% | " +
-            $"Duration: {bombStunDuration}"
-        );
+        stats.Set(StatKeys.BombStunUnlocked, 1f);
+        stats.Set(StatKeys.BombStunBaseChance, Mathf.Clamp01(chance));
+        stats.Set(StatKeys.BombStunDuration, Mathf.Max(1, duration));
     }
 
     public bool HasBombStunUpgrade()
     {
-        return bombStunUpgradeUnlocked;
+        return HasStat(StatKeys.BombStunUnlocked);
     }
 
     public float GetBombStunChance()
     {
-        return bombStunChance;
+        return GetStat(StatKeys.BombStunBaseChance);
     }
 
     public int GetBombStunDuration()
     {
-        return bombStunDuration;
-    }
-
-
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    public void DebugBonusJumps(AbilitySO ability)
-    {
-        if (ability == null)
-            return;
-
-        int bonus = GetBonusJumps(ability);
+        return Mathf.RoundToInt(GetStat(StatKeys.BombStunDuration));
     }
 
 
@@ -444,20 +420,7 @@ public class UnitData : MonoBehaviour
 
     public void ResetRuntimeUpgrades()
     {
-        abilityBonusJumps.Clear();
-        abilityBonusBounceRange.Clear();
-        abilityBonusStunChance.Clear();
-
-        bonusBombStunChance = 0f;
-
-        meleeTurretHealPercentage = 0f;
-        meleeTurretDamageHealPercentage = 0f;
-
-        explosionKnockbackUnlocked = false;
-
-        bombStunUpgradeUnlocked = false;
-        bombStunChance = 0f;
-        bombStunDuration = 0;
+        stats.Clear();
     }
 
 

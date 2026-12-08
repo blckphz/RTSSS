@@ -41,7 +41,7 @@ public class ShotgunBehav : AbilitySO
         }
 
         GridManager gridManager =
-            FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         if (gridManager == null)
         {
@@ -199,7 +199,9 @@ public class ShotgunBehav : AbilitySO
             // ----------------------------------------------------
 
             healthManager.TakeDamage(
-                finalDamage
+                finalDamage,
+                AbilitySO.DamageType.Special,
+                user
             );
         }
 
@@ -323,4 +325,10 @@ public class ShotgunBehav : AbilitySO
 
         return enemies;
     }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override bool IsDirectional => true;
 }

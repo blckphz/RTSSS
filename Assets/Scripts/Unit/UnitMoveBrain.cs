@@ -289,7 +289,9 @@ public class UnitMoveBrain : MonoBehaviour
 
     private bool CanMove()
     {
-        return attackUnit != null && !attackUnit.IsDead();
+        return attackUnit != null &&
+               !attackUnit.IsDead() &&
+               !StatusEffectManager.PreventsMoving(attackUnit);
     }
 
     // ============================================================

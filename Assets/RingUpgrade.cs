@@ -1,62 +1,69 @@
-
+using System.Collections.Generic;
 using UnityEngine;
 
-public enum UpgradeTarget
-{
-    Player,
-    Turret
-}
-
-public enum RingStat
-{
-    Health,
-    Range,
-    ChainBounce,
-    BounceRange,
-    ExplosionSize,
-    StunChance,
-    Ability1Damage,
-    Ability1Range,
-
-    Ability2Damage,
-    Ability2Range,
-
-    Ability3Damage,
-    Ability3Range,
-
-    Ability4Damage,
-    Ability4Range
-}
-
+// A ring is a list of stat bonuses, and it is the same for every class.
+//
+// Each line says: who gets it (hero, companions, everyone friendly),
+// which ability slot (or all), which stat, and how much. Stat names
+// are plain text, see StatKeys.cs. A stat a class does not use simply
+// does nothing for that class.
+//
+// Nothing is applied or stored when a ring is bought. Units ask for
+// their bonus whenever they need the number, so a ring also works for
+// units that spawn later and after loading a save.
+//
+// Upgrades that change how one specific ability works are not rings:
+// those are the artifact classes (BombStunArtifact, ...).
 [CreateAssetMenu(
     fileName = "NewRingUpgrade",
     menuName = "Upgrades/Ring Upgrade"
 )]
 public class RingUpgrade : UpgradeSO
 {
-    [Header("Upgrade Target")]
+    [Header("Stat Bonuses")]
     [SerializeField]
-    private UpgradeTarget target;
+    private List<StatModifier> statBonuses = new List<StatModifier>();
 
-    [Header("Ring Bonus")]
-    [SerializeField]
-    private RingStat stat;
+    // Offered with the normal ring rewards, unless its rarity is
+    // Artifact: then it is offered with the artifacts.
+    public override bool CountsAsRing =>
+        GetRarity() != Rarity.Artifact;
 
-    [SerializeField, Min(1)]
-    private int bonusAmount = 1;
-
-    public UpgradeTarget GetTarget()
+    public IReadOnlyList<StatModifier> GetStatBonuses()
     {
-        return target;
+        return statBonuses;
     }
 
-    public RingStat GetStat()
+    // The bonus this ring gives one character for one stat.
+    public float GetStatBonus(
+        CharacterSO character,
+        string statName,
+        AbilitySO ability)
     {
-        return stat;
-    }
+        if (statBonuses == null ||
+            character == null ||
+            string.IsNullOrEmpty(statName))
+        {
+            return 0f;
+        }
 
-    public int GetBonusAmount()
-    {
-        return bonusAmount;
+        float total = 0f;
+
+        for (int i = 0; i < statBonuses.Count; i++)
+        {
+            StatModifier modifier = statBonuses[i];
+
+            if (modifier == null ||
+                modifier.stat != statName ||
+                !modifier.AppliesToAbility(ability) ||
+                !modifier.AppliesTo(character))
+            {
+                continue;
+            }
+
+            total += modifier.amount;
+        }
+
+        return total;
     }
 }

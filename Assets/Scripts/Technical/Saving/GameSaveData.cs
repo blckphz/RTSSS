@@ -1,18 +1,34 @@
-
 using System;
 using System.Collections.Generic;
 
 [Serializable]
 public class GameSaveData
 {
-    public int saveVersion = 1;
+    // Version 2 added playerHealth.
+    public const int CurrentSaveVersion = 2;
+
+    // Saves written before playerHealth existed have no value for it.
+    public const int UnknownHealth = -1;
+
+    public int saveVersion = CurrentSaveVersion;
 
     public string selectedSquadId;
 
+    // Hero health at the moment of the save.
+    // UnknownHealth means "start the hero at full health".
+    public int playerHealth = UnknownHealth;
+
     public List<SavedNode> nodes = new List<SavedNode>();
 
+    // Each entry is UpgradeSO.SaveId, or the asset name when the
+    // upgrade has no SaveId.
     public List<string> purchasedUpgradeIds =
         new List<string>();
+
+    public bool HasPlayerHealth()
+    {
+        return saveVersion >= 2 && playerHealth > 0;
+    }
 }
 
 [Serializable]

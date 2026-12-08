@@ -376,7 +376,7 @@ public class ChainLightningProjectile : MonoBehaviour
         );
 
         // Send damage with its type so passive resistances can apply.
-        health.TakeDamage(finalDamage, damageType);
+        health.TakeDamage(finalDamage, damageType, user);
 
         if (isCritical)
         {

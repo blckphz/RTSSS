@@ -17,6 +17,9 @@ MonoBehaviour:
   Description: 
   Icon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
   rarity: 0
-  target: 0
-  stat: 6
-  bonusAmount: 10
+  statBonuses:
+  - appliesTo: 0
+    onlyTheseCharacters: []
+    abilitySlot: 1
+    stat: damage
+    amount: 10

@@ -502,12 +502,9 @@ public class UnitMoveBrainManager : MonoBehaviour
                 continue;
             }
 
-            if (myTeam != Team.Player &&
-                other.GetTeam() == Team.Player &&
-                BushBehav.IsHidden(other.gameObject))
-            {
+            // Do not walk toward units this one cannot see.
+            if (Stealth.IsHiddenFrom(currentUnit, other))
                 continue;
-            }
 
             Vector2Int enemyPosition =
                 gridManager.WorldToGridPosition(other.transform.position);

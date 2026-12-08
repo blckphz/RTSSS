@@ -162,7 +162,9 @@ public class ScreenShaker : MonoBehaviour
         // PROTECT AGAINST INVALID VALUES
         // -------------------------------------------------
 
-        startingIntensity = Mathf.Max(0f, intensity);
+        // Scaled by the Screen Shake slider in the options menu.
+        startingIntensity =
+            Mathf.Max(0f, intensity) * GameSettings.ScreenShake;
         shakeTimerTotal = Mathf.Max(0.01f, duration);
         shakeTimer = shakeTimerTotal;
 

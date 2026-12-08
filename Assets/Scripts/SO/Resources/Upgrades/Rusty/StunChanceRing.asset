@@ -17,6 +17,14 @@ MonoBehaviour:
   Description: 
   Icon: {fileID: 0}
   rarity: 0
-  target: 0
-  stat: 5
-  bonusAmount: 100
+  statBonuses:
+  - appliesTo: 0
+    onlyTheseCharacters: []
+    abilitySlot: 0
+    stat: stun_chance_percent
+    amount: 100
+  - appliesTo: 0
+    onlyTheseCharacters: []
+    abilitySlot: 0
+    stat: bomb_stun_bonus_chance
+    amount: 1

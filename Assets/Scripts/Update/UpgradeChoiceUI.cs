@@ -363,7 +363,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             if (ringsOnly)
             {
-                if (!(upgrade is RingUpgrade))
+                if (!upgrade.CountsAsRing)
                     continue;
             }
             else

@@ -13,6 +13,10 @@ public class PlayerDataManager : MonoBehaviour
     private int maxHealth;
     private bool initialized;
 
+    // Health read from a save file, applied the first time the hero
+    // is initialized. 0 or less means there is nothing to apply.
+    private int pendingSavedHealth;
+
 
     // ==================================================
     // PERSISTENT ABILITY STATE
@@ -66,13 +70,26 @@ public class PlayerDataManager : MonoBehaviour
         if (character == null)
             return;
 
+        Initialize(character, character.maxHealth);
+    }
+
+    // effectiveMaxHealth is the hero's max health including upgrades.
+    public void Initialize(CharacterSO character, int effectiveMaxHealth)
+    {
+        if (character == null)
+            return;
+
         maxHealth =
-            Mathf.Max(1, character.maxHealth);
+            Mathf.Max(1, effectiveMaxHealth);
 
         if (!initialized)
         {
             currentHealth =
-                maxHealth;
+                pendingSavedHealth > 0
+                    ? Mathf.Clamp(pendingSavedHealth, 1, maxHealth)
+                    : maxHealth;
+
+            pendingSavedHealth = 0;
 
             initialized =
                 true;
@@ -87,6 +104,39 @@ public class PlayerDataManager : MonoBehaviour
         }
     }
 
+
+    // ==================================================
+    // RUN LIFECYCLE
+    // ==================================================
+
+    // True once the hero has been spawned in this run, which is
+    // when currentHealth starts to mean something.
+    public bool IsInitialized()
+    {
+        return initialized;
+    }
+
+    // Call when a new run starts. This object survives scene loads,
+    // so without this a new run would inherit the previous run's
+    // health (0 after a death) and ability charges.
+    public void ResetForNewRun()
+    {
+        initialized = false;
+        currentHealth = 0;
+        maxHealth = 0;
+        pendingSavedHealth = 0;
+
+        ClearAbilityData();
+    }
+
+    // Call when continuing a saved run. The hero spawns with the
+    // saved health instead of full health.
+    public void RestoreFromSave(int savedHealth)
+    {
+        ResetForNewRun();
+
+        pendingSavedHealth = Mathf.Max(0, savedHealth);
+    }
 
     // ==================================================
     // HEALTH

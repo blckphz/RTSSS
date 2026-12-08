@@ -4,7 +4,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public class BossLobsterBrain : MonoBehaviour
+public class BossLobsterBrain : MonoBehaviour,
+    ICustomEnemyTurn,
+    IRoundEndListener,
+    IIncomingDamageModifier
 {
     [Header("References")]
     [SerializeField] private UnitMoveBrain moveBrain;
@@ -38,6 +41,7 @@ public class BossLobsterBrain : MonoBehaviour
     public bool isOnWater;
 
     private Coroutine retreatCoroutine;
+    private EncounterManager encounterManager;
 
 
     private void Awake()
@@ -206,6 +210,14 @@ public class BossLobsterBrain : MonoBehaviour
     // WATER DAMAGE REDUCTION
     // ==================================================
 
+    // IIncomingDamageModifier: called by HealthManager for every hit.
+    public int ModifyIncomingDamage(
+        int damage,
+        AbilitySO.DamageType damageType)
+    {
+        return ModifyIncomingDamage(damage);
+    }
+
     public int ModifyIncomingDamage(int damage)
     {
         if (damage <= 0)
@@ -285,6 +297,57 @@ public class BossLobsterBrain : MonoBehaviour
 
         retreatRoutineRunning = false;
 
+    }
+
+    // ==================================================
+    // ROUND HOOKS
+    // ==================================================
+
+    // IRoundEndListener: called by RoundManager at the end of a round.
+    public void OnRoundEnd()
+    {
+        RefreshWaterStatus();
+        HealFromWater();
+    }
+
+    // ICustomEnemyTurn: while retreating, the boss runs its own turn
+    // (use every ability, then walk toward the pond) instead of the
+    // standard enemy turn.
+    public bool WantsCustomTurn()
+    {
+        return IsRetreating();
+    }
+
+    public IEnumerator RunCustomTurn()
+    {
+        CacheReferences();
+
+        UnitAttackBrain attackBrain = GetComponent<UnitAttackBrain>();
+
+        if (attackBrain != null &&
+            attackUnit != null &&
+            !attackUnit.IsDead())
+        {
+            yield return attackBrain.UseAllAvailableAbilitiesCoroutine();
+        }
+
+        if (encounterManager == null)
+            encounterManager = FindAnyObjectByType<EncounterManager>();
+
+        if (encounterManager != null && encounterManager.IsFinished())
+            yield break;
+
+        if ((attackUnit != null && attackUnit.IsDead()) ||
+            !IsRetreating() ||
+            moveBrain == null)
+        {
+            yield break;
+        }
+
+        yield return StartCoroutine(TryRetreat());
+
+        while (moveBrain != null && moveBrain.IsMoving())
+            yield return null;
     }
 
     // ==================================================

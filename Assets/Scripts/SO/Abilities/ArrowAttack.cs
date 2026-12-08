@@ -204,7 +204,7 @@ public class ArrowAttack : AbilitySO
             return Vector2.zero;
 
         GridManager gridManager =
-            FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         AttackUnit userUnit = FindAttackUnit(user);
 
@@ -434,5 +434,26 @@ public class ArrowAttack : AbilitySO
     public int GetMaxTargets()
     {
         return maxTargets;
+    }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override void AppendTooltipLines(
+        System.Text.StringBuilder builder,
+        AttackUnit user)
+    {
+        int penetration = GetMaxTargets();
+
+        if (user != null)
+        {
+            turretbehav turret = FindTurretBehaviour(user.gameObject);
+
+            if (turret != null)
+                penetration += turret.GetChainLightningMaxTargetsBonus();
+        }
+
+        builder.AppendLine($"Penetration: {penetration}");
     }
 }

@@ -360,4 +360,18 @@ public class HealAbilitySO : AbilitySO
             target
         );
     }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override bool CanTargetFriendlyUnits => true;
+
+    public override bool IsHealing => true;
+
+    public override bool TryGetCustomStatLine(AttackUnit user, out string line)
+    {
+        line = $"Heal: {GetHealAmount()} | Range: {GetRange()}";
+        return true;
+    }
 }

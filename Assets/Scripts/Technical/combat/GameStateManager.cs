@@ -13,7 +13,10 @@ public class GameStateManager : MonoBehaviour
         Victory,
         Defeat,
         Rewards,
-        GameOver
+        GameOver,
+
+        // Appended last so the serialized startingState keeps its value.
+        RunComplete
     }
 
     [Header("References")]
@@ -42,36 +45,37 @@ public class GameStateManager : MonoBehaviour
             updateManager = FindFirstObjectByType<UpdateManager>();
 
         currentState = startingState;
+
+        ResetUpgradesForNewRun();
+    }
+
+    // Runs in Awake so it is finished before any Start. Units register
+    // with UpdateManager in Start, and a reset after that would
+    // silently drop them.
+    private void ResetUpgradesForNewRun()
+    {
+        GameSession session = GameSession.Instance;
+
+        // A loaded game must keep its upgrades.
+        if (session == null ||
+            !session.NewRunPending ||
+            session.IsLoadingSavedRun)
+        {
+            return;
+        }
+
+        if (updateManager != null)
+            updateManager.BeginNewRun();
     }
 
     private void Start()
     {
         GameSession session = GameSession.Instance;
 
-        if (session == null)
+        // StartingUpgradePending is only ever cleared here, so this
+        // works whether LevelMapManager.Start ran before or after.
+        if (session == null || !session.StartingUpgradePending)
             return;
-
-        if (!session.NewRunPending)
-            return;
-
-        // A loaded game must not reset its upgrades or show starting choices.
-        if (session.IsLoadingSavedRun)
-            return;
-
-        // Reset upgrades BEFORE displaying any starting upgrade choices.
-        if (updateManager == null)
-            updateManager = FindFirstObjectByType<UpdateManager>();
-
-        if (updateManager == null)
-        {
-            Debug.LogError(
-                "[GameStateManager] UpdateManager missing. Cannot initialize new run.",
-                this
-            );
-            return;
-        }
-
-        updateManager.BeginNewRun();
 
         ShowStartingUpgrades();
     }
@@ -93,9 +97,12 @@ public class GameStateManager : MonoBehaviour
         if (upgradeChoiceUI == null)
         {
             Debug.LogError(
-                "[GameStateManager] UpgradeChoiceUI could not be found.",
+                "[GameStateManager] UpgradeChoiceUI could not be found. " +
+                "Starting the run without a starting upgrade.",
                 this
             );
+
+            OnStartingUpgradeSelected();
             return;
         }
 
@@ -108,6 +115,15 @@ public class GameStateManager : MonoBehaviour
     {
         if (GameSession.Instance != null)
             GameSession.Instance.StartingUpgradesComplete();
+
+        // First save of the run, now that it includes the starting
+        // upgrade. If the map is not generated yet this does nothing
+        // and LevelMapManager saves when it generates the map.
+        LevelMapManager levelMapManager =
+            FindFirstObjectByType<LevelMapManager>();
+
+        if (levelMapManager != null)
+            levelMapManager.SaveMap();
 
         SetGameState(GameState.Map);
     }
@@ -165,6 +181,15 @@ public class GameStateManager : MonoBehaviour
 
     public void GameOver()
     {
+        // The hero is dead: this run cannot be continued.
+        if (GameSaverScript.Instance != null)
+            GameSaverScript.Instance.DeleteSave();
+
         SetGameState(GameState.GameOver);
+    }
+
+    public void RunCompleted()
+    {
+        SetGameState(GameState.RunComplete);
     }
 }

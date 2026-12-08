@@ -90,12 +90,9 @@ public class BombAttack : AbilitySO
     {
         int radius = GetExplosionRadius();
 
-        if (user != null && UpdateManager.Instance != null)
-        {
-            radius += UpdateManager.Instance.GetPlayerRingBonus(
-                user,
-                RingStat.ExplosionSize);
-        }
+        // Rings, artifacts and status effects.
+        radius += Mathf.RoundToInt(
+            GetUserStat(user, StatKeys.ExplosionRadius));
 
         return Mathf.Max(0, radius);
     }
@@ -232,7 +229,7 @@ public class BombAttack : AbilitySO
         GridManager gridManager =
             userUnit != null
                 ? userUnit.GetGridManager()
-                : FindFirstObjectByType<GridManager>();
+                : FindGrid();
 
         if (gridManager == null)
             return false;
@@ -348,5 +345,20 @@ public class BombAttack : AbilitySO
             projectileObject);
 
         return true;
+    }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override void AppendTooltipLines(
+        System.Text.StringBuilder builder,
+        AttackUnit user)
+    {
+        GameObject userObject = user != null ? user.gameObject : null;
+
+        int radius = GetEffectiveExplosionRadius(userObject);
+
+        builder.AppendLine($"Blast Radius: {radius}");
     }
 }

@@ -175,13 +175,9 @@ public class GameOverManager : MonoBehaviour
 
 
         // --------------------------------------------------------
-        // TODO:
-        // LOAD YOUR MENU SCENE HERE IF NEEDED
+        // LOAD MENU SCENE
         // --------------------------------------------------------
 
-        Debug.Log(
-            "[GameOverManager] " +
-            "Returned to Main Menu."
-        );
+        RunFlow.ReturnToMainMenu();
     }
 }

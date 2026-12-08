@@ -178,6 +178,8 @@ public class IconBehav :
             audioSource =
                 GetComponent<AudioSource>();
         }
+
+        GameAudio.Register(audioSource, AudioChannel.Sfx);
     }
 
 

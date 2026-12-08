@@ -87,6 +87,14 @@ public class HealthManager : MonoBehaviour
     // PASSIVE SYSTEM
     private PassiveManager passiveManager;
 
+    // Reused list for the components that change incoming damage.
+    private readonly List<IIncomingDamageModifier> incomingDamageModifiers =
+        new List<IIncomingDamageModifier>();
+
+    [Header("Debug")]
+    [Tooltip("Log every damage calculation for this unit.")]
+    [SerializeField] private bool logDamage;
+
     private RectTransform healthTextRect;
     private RectTransform healthBarRect;
 
@@ -224,7 +232,17 @@ public class HealthManager : MonoBehaviour
             return;
 
         team = character.team;
-        maxHealth = Mathf.Max(1, character.maxHealth);
+
+        // Max health from a ring's Stat Bonuses is added
+        // here, when the unit spawns.
+        int bonusMaxHealth = UpdateManager.Instance != null
+            ? Mathf.RoundToInt(
+                UpdateManager.Instance.GetStatUpgradeBonus(
+                    character,
+                    StatKeys.MaxHealth))
+            : 0;
+
+        maxHealth = Mathf.Max(1, character.maxHealth + bonusMaxHealth);
         isPlayerCharacter = character.isPlayerCharacter;
 
         SetupMaterial();
@@ -242,7 +260,7 @@ public class HealthManager : MonoBehaviour
 
             if (playerDataManager != null)
             {
-                playerDataManager.Initialize(character);
+                playerDataManager.Initialize(character, maxHealth);
                 health = playerDataManager.GetHealth();
             }
             else
@@ -286,85 +304,87 @@ public class HealthManager : MonoBehaviour
     // Damage without a specified type is treated as Special.
     public void TakeDamage(int damage)
     {
-        Debug.LogWarning(
-            $"[PASSIVE DEBUG] {name}: TakeDamage(int) called. " +
-            "No damage type supplied. Treating damage as Special."
-        );
-
-        TakeDamage(damage, AbilitySO.DamageType.Special);
+        // No type and no attacker known: counts as Special damage.
+        // Prefer the overload that takes both.
+        TakeDamage(damage, AbilitySO.DamageType.Special, null);
     }
 
-    // Typed damage overload.
+    // Typed damage without a known attacker.
     public void TakeDamage(
         int damage,
         AbilitySO.DamageType damageType)
     {
+        TakeDamage(damage, damageType, null);
+    }
+
+    // The one place damage is applied.
+    //
+    // "source" is the unit that caused the damage. Pass it whenever it
+    // is known: it is what lets passives react ("on hit", "on kill",
+    // "deal more damage to ...") and lets a death be credited to
+    // someone. It may be null for hazards with no owner.
+    //
+    // Order: attacker's passives -> this unit's passives -> every
+    // IIncomingDamageModifier on this unit (boss rules, status effects).
+    public void TakeDamage(
+        int damage,
+        AbilitySO.DamageType damageType,
+        GameObject source)
+    {
         if (damage <= 0 || IsDead())
-        {
-            Debug.LogWarning(
-                $"[PASSIVE DEBUG] {name}: Damage ignored. " +
-                "Damage is zero/negative or unit is dead."
-            );
             return;
+
+        int originalDamage = damage;
+
+        PassiveManager sourcePassives = PassiveManager.FindOn(source);
+
+        if (sourcePassives != null)
+        {
+            damage = sourcePassives.ModifyOutgoingDamage(
+                this,
+                damage,
+                damageType
+            );
         }
 
         if (passiveManager == null)
             passiveManager = GetComponent<PassiveManager>();
 
-        if (passiveManager == null)
+        if (damage > 0 && passiveManager != null)
         {
-            Debug.LogWarning(
-                $"[PASSIVE DEBUG] {name}: No PassiveManager found!"
-            );
-        }
-        else
-        {
-            int originalDamage = damage;
-
             damage = passiveManager.ModifyIncomingDamage(
                 damage,
                 damageType
             );
+        }
 
+        if (damage > 0)
+        {
+            GetComponents(incomingDamageModifiers);
+
+            for (int i = 0;
+                 i < incomingDamageModifiers.Count && damage > 0;
+                 i++)
+            {
+                damage = incomingDamageModifiers[i].ModifyIncomingDamage(
+                    damage,
+                    damageType
+                );
+            }
+        }
+
+        if (logDamage)
+        {
             Debug.Log(
-                $"[PASSIVE DEBUG] {name}: Passive result: " +
-                $"{originalDamage} -> {damage} " +
-                $"(Damage type: {damageType})"
+                $"[DAMAGE] {name}: {originalDamage} -> {damage} " +
+                $"({damageType}, from " +
+                $"{(source != null ? source.name : "unknown")})",
+                this
             );
         }
 
         if (damage <= 0)
-        {
-            Debug.Log(
-                $"[PASSIVE DEBUG] {name}: Damage completely blocked."
-            );
             return;
-        }
-
-        BossLobsterBrain lobster =
-            GetComponent<BossLobsterBrain>();
-
-        if (lobster != null)
-        {
-            int beforeBossModifier = damage;
-
-            damage = lobster.ModifyIncomingDamage(damage);
-
-            Debug.Log(
-                $"[PASSIVE DEBUG] {name}: Boss modifier: " +
-                $"{beforeBossModifier} -> {damage}"
-            );
-        }
-
-        if (damage <= 0)
-        {
-            Debug.Log(
-                $"[PASSIVE DEBUG] {name}: Damage blocked after boss modifier."
-            );
-            return;
-        }
-
-        int oldHealth = health;
 
         health = Mathf.Max(0, health - damage);
 
@@ -388,9 +408,20 @@ public class HealthManager : MonoBehaviour
         NotifyHealthChanged();
         FlashDamage();
 
+        if (passiveManager != null)
+            passiveManager.NotifyDamageTaken(damage, source);
+
+        if (sourcePassives != null)
+            sourcePassives.NotifyDamageDealt(this, damage);
+
         if (health <= 0)
         {
-            Debug.Log($"[PASSIVE DEBUG] {name}: Unit died.");
+            if (sourcePassives != null)
+                sourcePassives.NotifyKill(this);
+
+            if (passiveManager != null)
+                passiveManager.NotifyDeath(source);
+
             Die();
         }
     }
@@ -812,6 +843,8 @@ public class HealthManager : MonoBehaviour
             PlayHealSound();
         }
 
+        // Without this, healing was forgotten at the next encounter.
+        SavePlayerHealth();
         NotifyHealthChanged();
     }
 
@@ -831,6 +864,8 @@ public class HealthManager : MonoBehaviour
             PlayHealSound();
         }
 
+        // Without this, healing was forgotten at the next encounter.
+        SavePlayerHealth();
         NotifyHealthChanged();
     }
 

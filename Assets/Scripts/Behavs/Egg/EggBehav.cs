@@ -1,7 +1,8 @@
 
 using UnityEngine;
 
-public class EggBehav : MonoBehaviour
+// ISkipsEnemyTurn: an egg is on the enemy team but never takes a turn.
+public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 {
     [Header("Flight")]
     [SerializeField] private float arcHeight = 2f;

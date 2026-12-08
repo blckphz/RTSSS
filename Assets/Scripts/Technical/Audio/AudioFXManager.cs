@@ -120,6 +120,24 @@ public class AudioFXManager : MonoBehaviour
             audioSource = gameObject.AddComponent<AudioSource>();
 
         audioSource.playOnAwake = false;
+
+        // Follows the SFX slider in the options menu.
+        GameAudio.Register(audioSource, AudioChannel.Sfx);
+    }
+
+    // ============================================================
+    // PLAY
+    // ============================================================
+
+    // Every sound effect goes through here. "volume" is the clip's own
+    // loudness (0-1); the SFX and master sliders are applied on top by
+    // GameAudio.
+    public void Play(AudioClip clip, float volume = 1f)
+    {
+        if (clip == null || audioSource == null)
+            return;
+
+        audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
     }
 
     // ============================================================
@@ -128,10 +146,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitHover()
     {
-        if (unitHoverClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(unitHoverClip, unitHoverVolume);
+        Play(unitHoverClip, unitHoverVolume);
     }
 
     // ============================================================
@@ -140,10 +155,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitClick()
     {
-        if (unitClickClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(unitClickClip, unitClickVolume);
+        Play(unitClickClip, unitClickVolume);
     }
 
     // ============================================================
@@ -152,10 +164,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayAbilitySelect()
     {
-        if (abilitySelectClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(abilitySelectClip, abilitySelectVolume);
+        Play(abilitySelectClip, abilitySelectVolume);
     }
 
     // ============================================================
@@ -164,10 +173,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayAbilityLaunch()
     {
-        if (abilityLaunchClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(abilityLaunchClip, abilityLaunchVolume);
+        Play(abilityLaunchClip, abilityLaunchVolume);
     }
 
     // ============================================================
@@ -176,10 +182,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitDeselect()
     {
-        if (unitDeselectClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(unitDeselectClip, unitDeselectVolume);
+        Play(unitDeselectClip, unitDeselectVolume);
     }
 
     // ============================================================
@@ -189,10 +192,7 @@ public class AudioFXManager : MonoBehaviour
     // Receives the damage sound directly from HealthManager.
     public void PlayUnitDamage(AudioClip clip, float volume = 1f)
     {
-        if (clip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(clip, volume);
+        Play(clip, volume);
     }
 
     // ============================================================
@@ -201,10 +201,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitHeal()
     {
-        if (unitHealClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(unitHealClip, unitHealVolume);
+        Play(unitHealClip, unitHealVolume);
     }
 
     // ============================================================
@@ -213,10 +210,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayUnitFootstep()
     {
-        if (unitFootstepClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(unitFootstepClip, unitFootstepVolume);
+        Play(unitFootstepClip, unitFootstepVolume);
     }
 
     // ============================================================
@@ -225,10 +219,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayMapNodeHover()
     {
-        if (mapNodeHoverClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(mapNodeHoverClip, mapNodeHoverVolume);
+        Play(mapNodeHoverClip, mapNodeHoverVolume);
     }
 
     // ============================================================
@@ -237,10 +228,7 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayLevelEnter()
     {
-        if (levelEnterClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(levelEnterClip, levelEnterVolume);
+        Play(levelEnterClip, levelEnterVolume);
     }
 
     // ============================================================
@@ -249,9 +237,6 @@ public class AudioFXManager : MonoBehaviour
 
     public void PlayTurnBanner()
     {
-        if (turnBannerClip == null || audioSource == null)
-            return;
-
-        audioSource.PlayOneShot(turnBannerClip, turnBannerVolume);
+        Play(turnBannerClip, turnBannerVolume);
     }
 }

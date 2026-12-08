@@ -325,7 +325,7 @@ public class FrontAttack : AbilitySO
         }
 
         GridManager grid =
-            Object.FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         Vector2Int gridDirection =
             GetDirectionToTarget(grid, userRoot, targetRoot);
@@ -923,7 +923,7 @@ public class FrontAttack : AbilitySO
             return false;
 
         GridManager gridManager =
-            Object.FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         if (gridManager == null)
         {
@@ -1171,7 +1171,7 @@ public class FrontAttack : AbilitySO
             target
         );
 
-        targetHealth.TakeDamage(finalDamage, attackDamageType);
+        targetHealth.TakeDamage(finalDamage, attackDamageType, user);
 
         if (enableAttackDebug && debugDamage)
         {
@@ -1227,5 +1227,39 @@ public class FrontAttack : AbilitySO
             particles.Stop(true);
             particles.Play(true);
         }
+    }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override bool IsDirectional => true;
+
+    public override void OnAttackStart(GameObject user, GameObject target)
+    {
+        PlayAttackStart(user, target);
+    }
+
+    // A melee hit on a unit of your own team is only allowed on a
+    // turret, and only with the turret healing upgrade.
+    public override bool TryOverrideTargetValidity(
+        AttackUnit user,
+        GameObject target,
+        Team userTeam,
+        Team targetTeam,
+        out bool isValid)
+    {
+        isValid = false;
+
+        if (targetTeam != userTeam)
+            return false;
+
+        if (FindTurret(target) == null)
+            return true;
+
+        UnitData userData = user != null ? user.GetUnitData() : null;
+
+        isValid = userData != null && userData.HasMeleeTurretHealUpgrade();
+        return true;
     }
 }

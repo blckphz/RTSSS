@@ -63,7 +63,10 @@ public abstract class AbilitySO : ScriptableObject
 
     public AudioClip launchSFX;
 
-    [Header("Ability Damage Ring")]
+    [Header("Ability Slot")]
+    [Tooltip(
+        "Which slot this ability sits in. A ring for slot 2 applies " +
+        "to whichever ability is in slot 2.")]
     [SerializeField] private AbilitySlot abilitySlot = AbilitySlot.Ability1;
 
     [Header("Day / Night Restriction")]
@@ -142,8 +145,7 @@ public abstract class AbilitySO : ScriptableObject
         if (timeRestriction == AbilityTimeRestriction.AnyTime)
             return true;
 
-        DayNightManager dayNightManager =
-            FindFirstObjectByType<DayNightManager>();
+        DayNightManager dayNightManager = FindDayNightManager();
 
         if (dayNightManager == null)
         {
@@ -189,8 +191,6 @@ public abstract class AbilitySO : ScriptableObject
             ? upgradeable.GetEffectiveDamage(this)
             : damage;
 
-        effectiveDamage += GetAbilityDamageRingBonus(user);
-
         return Mathf.Max(0, effectiveDamage);
     }
 
@@ -208,6 +208,30 @@ public abstract class AbilitySO : ScriptableObject
         return Mathf.Max(0f, criticalDamageBonus);
     }
 
+    // Crit values including the user's upgrades and status effects.
+    public float GetCriticalChance(GameObject user)
+    {
+        return Mathf.Clamp(
+            criticalChance + GetUserStat(user, StatKeys.CritChance),
+            0f,
+            100f);
+    }
+
+    public float GetCriticalDamageBonus(GameObject user)
+    {
+        return Mathf.Max(
+            0f,
+            criticalDamageBonus + GetUserStat(user, StatKeys.CritDamage));
+    }
+
+    // Bonus the user has for a stat when using this ability.
+    protected float GetUserStat(GameObject user, string stat)
+    {
+        AttackUnit unit = FindComponent<AttackUnit>(user);
+
+        return unit != null ? unit.GetStat(stat, this) : 0f;
+    }
+
     public int CalculateDamage(
         GameObject user,
         int baseDamage,
@@ -219,12 +243,12 @@ public abstract class AbilitySO : ScriptableObject
         if (baseDamage <= 0)
             return 0;
 
-        if (Random.Range(0f, 100f) >= GetCriticalChance())
+        if (Random.Range(0f, 100f) >= GetCriticalChance(user))
             return baseDamage;
 
         isCritical = true;
 
-        float multiplier = 1f + GetCriticalDamageBonus() / 100f;
+        float multiplier = 1f + GetCriticalDamageBonus(user) / 100f;
 
         return Mathf.Max(
             0,
@@ -253,88 +277,105 @@ public abstract class AbilitySO : ScriptableObject
             ? upgradeable.GetEffectiveRange(this)
             : range;
 
-        effectiveRange += GetAbilityRangeRingBonus(user);
-
         return Mathf.Max(1, effectiveRange);
     }
 
     // ============================================================
-    // ABILITY-SPECIFIC DAMAGE RING
+    // ABILITY HOOKS
+    //
+    // The shared systems (AttackUnit, the grid highlight, the info
+    // panel) ask the ability these questions instead of checking
+    // "is this a ChainLightning / FrontAttack / ...". A new ability
+    // class overrides the ones it needs and nothing else has to change.
     // ============================================================
 
-    public int GetAbilityDamageRingBonus(GameObject user)
+    // Return true to decide yourself whether "target" may be attacked
+    // with this ability (result goes in isValid). Return false to keep
+    // the default rule: only units of another team.
+    public virtual bool TryOverrideTargetValidity(
+        AttackUnit user,
+        GameObject target,
+        Team userTeam,
+        Team targetTeam,
+        out bool isValid)
     {
-        if (user == null || UpdateManager.Instance == null)
-            return 0;
+        isValid = false;
+        return false;
+    }
 
-        RingStat ringStat;
+    // Called the moment the attack animation starts, before the hit.
+    // Use it for wind-up visuals and sounds.
+    public virtual void OnAttackStart(GameObject user, GameObject target)
+    {
+    }
 
-        switch (abilitySlot)
-        {
-            case AbilitySlot.Ability1:
-                ringStat = RingStat.Ability1Damage;
-                break;
+    // True when the attack only counts as finished after something the
+    // ability spawned reports back (AttackUnit.OnEggLanded), instead of
+    // when the attack animation ends.
+    public virtual bool FinishesOnExternalSignal => false;
 
-            case AbilitySlot.Ability2:
-                ringStat = RingStat.Ability2Damage;
-                break;
+    // True when the ability is aimed in a direction with the mouse and
+    // the preview should follow the cursor.
+    public virtual bool IsDirectional => rangeShape == RangeShape.Shotgun;
 
-            case AbilitySlot.Ability3:
-                ringStat = RingStat.Ability3Damage;
-                break;
+    // True when clicking one of your own units with this ability
+    // selected should use the ability on it instead of selecting it.
+    public virtual bool CanTargetFriendlyUnits => false;
 
-            case AbilitySlot.Ability4:
-                ringStat = RingStat.Ability4Damage;
-                break;
+    // True when the range preview should use the healing colours.
+    public virtual bool IsHealing => false;
 
-            default:
-                return 0;
-        }
+    // Replace the "Damage | Range | Crit" line of the info panel.
+    // Return false to keep the default line.
+    public virtual bool TryGetCustomStatLine(AttackUnit user, out string line)
+    {
+        line = null;
+        return false;
+    }
 
-        return UpdateManager.Instance.GetPlayerRingBonus(user, ringStat);
+    // Extra lines for the info panel (bounces, blast radius, ...).
+    public virtual void AppendTooltipLines(
+        System.Text.StringBuilder builder,
+        AttackUnit user)
+    {
     }
 
     // ============================================================
-    // ABILITY-SPECIFIC RANGE RING
+    // SHARED SCENE LOOKUPS
+    //
+    // Found once per scene and remembered, instead of searching the
+    // scene every time an ability is checked or used.
     // ============================================================
 
-    public int GetAbilityRangeRingBonus(GameObject user)
+    private static GridManager cachedGrid;
+    private static DayNightManager cachedDayNightManager;
+
+    protected static GridManager FindGrid()
     {
-        if (user == null || UpdateManager.Instance == null)
-            return 0;
+        if (cachedGrid == null)
+            cachedGrid = FindFirstObjectByType<GridManager>();
 
-        RingStat ringStat;
+        return cachedGrid;
+    }
 
-        switch (abilitySlot)
+    protected static DayNightManager FindDayNightManager()
+    {
+        if (cachedDayNightManager == null)
         {
-            case AbilitySlot.Ability1:
-                ringStat = RingStat.Ability1Range;
-                break;
-
-            case AbilitySlot.Ability2:
-                ringStat = RingStat.Ability2Range;
-                break;
-
-            case AbilitySlot.Ability3:
-                ringStat = RingStat.Ability3Range;
-                break;
-
-            case AbilitySlot.Ability4:
-                ringStat = RingStat.Ability4Range;
-                break;
-
-            default:
-                return 0;
+            cachedDayNightManager =
+                FindFirstObjectByType<DayNightManager>();
         }
 
-        return UpdateManager.Instance.GetPlayerRingBonus(user, ringStat);
+        return cachedDayNightManager;
     }
 
     // ============================================================
     // FIND COMPONENT
     // ============================================================
 
-    private static T FindComponent<T>(GameObject obj)
+    // Looks on the object, then its parents, then its children.
+    // Ability classes can use this instead of their own copy.
+    protected static T FindComponent<T>(GameObject obj)
         where T : Component
     {
         if (obj == null)

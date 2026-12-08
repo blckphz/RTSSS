@@ -219,7 +219,7 @@ public class RadiusAttack : AbilitySO
             return false;
 
         GridManager gridManager =
-            Object.FindFirstObjectByType<GridManager>();
+            FindGrid();
 
         if (gridManager == null)
             return false;
@@ -317,11 +317,23 @@ public class RadiusAttack : AbilitySO
                     continue;
                 }
 
-                health.TakeDamage(damage);
+                health.TakeDamage(
+                    damage,
+                    AbilitySO.DamageType.Special,
+                    userRoot);
                 hitSomething = true;
             }
         }
 
         return hitSomething;
+    }
+
+    // ============================================================
+    // ABILITY HOOKS
+    // ============================================================
+
+    public override void OnAttackStart(GameObject user, GameObject target)
+    {
+        PlayAttackStart(user, target);
     }
 }

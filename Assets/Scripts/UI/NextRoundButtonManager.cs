@@ -113,6 +113,9 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
 
     private void Awake()
     {
+        GameAudio.Register(hoverAudioSource, AudioChannel.Sfx);
+        GameAudio.Register(pressAudioSource, AudioChannel.Sfx);
+
         if (buttonTransform == null)
             buttonTransform = transform as RectTransform;
 

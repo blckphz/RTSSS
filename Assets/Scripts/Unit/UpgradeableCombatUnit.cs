@@ -3,7 +3,9 @@ using UnityEngine;
 
 public class UpgradeableCombatUnit : MonoBehaviour
 {
-    [Header("Runtime Ring Bonuses")]
+    // Fixed bonuses for this prefab. Ring bonuses no longer live here:
+    // they come from the stat system (see RingUpgrade, AttackUnit.GetStat).
+    [Header("Prefab Bonuses")]
     [SerializeField] private int bonusHealth;
     [SerializeField] private int bonusDamage;
     [SerializeField] private int bonusRange;
@@ -38,41 +40,6 @@ public class UpgradeableCombatUnit : MonoBehaviour
 
         if (healthManager == null)
             healthManager = GetComponentInParent<HealthManager>();
-    }
-
-    public bool CanApplyUpgrade(UpgradeSO upgrade)
-    {
-        if (!(upgrade is RingUpgrade ring))
-            return false;
-
-        return ring.GetTarget() == UpgradeTarget.Turret &&
-               ring.GetStat() != RingStat.ChainBounce;
-    }
-
-    public void ApplyUpgrade(UpgradeSO upgrade)
-    {
-        if (!CanApplyUpgrade(upgrade))
-            return;
-
-        RingUpgrade ring = (RingUpgrade)upgrade;
-        int amount = ring.GetBonusAmount();
-
-        switch (ring.GetStat())
-        {
-            case RingStat.Health:
-                bonusHealth += amount;
-
-                FindHealthManager();
-
-                if (healthManager != null)
-                    healthManager.AddMaxHealth(amount);
-
-                break;
-
-            case RingStat.Range:
-                bonusRange += amount;
-                break;
-        }
     }
 
     public int GetEffectiveDamage(int baseDamage)

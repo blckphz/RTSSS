@@ -153,6 +153,8 @@ public class NextRoundTextManager : MonoBehaviour
 
         roundAudioSource.playOnAwake = false;
 
+        GameAudio.Register(roundAudioSource, AudioChannel.Sfx);
+
         if (animationTarget != null)
         {
             originalPosition =

@@ -27,14 +27,6 @@ public class UpdateManager : MonoBehaviour
     private readonly HashSet<UpgradeSO> appliedToCharacters =
         new HashSet<UpgradeSO>();
 
-    private readonly Dictionary<UnitData, HashSet<RingUpgrade>>
-        appliedPlayerRings =
-        new Dictionary<UnitData, HashSet<RingUpgrade>>();
-
-    private readonly Dictionary<UnitData, HashSet<RingUpgrade>>
-        appliedChainBounce =
-        new Dictionary<UnitData, HashSet<RingUpgrade>>();
-
     // =====================================================
     // UNITY
     // =====================================================
@@ -54,55 +46,6 @@ public class UpdateManager : MonoBehaviour
     {
         if (Instance == this)
             Instance = null;
-    }
-
-    // =====================================================
-    // CHECK IF UNIT IS A TURRET
-    // =====================================================
-
-    private bool IsTurretUnit(UnitData unit)
-    {
-        if (unit == null)
-            return false;
-
-        turretbehav turret =
-            unit.GetComponent<turretbehav>();
-
-        if (turret == null)
-        {
-            turret =
-                unit.GetComponentInParent<turretbehav>();
-        }
-
-        if (turret == null)
-        {
-            turret =
-                unit.GetComponentInChildren<turretbehav>(true);
-        }
-
-        return turret != null;
-    }
-
-    // =====================================================
-    // CHECK ACTUAL PLAYER
-    // =====================================================
-
-    private bool IsActualPlayerUnit(UnitData unit)
-    {
-        if (unit == null)
-            return false;
-
-        CharacterSO character = unit.GetCharacter();
-
-        if (character == null)
-            return false;
-
-        // A turret must never replace the actual player.
-        if (IsTurretUnit(unit))
-            return false;
-
-        return character.isPlayerCharacter ||
-               character.team == Team.Player;
     }
 
     // =====================================================
@@ -130,7 +73,6 @@ public class UpdateManager : MonoBehaviour
         );
 
         ApplyStoredUnitUpgrades();
-        ApplyPlayerRingUpgrades();
     }
 
     // =====================================================
@@ -165,23 +107,6 @@ public class UpdateManager : MonoBehaviour
 
         ApplyStoredUnitUpgrades();
         ApplyStoredCharacterUpgrades();
-
-        if (appliedPlayerRings.TryGetValue(
-            unit,
-            out HashSet<RingUpgrade> applied))
-        {
-            foreach (UpgradeSO upgrade in purchasedUpgrades)
-            {
-                if (upgrade is RingUpgrade ring &&
-                    ring.GetTarget() == UpgradeTarget.Player &&
-                    ring.GetStat() == RingStat.Health)
-                {
-                    applied.Remove(ring);
-                }
-            }
-        }
-
-        ApplyPlayerRingUpgrades();
 
         Debug.Log(
             "[PLAYER REFRESHED] " +
@@ -256,20 +181,13 @@ public class UpdateManager : MonoBehaviour
         );
 
         // RING UPGRADES
+        //
+        // Nothing to apply: a ring is a list of stat bonuses that units
+        // read from the purchased list whenever they need the number
+        // (see GetStatUpgradeBonus).
 
-        if (upgrade is RingUpgrade ring)
-        {
-            if (ring.GetTarget() == UpgradeTarget.Player)
-            {
-                ApplyPlayerRingUpgrade(ring);
-            }
-            else if (ring.GetTarget() == UpgradeTarget.Turret)
-            {
-                ApplyToAllCombatUnits(ring);
-            }
-
+        if (upgrade is RingUpgrade)
             return;
-        }
 
         // TURRET CHARGE
 
@@ -327,14 +245,8 @@ public class UpdateManager : MonoBehaviour
                 continue;
             }
 
-            if (upgrade is RingUpgrade ring)
-            {
-                ApplyCombatUnitRingUpgrade(target, ring);
-            }
-            else if (upgrade is TurretChargeUpgrade chargeUpgrade)
-            {
+            if (upgrade is TurretChargeUpgrade chargeUpgrade)
                 ApplyCombatUnitChargeUpgrade(target, chargeUpgrade);
-            }
         }
     }
 
@@ -400,69 +312,9 @@ public class UpdateManager : MonoBehaviour
             if (upgrade == null)
                 continue;
 
-            if (upgrade is RingUpgrade ring &&
-                ring.GetTarget() == UpgradeTarget.Turret)
-            {
-                ApplyCombatUnitRingUpgrade(target, ring);
-            }
-            else if (upgrade is TurretChargeUpgrade chargeUpgrade)
-            {
+            if (upgrade is TurretChargeUpgrade chargeUpgrade)
                 ApplyCombatUnitChargeUpgrade(target, chargeUpgrade);
-            }
         }
-    }
-
-    // =====================================================
-    // APPLY RING TO COMBAT UNIT
-    // =====================================================
-
-    private void ApplyCombatUnitRingUpgrade(
-        UpgradeableCombatUnit target,
-        RingUpgrade ring)
-    {
-        if (target == null || ring == null)
-            return;
-
-        if (ring.GetTarget() != UpgradeTarget.Turret)
-            return;
-
-        if (ring.GetStat() == RingStat.ChainBounce)
-            return;
-
-        if (!appliedToCombatUnits.ContainsKey(target))
-        {
-            appliedToCombatUnits[target] =
-                new HashSet<UpgradeSO>();
-        }
-
-        if (appliedToCombatUnits[target].Contains(ring))
-            return;
-
-        if (!target.CanApplyUpgrade(ring))
-        {
-            Debug.LogWarning(
-                "[TURRET RING REJECTED] " +
-                ring.UpgradeName +
-                " | Unit: " + target.gameObject.name
-            );
-
-            return;
-        }
-
-        target.ApplyUpgrade(ring);
-
-        appliedToCombatUnits[target].Add(ring);
-
-        Debug.Log(
-            "[TURRET RING APPLIED] " +
-            target.gameObject.name +
-            " | Team: " +
-            (target.GetComponent<HealthManager>() != null
-                ? target.GetComponent<HealthManager>().GetTeam().ToString()
-                : "Unknown") +
-            " | Stat: " + ring.GetStat() +
-            " | Bonus: +" + ring.GetBonusAmount()
-        );
     }
 
     // =====================================================
@@ -621,287 +473,30 @@ public class UpdateManager : MonoBehaviour
     }
 
     // =====================================================
-    // PLAYER RINGS
+    // GET STAT UPGRADE BONUS
     // =====================================================
 
-    private void ApplyPlayerRingUpgrades()
+    // The total bonus that the purchased rings give one
+    // character for one stat. Nothing is stored per unit: this is
+    // worked out from the purchased list every time, so it is right
+    // for any unit, whenever it was spawned.
+    public float GetStatUpgradeBonus(
+        CharacterSO character,
+        string stat,
+        AbilitySO ability = null)
     {
-        if (currentUnit == null)
-            return;
+        if (character == null || string.IsNullOrEmpty(stat))
+            return 0f;
 
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        float total = 0f;
+
+        for (int i = 0; i < purchasedUpgrades.Count; i++)
         {
-            if (upgrade is RingUpgrade ring &&
-                ring.GetTarget() == UpgradeTarget.Player)
-            {
-                ApplyPlayerRingUpgrade(ring);
-            }
-        }
-    }
-
-    private void ApplyPlayerRingUpgrade(RingUpgrade ring)
-    {
-        if (ring == null || currentUnit == null)
-            return;
-
-        if (!IsActualPlayerUnit(currentUnit))
-        {
-            Debug.LogWarning(
-                "[PLAYER RING BLOCKED] Current UnitData is not the player."
-            );
-
-            return;
+            if (purchasedUpgrades[i] is RingUpgrade ring)
+                total += ring.GetStatBonus(character, stat, ability);
         }
 
-        if (!appliedPlayerRings.ContainsKey(currentUnit))
-        {
-            appliedPlayerRings[currentUnit] =
-                new HashSet<RingUpgrade>();
-        }
-
-        if (appliedPlayerRings[currentUnit].Contains(ring))
-            return;
-
-        int amount = ring.GetBonusAmount();
-
-        Debug.Log(
-            "[PLAYER RING CHECK] " +
-            currentUnit.gameObject.name +
-            " | Stat: " + ring.GetStat() +
-            " | Bonus: +" + amount
-        );
-
-        switch (ring.GetStat())
-        {
-            case RingStat.Health:
-                {
-                    HealthManager healthManager =
-                        currentUnit.GetComponent<HealthManager>();
-
-                    if (healthManager == null)
-                    {
-                        healthManager =
-                            currentUnit.GetComponentInChildren<HealthManager>(true);
-                    }
-
-                    if (healthManager == null)
-                    {
-                        Debug.LogWarning(
-                            "[PLAYER RING FAILED] No HealthManager found."
-                        );
-
-                        return;
-                    }
-
-                    healthManager.AddMaxHealth(amount);
-
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING APPLIED] Health +" + amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.ChainBounce:
-                {
-                    CharacterSO character = currentUnit.GetCharacter();
-
-                    if (character == null)
-                        return;
-
-                    ChainLightning chainLightning =
-                        character.GetAbility<ChainLightning>();
-
-                    if (chainLightning == null)
-                    {
-                        Debug.LogWarning(
-                            "[PLAYER RING FAILED] ChainLightning not found."
-                        );
-
-                        return;
-                    }
-
-                    if (!appliedChainBounce.ContainsKey(currentUnit))
-                    {
-                        appliedChainBounce[currentUnit] =
-                            new HashSet<RingUpgrade>();
-                    }
-
-                    if (appliedChainBounce[currentUnit].Contains(ring))
-                        return;
-
-                    currentUnit.AddBonusJumps(
-                        chainLightning,
-                        amount
-                    );
-
-                    appliedChainBounce[currentUnit].Add(ring);
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING APPLIED] Chain Bounce +" + amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.BounceRange:
-                {
-                    CharacterSO character = currentUnit.GetCharacter();
-
-                    if (character == null)
-                        return;
-
-                    ChainLightning chainLightning =
-                        character.GetAbility<ChainLightning>();
-
-                    if (chainLightning == null)
-                    {
-                        Debug.LogWarning(
-                            "[PLAYER RING FAILED] ChainLightning not found."
-                        );
-
-                        return;
-                    }
-
-                    currentUnit.AddBonusBounceRange(
-                        chainLightning,
-                        amount
-                    );
-
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING APPLIED] Bounce Range +" + amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.ExplosionSize:
-            case RingStat.Ability1Damage:
-            case RingStat.Ability2Damage:
-            case RingStat.Ability3Damage:
-            case RingStat.Ability4Damage:
-            case RingStat.Ability1Range:
-            case RingStat.Ability2Range:
-            case RingStat.Ability3Range:
-            case RingStat.Ability4Range:
-                {
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING REGISTERED] " +
-                        ring.GetStat() +
-                        " | Bonus: +" + amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.Range:
-                {
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING REGISTERED] Range +" + amount
-                    );
-
-                    break;
-                }
-
-            case RingStat.StunChance:
-                {
-                    // Bomb explosion stun chance bonus.
-                    // Ring amount is a percentage, so convert it to 0-1.
-                    currentUnit.AddBonusBombStunChance(
-                        amount / 100f
-                    );
-
-                    // Chain Lightning stun chance bonus.
-                    CharacterSO character = currentUnit.GetCharacter();
-
-                    ChainLightning chainLightning = null;
-
-                    if (character != null)
-                    {
-                        chainLightning =
-                            character.GetAbility<ChainLightning>();
-                    }
-
-                    if (chainLightning != null)
-                    {
-                        currentUnit.AddBonusStunChance(
-                            chainLightning,
-                            amount
-                        );
-
-                        Debug.Log(
-                            "[PLAYER RING APPLIED] Stun Chance +" +
-                            amount +
-                            "% | ChainLightning"
-                        );
-                    }
-                    else
-                    {
-                        Debug.Log(
-                            "[PLAYER RING] ChainLightning not found. " +
-                            "Bomb stun bonus was still applied."
-                        );
-                    }
-
-                    appliedPlayerRings[currentUnit].Add(ring);
-
-                    Debug.Log(
-                        "[PLAYER RING APPLIED] Bomb Stun Chance +" +
-                        amount +
-                        "%"
-                    );
-
-                    break;
-                }
-        }
-    }
-
-    // =====================================================
-    // GET PLAYER RING BONUS
-    // =====================================================
-
-    public int GetPlayerRingBonus(GameObject user, RingStat stat)
-    {
-        if (user == null || currentUnit == null)
-            return 0;
-
-        UnitData userUnit = user.GetComponent<UnitData>();
-
-        if (userUnit == null)
-            userUnit = user.GetComponentInParent<UnitData>();
-
-        if (userUnit == null)
-            userUnit = user.GetComponentInChildren<UnitData>(true);
-
-        if (userUnit != currentUnit)
-            return 0;
-
-        int totalBonus = 0;
-
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
-        {
-            if (!(upgrade is RingUpgrade ring))
-                continue;
-
-            if (ring.GetTarget() != UpgradeTarget.Player)
-                continue;
-
-            if (ring.GetStat() != stat)
-                continue;
-
-            totalBonus += ring.GetBonusAmount();
-        }
-
-        return totalBonus;
+        return total;
     }
 
     // =====================================================
@@ -929,8 +524,6 @@ public class UpdateManager : MonoBehaviour
         combatUnits.Clear();
         appliedToCombatUnits.Clear();
 
-        appliedPlayerRings.Clear();
-        appliedChainBounce.Clear();
 
         currentUnit = null;
 
@@ -967,7 +560,7 @@ public class UpdateManager : MonoBehaviour
             if (upgrade == null)
                 continue;
 
-            string id = upgrade.name;
+            string id = GetUpgradeSaveKey(upgrade);
 
             if (!ids.Contains(id))
                 ids.Add(id);
@@ -996,8 +589,6 @@ public class UpdateManager : MonoBehaviour
         appliedToUnits.Clear();
         appliedToCharacters.Clear();
         appliedToCombatUnits.Clear();
-        appliedPlayerRings.Clear();
-        appliedChainBounce.Clear();
 
         foreach (string id in savedIds)
         {
@@ -1030,7 +621,6 @@ public class UpdateManager : MonoBehaviour
         {
             ApplyStoredUnitUpgrades();
             ApplyStoredCharacterUpgrades();
-            ApplyPlayerRingUpgrades();
         }
 
         // Apply upgrades to registered combat units.
@@ -1045,17 +635,39 @@ public class UpdateManager : MonoBehaviour
     // FIND UPGRADE ASSET
     // =====================================================
 
+    // The key an upgrade is written to the save file under.
+    // SaveId survives renaming the asset; the asset name is only the
+    // fallback for upgrades that have no SaveId yet.
+    private static string GetUpgradeSaveKey(UpgradeSO upgrade)
+    {
+        return string.IsNullOrWhiteSpace(upgrade.SaveId)
+            ? upgrade.name
+            : upgrade.SaveId.Trim();
+    }
+
+    private UpgradeSO[] allUpgradesCache;
+
     private UpgradeSO FindUpgradeById(string id)
     {
-        UpgradeSO[] allUpgrades =
-            Resources.LoadAll<UpgradeSO>("");
+        if (allUpgradesCache == null)
+            allUpgradesCache = Resources.LoadAll<UpgradeSO>("");
 
-        foreach (UpgradeSO upgrade in allUpgrades)
+        // SaveId first: that is what current saves contain.
+        foreach (UpgradeSO upgrade in allUpgradesCache)
         {
-            if (upgrade == null)
-                continue;
+            if (upgrade != null &&
+                !string.IsNullOrWhiteSpace(upgrade.SaveId) &&
+                upgrade.SaveId.Trim() == id)
+            {
+                return upgrade;
+            }
+        }
 
-            if (upgrade.name == id)
+        // Asset name second: upgrades without a SaveId, and saves
+        // written before SaveId was used.
+        foreach (UpgradeSO upgrade in allUpgradesCache)
+        {
+            if (upgrade != null && upgrade.name == id)
                 return upgrade;
         }
 

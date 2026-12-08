@@ -28,7 +28,6 @@ public class RoundManager : MonoBehaviour
     public event Action<int> OnRoundChanged;
     public event Action<RoundState> OnRoundStateChanged;
     public event Action OnEnemyTurnStarted;
-    public event Action<bool> OnBossWaterStatusChecked;
 
     [Header("References")]
     [SerializeField] private CombatManager combatManager;
@@ -41,9 +40,6 @@ public class RoundManager : MonoBehaviour
     [SerializeField] private LineWalkPreview lineWalkPreview;
     [SerializeField] private WaterManager waterManager;
 
-    [Header("Water Check")]
-    [SerializeField] private BossLobsterBrain bossLobster;
-
     [Header("Settings")]
     [SerializeField] private float delayBetweenUnits = 0.1f;
 
@@ -51,6 +47,13 @@ public class RoundManager : MonoBehaviour
 
     private readonly List<AbilityLogEntry> roundAbilityLogs =
         new List<AbilityLogEntry>();
+
+    // Reused lists for the round start / round end callbacks.
+    private readonly List<IRoundStartListener> roundStartListeners =
+        new List<IRoundStartListener>();
+
+    private readonly List<IRoundEndListener> roundEndListeners =
+        new List<IRoundEndListener>();
 
     private readonly List<AttackUnit> cachedUnits =
         new List<AttackUnit>();
@@ -89,9 +92,6 @@ public class RoundManager : MonoBehaviour
 
         if (waterManager == null)
             waterManager = FindAnyObjectByType<WaterManager>();
-
-        if (bossLobster == null)
-            bossLobster = FindAnyObjectByType<BossLobsterBrain>();
 
         unitDelay = new WaitForSeconds(
             Mathf.Max(0f, delayBetweenUnits)
@@ -314,7 +314,8 @@ public class RoundManager : MonoBehaviour
                 continue;
             }
 
-            if (enemy.GetComponent<EggBehav>() != null)
+            // Units that never take a turn (eggs, totems, ...).
+            if (enemy.GetComponent<ISkipsEnemyTurn>() != null)
                 continue;
 
             if (combatManager.IsEnemyLocked(enemy))
@@ -330,14 +331,26 @@ public class RoundManager : MonoBehaviour
                 continue;
             }
 
-            BossLobsterBrain bossBrain =
-                enemy.GetComponent<BossLobsterBrain>();
+            // A status effect that stops the unit from acting costs it
+            // this turn. The effect counts down at the end of the round.
+            if (StatusEffectManager.PreventsActing(enemy))
+            {
+                if (delayBetweenUnits > 0f)
+                    yield return unitDelay;
 
-            bool isRetreatingBoss =
-                bossBrain != null &&
-                bossBrain.IsRetreating();
+                continue;
+            }
 
-            if (!isRetreatingBoss && !HasAnyAbility(enemy))
+            // A unit can replace the standard "move, then attack" turn
+            // with its own behaviour (a boss phase, a fleeing enemy).
+            ICustomEnemyTurn customTurn =
+                enemy.GetComponent<ICustomEnemyTurn>();
+
+            bool usesCustomTurn =
+                customTurn != null &&
+                customTurn.WantsCustomTurn();
+
+            if (!usesCustomTurn && !HasAnyAbility(enemy))
                 continue;
 
             if (canvasJuiceManager != null)
@@ -346,41 +359,11 @@ public class RoundManager : MonoBehaviour
 
             yield return null;
 
-            if (isRetreatingBoss)
+            if (usesCustomTurn)
             {
-                UnitAttackBrain attackBrain =
-                    enemy.GetComponent<UnitAttackBrain>();
-
-                if (attackBrain != null &&
-                    !enemy.IsDead())
-                {
-                    Debug.Log(
-                        "[RoundManager] Retreating lobster is using abilities."
-                    );
-
-                    yield return attackBrain
-                        .UseAllAvailableAbilitiesCoroutine();
-                }
-
-                if (encounterManager != null &&
-                    encounterManager.IsFinished())
-                {
-                    combatManager.ClearEnemyTurnLocks();
-                    yield break;
-                }
-
-                if (!enemy.IsDead() &&
-                    bossBrain != null &&
-                    bossBrain.IsRetreating())
-                {
-                    Debug.Log(
-                        "[RoundManager] Retreating lobster is moving toward the pond."
-                    );
-
-                    yield return StartCoroutine(
-                        ExecuteBossRetreat(bossBrain)
-                    );
-                }
+                yield return StartCoroutine(
+                    customTurn.RunCustomTurn()
+                );
             }
             else
             {
@@ -426,28 +409,6 @@ public class RoundManager : MonoBehaviour
         }
 
         combatManager.ClearEnemyTurnLocks();
-    }
-
-    // ==================================================
-    // BOSS RETREAT
-    // ==================================================
-
-    private IEnumerator ExecuteBossRetreat(
-        BossLobsterBrain boss)
-    {
-        if (boss == null || !boss.IsRetreating())
-            yield break;
-
-        UnitMoveBrain moveBrain =
-            boss.GetComponent<UnitMoveBrain>();
-
-        if (moveBrain == null)
-            yield break;
-
-        yield return StartCoroutine(boss.TryRetreat());
-
-        while (moveBrain != null && moveBrain.IsMoving())
-            yield return null;
     }
 
     // ==================================================
@@ -502,18 +463,7 @@ public class RoundManager : MonoBehaviour
             }
         }
 
-        if (bossLobster == null)
-            bossLobster = FindAnyObjectByType<BossLobsterBrain>();
-
-        if (bossLobster != null)
-        {
-            bossLobster.RefreshWaterStatus();
-
-            OnBossWaterStatusChecked?.Invoke(
-                bossLobster.IsOnWater());
-
-            bossLobster.HealFromWater();
-        }
+        NotifyRoundEnd();
 
         currentRound++;
         roundRunning = false;
@@ -611,12 +561,58 @@ public class RoundManager : MonoBehaviour
                 continue;
 
             unit.StartNewRound();
+            NotifyRoundStart(unit);
+        }
+    }
 
-            turretbehav turret =
-                unit.GetComponent<turretbehav>();
+    // ==================================================
+    // ROUND CALLBACKS
+    //
+    // Any component on a unit that implements IRoundStartListener or
+    // IRoundEndListener is called here: passives, status effects,
+    // turret charges, boss rules. RoundManager does not need to know
+    // which unit types exist.
+    // ==================================================
 
-            if (turret != null)
-                turret.ConsumeChainLightningCharge();
+    private void NotifyRoundStart(AttackUnit unit)
+    {
+        if (unit == null || unit.IsDead())
+            return;
+
+        unit.GetComponentsInChildren(false, roundStartListeners);
+
+        for (int i = 0; i < roundStartListeners.Count; i++)
+        {
+            if (roundStartListeners[i] != null)
+                roundStartListeners[i].OnRoundStart();
+        }
+
+        roundStartListeners.Clear();
+    }
+
+    private void NotifyRoundEnd()
+    {
+        List<AttackUnit> units = CombatUtility.GetAllAliveUnits();
+
+        if (units == null)
+            return;
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            AttackUnit unit = units[i];
+
+            if (unit == null || unit.IsDead())
+                continue;
+
+            unit.GetComponentsInChildren(false, roundEndListeners);
+
+            for (int j = 0; j < roundEndListeners.Count; j++)
+            {
+                if (roundEndListeners[j] != null)
+                    roundEndListeners[j].OnRoundEnd();
+            }
+
+            roundEndListeners.Clear();
         }
     }
 

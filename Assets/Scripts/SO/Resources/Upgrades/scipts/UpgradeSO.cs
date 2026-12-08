@@ -30,6 +30,10 @@ public abstract class UpgradeSO : ScriptableObject
         return rarity;
     }
 
+    // True when this upgrade is offered with the normal ring rewards
+    // (starting ring and the reward after a normal fight).
+    public virtual bool CountsAsRing => false;
+
     public virtual void Apply(CharacterSO character)
     {
         if (character == null)

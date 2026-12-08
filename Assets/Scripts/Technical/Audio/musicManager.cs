@@ -51,6 +51,9 @@ public class musicManager : MonoBehaviour
 
         musicSource.loop = true;
         musicSource.playOnAwake = false;
+
+        // Follows the Music slider in the options menu.
+        GameAudio.Register(musicSource, AudioChannel.Music);
     }
 
 

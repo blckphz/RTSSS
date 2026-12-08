@@ -409,10 +409,8 @@ public class AttackUnit : MonoBehaviour
 
     private void PlayAbilityAttackStart(AbilitySO ability, GameObject target)
     {
-        if (ability is FrontAttack frontAttack)
-            frontAttack.PlayAttackStart(gameObject, target);
-        else if (ability is RadiusAttack radiusAttack)
-            radiusAttack.PlayAttackStart(gameObject, target);
+        if (ability != null)
+            ability.OnAttackStart(gameObject, target);
     }
 
     // ============================================================
@@ -686,7 +684,10 @@ public class AttackUnit : MonoBehaviour
             return;
         }
 
-        waitingForEggLanding = ability is EggAbil;
+        // Some abilities (a thrown egg, a slow projectile) end when
+        // their own object reports back, not when the animation ends.
+        waitingForEggLanding =
+            ability != null && ability.FinishesOnExternalSignal;
 
         CompleteAbilityUse(ability);
         TriggerAttackVisuals(ability, target, targetTile);
@@ -887,22 +888,6 @@ public class AttackUnit : MonoBehaviour
         return result;
     }
 
-    private turretbehav GetTargetTurret(GameObject target)
-    {
-        if (target == null)
-            return null;
-
-        turretbehav result = target.GetComponent<turretbehav>();
-
-        if (result == null)
-            result = target.GetComponentInParent<turretbehav>();
-
-        if (result == null)
-            result = target.GetComponentInChildren<turretbehav>();
-
-        return result;
-    }
-
     public bool IsValidTarget(GameObject target)
     {
         return IsValidTarget(target, null);
@@ -924,29 +909,18 @@ public class AttackUnit : MonoBehaviour
         if (playerLocked && targetTeam != Team.Player)
             return false;
 
-        // Chain Lightning can target unlocked player turrets.
-        if (selectedAbility is ChainLightning && targetTeam == Team.Player)
+        // An ability can have its own targeting rule (charging a
+        // friendly turret, healing an ally, ...). It answers here, so
+        // this class does not need to know any ability by name.
+        if (selectedAbility != null &&
+            selectedAbility.TryOverrideTargetValidity(
+                this,
+                target,
+                attackerTeam,
+                targetTeam,
+                out bool abilityAllowsTarget))
         {
-            turretbehav turret = GetTargetTurret(target);
-
-            if (turret != null && turret.IsChainLightningUnlocked())
-                return true;
-        }
-
-        // Friendly turret healing exception.
-        if (selectedAbility is FrontAttack && targetTeam == attackerTeam)
-        {
-            turretbehav turret = GetTargetTurret(target);
-
-            if (turret == null)
-                return false;
-
-            FindUnitData();
-
-            if (unitData == null || !unitData.HasMeleeTurretHealUpgrade())
-                return false;
-
-            return true;
+            return abilityAllowsTarget;
         }
 
         return targetTeam != attackerTeam;
@@ -959,6 +933,9 @@ public class AttackUnit : MonoBehaviour
     public bool CanAttack()
     {
         if (healthManager == null || healthManager.IsDead() || attackInProgress)
+            return false;
+
+        if (StatusEffectManager.PreventsActing(this))
             return false;
 
         for (int i = 0; i < abilities.Count; i++)
@@ -1086,10 +1063,9 @@ public class AttackUnit : MonoBehaviour
             damage += upgradeable.GetBonusDamage();
 
         damage += GetDayNightDamageBonus();
-        damage += abilitySO.GetAbilityDamageRingBonus(gameObject);
 
-        if (GetTeam() == Team.Player && updateManager == null)
-            updateManager = FindFirstObjectByType<UpdateManager>();
+        // Rings, artifacts and status effects.
+        damage += Mathf.RoundToInt(GetStat(StatKeys.Damage, abilitySO));
 
         return Mathf.Max(0, damage);
     }
@@ -1110,20 +1086,8 @@ public class AttackUnit : MonoBehaviour
         if (upgradeable != null)
             range += upgradeable.GetBonusRange();
 
-        if (GetTeam() == Team.Player)
-        {
-            if (updateManager == null)
-                updateManager = FindFirstObjectByType<UpdateManager>();
-
-            if (updateManager != null)
-            {
-                range += updateManager.GetPlayerRingBonus(
-                    gameObject,
-                    RingStat.Range);
-            }
-        }
-
-        range += abilitySO.GetAbilityRangeRingBonus(gameObject);
+        // Rings, artifacts and status effects.
+        range += Mathf.RoundToInt(GetStat(StatKeys.Range, abilitySO));
 
         return Mathf.Max(1, range);
     }
@@ -1170,8 +1134,11 @@ public class AttackUnit : MonoBehaviour
             return 0;
 
         int baseRange = Mathf.Max(0, characterData.moveRange);
+        int statBonus = Mathf.RoundToInt(GetStat(StatKeys.MoveRange));
 
-        return Mathf.Max(0, baseRange + GetDayNightMoveRangeBonus());
+        return Mathf.Max(
+            0,
+            baseRange + GetDayNightMoveRangeBonus() + statBonus);
     }
 
     public DayNightType GetDayNightType()
@@ -1263,7 +1230,39 @@ public class AttackUnit : MonoBehaviour
 
     public UnitData GetUnitData()
     {
+        FindUnitData();
         return unitData;
+    }
+
+    // ============================================================
+    // GENERIC STATS
+    // ============================================================
+
+    // Set by StatusEffectManager the first time this unit receives a
+    // status effect. Null for units that never had one.
+    public StatusEffectManager StatusEffects { get; set; }
+
+    // The bonus this unit currently has for a stat, from upgrades,
+    // artifacts and status effects. Stat names are plain strings, see
+    // StatKeys. Pass an ability to include bonuses for that ability only.
+    public float GetStat(string stat, AbilitySO ability = null)
+    {
+        FindUnitData();
+
+        if (unitData != null)
+            return unitData.GetStat(stat, ability);
+
+        float total = StatusEffectManager.GetStatBonus(this, stat, ability);
+
+        if (UpdateManager.Instance != null && characterData != null)
+        {
+            total += UpdateManager.Instance.GetStatUpgradeBonus(
+                characterData,
+                stat,
+                ability);
+        }
+
+        return total;
     }
 
     public UpgradeableCombatUnit GetUpgradeableCombatUnitReference()
