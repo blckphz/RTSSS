@@ -361,4 +361,21 @@ public class BombAttack : AbilitySO
 
         builder.AppendLine($"Blast Radius: {radius}");
     }
+
+    public override bool TryGetImpactPreview(
+        GridManager gridManager,
+        GameObject user,
+        Vector2Int center,
+        List<Vector2Int> tiles,
+        out float radius)
+    {
+        int blastRadius = GetEffectiveExplosionRadius(user);
+
+        radius = blastRadius;
+
+        tiles.AddRange(
+            GetExplosionTiles(gridManager, center, blastRadius));
+
+        return true;
+    }
 }

@@ -2,6 +2,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// A melee swing: hits a 3-wide strip in front of the user.
+//
+// The file is in four parts:
+//   1. Unit helpers      - positions, footprints, range and damage
+//   2. Aiming and range  - direction, range tiles, hitbox, CanHit
+//   3. The hit           - Use, damage, friendly turret heal
+//   4. Visuals           - wind-up effect, sprite rotation, hit effect
 [CreateAssetMenu(fileName = "FrontAttack", menuName = "Combat/Abilities/FrontAttack")]
 public class FrontAttack : AbilitySO
 {
@@ -26,19 +33,11 @@ public class FrontAttack : AbilitySO
     [SerializeField] private float downRotation = 180f;
     [SerializeField] private float leftRotation = 90f;
 
-    [Header("Attack Debug")]
+    [Header("Debug")]
+    [Tooltip("Writes hitbox, target checks and damage to the Console.")]
     [SerializeField] private bool enableAttackDebug = false;
-    [SerializeField] private bool debugHitbox = true;
-    [SerializeField] private bool debugTargetValidation = true;
-    [SerializeField] private bool debugDamage = true;
 
-    [Header("Ability Spawn Point Debug")]
-    [SerializeField] private bool debugAbilitySpawnPoint = true;
-    [SerializeField] private bool debugAllSpawnPoints = true;
-
-    // ==================================================
-    // DEBUG
-    // ==================================================
+    private const string AbilitySpawnPointName = "AbilitySpawnPoint";
 
     private void DebugLog(string message)
     {
@@ -46,100 +45,13 @@ public class FrontAttack : AbilitySO
             Debug.Log($"[FrontAttack] {message}");
     }
 
-    private void SpawnDebug(string message)
-    {
-        if (debugAbilitySpawnPoint)
-            Debug.Log($"[FrontAttack SPAWN] {message}");
-    }
-
-    private string GetHierarchyPath(Transform target)
-    {
-        if (target == null)
-            return "NULL";
-
-        string path = target.name;
-        Transform parent = target.parent;
-
-        while (parent != null)
-        {
-            path = parent.name + "/" + path;
-            parent = parent.parent;
-        }
-
-        return path;
-    }
-
     // ==================================================
-    // UNIT HELPERS
+    // 1. UNIT HELPERS
     // ==================================================
-
-    private AttackUnit FindAttackUnit(GameObject obj)
-    {
-        if (obj == null)
-            return null;
-
-        AttackUnit unit = obj.GetComponent<AttackUnit>();
-
-        if (unit == null)
-            unit = obj.GetComponentInParent<AttackUnit>();
-
-        if (unit == null)
-            unit = obj.GetComponentInChildren<AttackUnit>();
-
-        return unit;
-    }
-
-    private HealthManager FindHealthManager(GameObject obj)
-    {
-        if (obj == null)
-            return null;
-
-        HealthManager health = obj.GetComponent<HealthManager>();
-
-        if (health == null)
-            health = obj.GetComponentInParent<HealthManager>();
-
-        if (health == null)
-            health = obj.GetComponentInChildren<HealthManager>();
-
-        return health;
-    }
-
-    private turretbehav FindTurret(GameObject obj)
-    {
-        if (obj == null)
-            return null;
-
-        turretbehav turret = obj.GetComponent<turretbehav>();
-
-        if (turret == null)
-            turret = obj.GetComponentInParent<turretbehav>();
-
-        if (turret == null)
-            turret = obj.GetComponentInChildren<turretbehav>();
-
-        return turret;
-    }
-
-    private UnitData FindUnitData(GameObject obj)
-    {
-        if (obj == null)
-            return null;
-
-        UnitData data = obj.GetComponent<UnitData>();
-
-        if (data == null)
-            data = obj.GetComponentInParent<UnitData>();
-
-        if (data == null)
-            data = obj.GetComponentInChildren<UnitData>();
-
-        return data;
-    }
 
     private GameObject GetUnitRoot(GameObject obj)
     {
-        AttackUnit unit = FindAttackUnit(obj);
+        AttackUnit unit = FindComponent<AttackUnit>(obj);
 
         return unit != null ? unit.gameObject : obj;
     }
@@ -149,17 +61,12 @@ public class FrontAttack : AbilitySO
         if (grid == null || obj == null)
             return Vector2Int.zero;
 
-        GameObject root = GetUnitRoot(obj);
-
-        return grid.GetUnitGridPosition(root);
+        return grid.GetUnitGridPosition(GetUnitRoot(obj));
     }
 
     private int GetFootprintSize(GameObject obj)
     {
-        if (obj == null)
-            return 1;
-
-        AttackUnit unit = FindAttackUnit(obj);
+        AttackUnit unit = FindComponent<AttackUnit>(obj);
 
         if (unit == null)
             return 1;
@@ -173,7 +80,7 @@ public class FrontAttack : AbilitySO
 
     private int GetRuntimeRange(GameObject user)
     {
-        AttackUnit unit = FindAttackUnit(user);
+        AttackUnit unit = FindComponent<AttackUnit>(user);
 
         return unit != null
             ? Mathf.Max(1, unit.GetEffectiveRange(this))
@@ -182,277 +89,14 @@ public class FrontAttack : AbilitySO
 
     private int GetRuntimeDamage(GameObject user)
     {
-        AttackUnit unit = FindAttackUnit(user);
+        AttackUnit unit = FindComponent<AttackUnit>(user);
 
         int damage = unit != null
             ? unit.GetEffectiveDamage(this)
             : GetEffectiveDamage(user);
 
-        UpdateManager manager = UpdateManager.Instance;
-
         return Mathf.Max(0, damage);
     }
-
-    // ==================================================
-    // DIRECTIONAL ROTATION
-    // ==================================================
-
-    private float GetMeleeRotation(Vector2Int direction)
-    {
-        if (direction == Vector2Int.up)
-            return upRotation;
-
-        if (direction == Vector2Int.right)
-            return rightRotation;
-
-        if (direction == Vector2Int.down)
-            return downRotation;
-
-        if (direction == Vector2Int.left)
-            return leftRotation;
-
-        return upRotation;
-    }
-
-    // ==================================================
-    // GRID DIRECTION TO WORLD DIRECTION
-    // ==================================================
-
-    private Vector2Int ConvertDirectionToWorldDirection(
-        Vector2Int direction)
-    {
-        if (direction == Vector2Int.zero)
-            return Vector2Int.zero;
-
-        BoardViewController board =
-            BoardViewController.Instance;
-
-        if (board == null)
-            return direction;
-
-        float boardRotation =
-            board.GetCurrentRotation();
-
-        Vector3 logicalDirection = new Vector3(
-            direction.x,
-            direction.y,
-            0f
-        );
-
-        Vector3 worldDirection =
-            Quaternion.AngleAxis(
-                boardRotation,
-                Vector3.forward
-            ) * logicalDirection;
-
-        if (Mathf.Abs(worldDirection.y) >=
-            Mathf.Abs(worldDirection.x))
-        {
-            return worldDirection.y >= 0f
-                ? Vector2Int.up
-                : Vector2Int.down;
-        }
-
-        return worldDirection.x >= 0f
-            ? Vector2Int.right
-            : Vector2Int.left;
-    }
-
-    // ==================================================
-    // GET ATTACK DIRECTION
-    // ==================================================
-
-    private Vector2Int GetDirectionToTarget(
-        GridManager grid,
-        GameObject user,
-        GameObject target)
-    {
-        if (grid == null || user == null)
-            return Vector2Int.up;
-
-        if (target != null)
-        {
-            List<Vector2Int> targetTiles =
-                GetOccupiedTiles(grid, target);
-
-            Vector2Int origin =
-                GetLogicalPosition(grid, user);
-
-            Vector2Int closestTile = Vector2Int.zero;
-            int closestDistance = int.MaxValue;
-
-            foreach (Vector2Int tile in targetTiles)
-            {
-                int distance =
-                    Mathf.Abs(tile.x - origin.x) +
-                    Mathf.Abs(tile.y - origin.y);
-
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    closestTile = tile;
-                }
-            }
-
-            if (targetTiles.Count > 0)
-                return GetAttackDirection(origin, closestTile);
-        }
-
-        return GetMouseDirection(grid, user);
-    }
-
-    // ==================================================
-    // ATTACK START AND SPRITE ROTATION
-    // ==================================================
-
-    public void PlayAttackStart(GameObject user, GameObject target)
-    {
-        SpawnDebug("========== ATTACK START ==========");
-
-        if (user == null)
-        {
-            SpawnDebug("ERROR: Original caster argument is NULL.");
-            return;
-        }
-
-        GameObject userRoot = GetUnitRoot(user);
-        GameObject targetRoot = GetUnitRoot(target);
-
-        if (userRoot == null)
-        {
-            SpawnDebug("ERROR: Unit root is NULL.");
-            return;
-        }
-
-        GridManager grid =
-            FindGrid();
-
-        Vector2Int gridDirection =
-            GetDirectionToTarget(grid, userRoot, targetRoot);
-
-        if (gridDirection == Vector2Int.zero)
-            gridDirection = GetFacingDirection(userRoot);
-
-        Vector2Int worldDirection =
-            ConvertDirectionToWorldDirection(gridDirection);
-
-        if (worldDirection == Vector2Int.zero)
-            worldDirection = Vector2Int.up;
-
-        int boardRotation =
-            BoardViewController.Instance != null
-                ? BoardViewController.Instance.GetCurrentRotation()
-                : 0;
-
-        SpawnDebug(
-            $"Caster: {userRoot.name}\n" +
-            $"Grid direction: {gridDirection}\n" +
-            $"World direction: {worldDirection}\n" +
-            $"Board rotation: {boardRotation}"
-        );
-
-        RotateTowardsDirection(userRoot, worldDirection);
-
-        PlayAttackStartEffect(userRoot, worldDirection);
-
-        SpawnDebug("========== ATTACK START COMPLETE ==========");
-    }
-
-    private void RotateTowardsDirection(
-        GameObject user,
-        Vector2Int direction)
-    {
-        if (user == null || direction == Vector2Int.zero)
-            return;
-
-        float angle =
-            Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
-
-        Transform spriteTransform = user.transform;
-
-        SpriteRenderer sprite =
-            user.GetComponentInChildren<SpriteRenderer>();
-
-        if (sprite != null)
-            spriteTransform = sprite.transform;
-
-        spriteTransform.rotation =
-            Quaternion.Euler(0f, 0f, angle + rotationOffset);
-
-        DebugLog(
-            $"Rotating {user.name} towards world direction {direction}"
-        );
-    }
-
-    // ==================================================
-    // ABILITY SPAWN POINT
-    // ==================================================
-
-    private Transform FindAbilitySpawnPoint(GameObject user)
-    {
-        if (user == null)
-        {
-            SpawnDebug("ERROR: Cannot search. Caster is NULL.");
-            return null;
-        }
-
-        Transform[] children =
-            user.GetComponentsInChildren<Transform>(true);
-
-        Transform found = null;
-        int count = 0;
-
-        foreach (Transform child in children)
-        {
-            if (child.name != "AbilitySpawnPoint")
-                continue;
-
-            count++;
-
-            if (debugAbilitySpawnPoint && debugAllSpawnPoints)
-            {
-                Debug.Log(
-                    $"[FrontAttack SPAWN] FOUND #{count}\n" +
-                    $"Name: {child.name}\n" +
-                    $"Hierarchy: {GetHierarchyPath(child)}\n" +
-                    $"World Position: {child.position}\n" +
-                    $"Local Position: {child.localPosition}\n" +
-                    $"Rotation: {child.eulerAngles}\n" +
-                    $"Parent: {(child.parent != null ? child.parent.name : "NONE")}\n" +
-                    $"Active: {child.gameObject.activeInHierarchy}",
-                    child.gameObject
-                );
-            }
-
-            if (found == null)
-                found = child;
-        }
-
-        if (found == null)
-        {
-            Debug.LogWarning(
-                $"[FrontAttack SPAWN] NO AbilitySpawnPoint FOUND!\n" +
-                $"Caster: {user.name}\n" +
-                $"Hierarchy searched: {GetHierarchyPath(user.transform)}",
-                user
-            );
-
-            return null;
-        }
-
-        SpawnDebug(
-            $"SELECTED SPAWN POINT\n" +
-            $"Hierarchy: {GetHierarchyPath(found)}\n" +
-            $"World position: {found.position}\n" +
-            $"Local position: {found.localPosition}"
-        );
-
-        return found;
-    }
-
-    // ==================================================
-    // FOOTPRINT HELPERS
-    // ==================================================
 
     private List<Vector2Int> GetOccupiedTiles(
         GridManager grid,
@@ -528,9 +172,75 @@ public class FrontAttack : AbilitySO
     }
 
     // ==================================================
-    // RANGE DISPLAY
+    // 2. AIMING AND RANGE
     // ==================================================
 
+    private Vector2Int GetAttackDirection(
+        Vector2Int origin,
+        Vector2Int target)
+    {
+        Vector2Int delta = target - origin;
+
+        if (delta == Vector2Int.zero)
+            return Vector2Int.zero;
+
+        if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y))
+        {
+            return delta.x > 0
+                ? Vector2Int.right
+                : Vector2Int.left;
+        }
+
+        return delta.y > 0
+            ? Vector2Int.up
+            : Vector2Int.down;
+    }
+
+    // Towards the closest tile of the target. Without a target the
+    // player aims with the mouse and every other unit swings the way
+    // it is facing.
+    private Vector2Int GetDirectionToTarget(
+        GridManager grid,
+        GameObject user,
+        GameObject target)
+    {
+        if (grid == null || user == null)
+            return Vector2Int.up;
+
+        if (target != null)
+        {
+            List<Vector2Int> targetTiles =
+                GetOccupiedTiles(grid, target);
+
+            Vector2Int origin =
+                GetLogicalPosition(grid, user);
+
+            Vector2Int closestTile = Vector2Int.zero;
+            int closestDistance = int.MaxValue;
+
+            foreach (Vector2Int tile in targetTiles)
+            {
+                int distance =
+                    Mathf.Abs(tile.x - origin.x) +
+                    Mathf.Abs(tile.y - origin.y);
+
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closestTile = tile;
+                }
+            }
+
+            if (targetTiles.Count > 0)
+                return GetAttackDirection(origin, closestTile);
+        }
+
+        return AimsWithMouse(user)
+            ? GetMouseDirection(grid, user)
+            : GetFacingDirection(user);
+    }
+
+    // Everything the swing could reach: a square around the user.
     public override List<Vector2Int> GetRangeTiles(
         GridManager gridManager,
         GameObject user)
@@ -574,10 +284,7 @@ public class FrontAttack : AbilitySO
         return tiles;
     }
 
-    // ==================================================
-    // HITBOX
-    // ==================================================
-
+    // What one swing actually hits: a 3-wide strip in the aim direction.
     public override List<Vector2Int> GetHitboxTiles(
         GridManager gridManager,
         GameObject user,
@@ -607,16 +314,8 @@ public class FrontAttack : AbilitySO
                 ? Vector2Int.up
                 : Vector2Int.right;
 
-        Vector2Int forwardOffset =
-            direction * Mathf.Max(0, meleeForwardOffset);
-
         Vector2Int hitboxOrigin =
-            origin + forwardOffset;
-
-        DebugLog(
-            $"Attack direction: {direction} | Origin: {origin} | " +
-            $"Hitbox origin: {hitboxOrigin}"
-        );
+            origin + direction * Mathf.Max(0, meleeForwardOffset);
 
         for (int distance = 1; distance <= range; distance++)
         {
@@ -628,41 +327,8 @@ public class FrontAttack : AbilitySO
             AddValidTile(gridManager, tiles, center + sideDirection);
         }
 
-        if (enableAttackDebug && debugHitbox)
-        {
-            DebugLog(
-                $"Generated hitbox ({tiles.Count} tiles): " +
-                string.Join(", ", tiles)
-            );
-        }
-
         return tiles;
     }
-
-    private Vector2Int GetAttackDirection(
-        Vector2Int origin,
-        Vector2Int target)
-    {
-        Vector2Int delta = target - origin;
-
-        if (delta == Vector2Int.zero)
-            return Vector2Int.zero;
-
-        if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.y))
-        {
-            return delta.x > 0
-                ? Vector2Int.right
-                : Vector2Int.left;
-        }
-
-        return delta.y > 0
-            ? Vector2Int.up
-            : Vector2Int.down;
-    }
-
-    // ==================================================
-    // TARGET VALIDATION
-    // ==================================================
 
     public override bool CanHit(
         GridManager gridManager,
@@ -675,35 +341,20 @@ public class FrontAttack : AbilitySO
         GameObject userRoot = GetUnitRoot(user);
         GameObject targetRoot = GetUnitRoot(target);
 
-        bool friendlyTurretHeal =
-            IsFriendlyTurretHealTarget(userRoot, targetRoot);
-
         if (NeedsEnemy() &&
-            !friendlyTurretHeal &&
+            !IsFriendlyTurretHealTarget(userRoot, targetRoot) &&
             !CanTargetObject(userRoot, targetRoot))
         {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: invalid target/team.");
-
+            DebugLog($"Rejected {targetRoot.name}: wrong team.");
             return false;
         }
 
         HealthManager targetHealth =
-            FindHealthManager(targetRoot);
+            FindComponent<HealthManager>(targetRoot);
 
-        if (targetHealth == null)
+        if (targetHealth == null || targetHealth.IsDead())
         {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: no HealthManager found.");
-
-            return false;
-        }
-
-        if (targetHealth.IsDead())
-        {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: target is dead.");
-
+            DebugLog($"Rejected {targetRoot.name}: no health or dead.");
             return false;
         }
 
@@ -712,9 +363,7 @@ public class FrontAttack : AbilitySO
 
         if (targetTiles.Count == 0)
         {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: no occupied grid tiles.");
-
+            DebugLog($"Rejected {targetRoot.name}: not on the grid.");
             return false;
         }
 
@@ -732,13 +381,10 @@ public class FrontAttack : AbilitySO
         if (closestDistance < minDistance ||
             closestDistance > range)
         {
-            if (enableAttackDebug && debugTargetValidation)
-            {
-                DebugLog(
-                    $"Rejected {targetRoot.name}: distance {closestDistance}, " +
-                    $"allowed {minDistance}-{range}."
-                );
-            }
+            DebugLog(
+                $"Rejected {targetRoot.name}: distance {closestDistance}, " +
+                $"allowed {minDistance}-{range}."
+            );
 
             return false;
         }
@@ -746,32 +392,196 @@ public class FrontAttack : AbilitySO
         List<Vector2Int> hitbox =
             GetHitboxTiles(gridManager, userRoot, targetRoot);
 
-        bool intersects =
-            TilesIntersect(hitbox, targetTiles);
-
-        if (!intersects)
+        if (!TilesIntersect(hitbox, targetTiles))
         {
-            if (enableAttackDebug && debugTargetValidation)
-                DebugLog($"Rejected {targetRoot.name}: outside melee hitbox.");
-
+            DebugLog($"Rejected {targetRoot.name}: outside the hitbox.");
             return false;
-        }
-
-        if (enableAttackDebug && debugTargetValidation)
-        {
-            DebugLog(
-                friendlyTurretHeal
-                    ? $"CanHit accepted friendly turret: {targetRoot.name}"
-                    : $"CanHit accepted target: {targetRoot.name}"
-            );
         }
 
         return true;
     }
 
     // ==================================================
-    // TEAM / TURRET HEAL
+    // 3. THE HIT
     // ==================================================
+
+    // Called at the moment of impact.
+    public override bool Use(GameObject user, GameObject target)
+    {
+        GameObject userRoot = GetUnitRoot(user);
+        GameObject targetRoot = GetUnitRoot(target);
+
+        if (userRoot == null)
+            return false;
+
+        GridManager gridManager =
+            FindGrid();
+
+        if (gridManager == null)
+            return false;
+
+        Vector2Int attackDirection =
+            GetDirectionToTarget(gridManager, userRoot, targetRoot);
+
+        if (attackDirection == Vector2Int.zero)
+            attackDirection = GetFacingDirection(userRoot);
+
+        List<Vector2Int> hitbox =
+            GetHitboxTiles(gridManager, userRoot, targetRoot);
+
+        if (hitbox.Count == 0)
+            return false;
+
+        // Damage and the critical roll happen once per swing, so every
+        // unit that is hit takes the same damage.
+        int baseDamage = GetRuntimeDamage(userRoot);
+
+        int finalDamage = CalculateDamage(
+            userRoot,
+            baseDamage,
+            out bool isCritical
+        );
+
+        HashSet<GameObject> candidates =
+            CollectUnitsInHitbox(gridManager, hitbox, userRoot, targetRoot);
+
+        bool hitSomething = false;
+
+        foreach (GameObject candidate in candidates)
+        {
+            // A unit only counts when one of its own tiles is in the
+            // hitbox (a unit that is mid-move can still be listed on
+            // a tile it has already left).
+            if (!TilesIntersect(
+                    hitbox,
+                    GetOccupiedTiles(gridManager, candidate)))
+            {
+                continue;
+            }
+
+            if (HitUnit(userRoot, candidate, finalDamage))
+                hitSomething = true;
+        }
+
+        if (hitSomething && targetRoot != null)
+        {
+            PlayHitEffect(
+                targetRoot,
+                ConvertDirectionToWorldDirection(attackDirection)
+            );
+        }
+
+        DebugLog(
+            $"Swing finished. Units in hitbox: {candidates.Count}, " +
+            $"hit something: {hitSomething}, damage: {finalDamage}" +
+            (isCritical ? " (critical)" : "")
+        );
+
+        return hitSomething;
+    }
+
+    // Every unit with at least one tile inside the hitbox, each one once.
+    private HashSet<GameObject> CollectUnitsInHitbox(
+        GridManager gridManager,
+        List<Vector2Int> hitbox,
+        GameObject userRoot,
+        GameObject targetRoot)
+    {
+        HashSet<GameObject> candidates =
+            new HashSet<GameObject>();
+
+        foreach (Vector2Int tile in hitbox)
+        {
+            GameObject occupant =
+                gridManager.GetUnitAt(tile);
+
+            if (occupant != null)
+                candidates.Add(GetUnitRoot(occupant));
+        }
+
+        // Also catch units the grid lookup can miss (big units whose
+        // anchor tile is outside the hitbox, units still moving).
+        AttackUnit[] allUnits =
+            Object.FindObjectsByType<AttackUnit>(
+                FindObjectsInactive.Exclude,
+                FindObjectsSortMode.None
+            );
+
+        foreach (AttackUnit unit in allUnits)
+        {
+            if (unit == null ||
+                !unit.gameObject.activeInHierarchy)
+                continue;
+
+            if (TilesIntersect(
+                    hitbox,
+                    GetOccupiedTiles(gridManager, unit.gameObject)))
+            {
+                candidates.Add(unit.gameObject);
+            }
+        }
+
+        if (targetRoot != null &&
+            TilesIntersect(
+                hitbox,
+                GetOccupiedTiles(gridManager, targetRoot)))
+        {
+            candidates.Add(targetRoot);
+        }
+
+        candidates.Remove(userRoot);
+        candidates.Remove(null);
+
+        return candidates;
+    }
+
+    // Returns true when the swing did something to this unit.
+    private bool HitUnit(
+        GameObject user,
+        GameObject target,
+        int finalDamage)
+    {
+        if (user == null || target == null)
+            return false;
+
+        HealthManager userHealth =
+            FindComponent<HealthManager>(user);
+
+        HealthManager targetHealth =
+            FindComponent<HealthManager>(target);
+
+        if (targetHealth == null || targetHealth.IsDead())
+            return false;
+
+        if (IsFriendlyTurretHealTarget(user, target))
+        {
+            HealFriendlyTurret(user, target, targetHealth, finalDamage);
+            return true;
+        }
+
+        // Never damage a unit of your own team.
+        if (userHealth != null &&
+            targetHealth.GetTeam() == userHealth.GetTeam())
+        {
+            return false;
+        }
+
+        if (finalDamage <= 0)
+            return false;
+
+        targetHealth.TakeDamage(finalDamage, GetDamageType(), user);
+
+        DebugLog($"Damaged {target.name} for {finalDamage}.");
+
+        return true;
+    }
+
+    // --------------------------------------------------
+    // Friendly turret heal (engineer artifact)
+    //
+    // With the melee turret heal upgrade, swinging at your own turret
+    // repairs it instead of doing nothing.
+    // --------------------------------------------------
 
     private bool IsFriendlyTurretHealTarget(
         GameObject user,
@@ -780,60 +590,181 @@ public class FrontAttack : AbilitySO
         if (user == null || target == null)
             return false;
 
-        turretbehav turret = FindTurret(target);
-
-        if (turret == null)
+        if (FindComponent<turretbehav>(target) == null)
             return false;
 
-        UnitData userData = FindUnitData(user);
+        UnitData userData = FindComponent<UnitData>(user);
 
         if (userData == null ||
             !userData.HasMeleeTurretHealUpgrade())
             return false;
 
         HealthManager userHealth =
-            FindHealthManager(user);
+            FindComponent<HealthManager>(user);
 
         HealthManager targetHealth =
-            FindHealthManager(target);
+            FindComponent<HealthManager>(target);
 
         if (userHealth == null ||
             targetHealth == null ||
             targetHealth.IsDead())
             return false;
 
-        bool sameTeam =
-            userHealth.GetTeam() == targetHealth.GetTeam();
+        return userHealth.GetTeam() == targetHealth.GetTeam();
+    }
 
-        if (!sameTeam)
-            return false;
+    private void HealFriendlyTurret(
+        GameObject user,
+        GameObject target,
+        HealthManager targetHealth,
+        int meleeDamage)
+    {
+        UnitData userData = FindComponent<UnitData>(user);
 
-        return true;
+        if (userData == null)
+            return;
+
+        // Part of the turret's max health plus part of the melee
+        // damage (which already includes a critical hit).
+        int healAmount =
+            userData.GetMeleeTurretHealAmount(targetHealth.GetMaxHealth()) +
+            userData.GetMeleeTurretDamageHealAmount(meleeDamage);
+
+        targetHealth.Heal(healAmount);
+
+        DebugLog($"Healed friendly turret {target.name} for {healAmount}.");
     }
 
     // ==================================================
-    // ATTACK START EFFECT
+    // 4. VISUALS
     // ==================================================
+
+    private float GetMeleeRotation(Vector2Int direction)
+    {
+        if (direction == Vector2Int.right)
+            return rightRotation;
+
+        if (direction == Vector2Int.down)
+            return downRotation;
+
+        if (direction == Vector2Int.left)
+            return leftRotation;
+
+        return upRotation;
+    }
+
+    // The board can be rotated, so a direction on the grid is not
+    // always the same direction on screen.
+    private Vector2Int ConvertDirectionToWorldDirection(
+        Vector2Int direction)
+    {
+        if (direction == Vector2Int.zero)
+            return Vector2Int.zero;
+
+        BoardViewController board =
+            BoardViewController.Instance;
+
+        if (board == null)
+            return direction;
+
+        Vector3 worldDirection =
+            Quaternion.AngleAxis(
+                board.GetCurrentRotation(),
+                Vector3.forward
+            ) * new Vector3(direction.x, direction.y, 0f);
+
+        if (Mathf.Abs(worldDirection.y) >=
+            Mathf.Abs(worldDirection.x))
+        {
+            return worldDirection.y >= 0f
+                ? Vector2Int.up
+                : Vector2Int.down;
+        }
+
+        return worldDirection.x >= 0f
+            ? Vector2Int.right
+            : Vector2Int.left;
+    }
+
+    // Turns the user towards the target and plays the wind-up effect.
+    public void PlayAttackStart(GameObject user, GameObject target)
+    {
+        if (user == null)
+            return;
+
+        GameObject userRoot = GetUnitRoot(user);
+        GameObject targetRoot = GetUnitRoot(target);
+
+        if (userRoot == null)
+            return;
+
+        Vector2Int gridDirection =
+            GetDirectionToTarget(FindGrid(), userRoot, targetRoot);
+
+        if (gridDirection == Vector2Int.zero)
+            gridDirection = GetFacingDirection(userRoot);
+
+        Vector2Int worldDirection =
+            ConvertDirectionToWorldDirection(gridDirection);
+
+        if (worldDirection == Vector2Int.zero)
+            worldDirection = Vector2Int.up;
+
+        RotateTowardsDirection(userRoot, worldDirection);
+        PlayAttackStartEffect(userRoot, worldDirection);
+    }
+
+    private void RotateTowardsDirection(
+        GameObject user,
+        Vector2Int direction)
+    {
+        if (user == null || direction == Vector2Int.zero)
+            return;
+
+        float angle =
+            Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+
+        Transform spriteTransform = user.transform;
+
+        SpriteRenderer sprite =
+            user.GetComponentInChildren<SpriteRenderer>();
+
+        if (sprite != null)
+            spriteTransform = sprite.transform;
+
+        spriteTransform.rotation =
+            Quaternion.Euler(0f, 0f, angle + rotationOffset);
+    }
+
+    private Transform FindAbilitySpawnPoint(GameObject user)
+    {
+        if (user == null)
+            return null;
+
+        Transform[] children =
+            user.GetComponentsInChildren<Transform>(true);
+
+        foreach (Transform child in children)
+        {
+            if (child.name == AbilitySpawnPointName)
+                return child;
+        }
+
+        return null;
+    }
 
     private void PlayAttackStartEffect(
         GameObject user,
         Vector2Int worldDirection)
     {
-        if (attackStartPrefab == null)
-        {
-            SpawnDebug("ERROR: attackStartPrefab is not assigned!");
+        if (attackStartPrefab == null || user == null)
             return;
-        }
-
-        if (user == null)
-        {
-            SpawnDebug("ERROR: Caster is NULL!");
-            return;
-        }
-
-        Transform spawnPoint = FindAbilitySpawnPoint(user);
 
         Vector3 position = user.transform.position;
+
+        // The spawn point only says how far in front of the user the
+        // effect sits; the direction comes from the swing.
+        Transform spawnPoint = FindAbilitySpawnPoint(user);
 
         if (spawnPoint != null)
         {
@@ -851,351 +782,27 @@ public class FrontAttack : AbilitySO
 
             if (directionVector.sqrMagnitude > 0.001f)
             {
-                directionVector.Normalize();
-
                 position =
                     user.transform.position +
-                    directionVector * forwardDistance;
+                    directionVector.normalized * forwardDistance;
             }
             else
             {
                 position = spawnPoint.position;
             }
-
-            SpawnDebug(
-                $"CORRECTED SPAWN POSITION\n" +
-                $"Original spawn point: {spawnPoint.position}\n" +
-                $"Caster position: {user.transform.position}\n" +
-                $"Forward distance: {forwardDistance}\n" +
-                $"World direction: {worldDirection}\n" +
-                $"Corrected position: {position}"
-            );
-        }
-        else
-        {
-            SpawnDebug(
-                $"WARNING: No AbilitySpawnPoint found. " +
-                $"Using caster position: {position}"
-            );
         }
 
         position += attackStartOffset;
 
-        float rotation = GetMeleeRotation(worldDirection);
-
-        SpawnDebug(
-            $"FINAL EFFECT SPAWN DATA\n" +
-            $"Caster: {user.name}\n" +
-            $"World direction: {worldDirection}\n" +
-            $"Rotation: {rotation}\n" +
-            $"Offset: {attackStartOffset}\n" +
-            $"Final Position: {position}"
-        );
-
         GameObject effect = Object.Instantiate(
             attackStartPrefab,
             position,
-            Quaternion.Euler(0f, 0f, rotation)
+            Quaternion.Euler(0f, 0f, GetMeleeRotation(worldDirection))
         );
 
         if (effect != null)
-        {
-            SpawnDebug(
-                $"EFFECT SUCCESSFULLY CREATED\n" +
-                $"Effect: {effect.name}\n" +
-                $"Actual Position: {effect.transform.position}"
-            );
-
             Object.Destroy(effect, attackStartDuration);
-        }
     }
-
-    // ==================================================
-    // USE - CALLED AT IMPACT
-    // ==================================================
-
-    public override bool Use(GameObject user, GameObject target)
-    {
-        GameObject userRoot = GetUnitRoot(user);
-        GameObject targetRoot = GetUnitRoot(target);
-
-        if (userRoot == null)
-            return false;
-
-        GridManager gridManager =
-            FindGrid();
-
-        if (gridManager == null)
-        {
-            DebugLog("Attack failed: no GridManager found.");
-            return false;
-        }
-
-        Vector2Int attackDirection =
-            GetDirectionToTarget(gridManager, userRoot, targetRoot);
-
-        if (attackDirection == Vector2Int.zero)
-            attackDirection = GetFacingDirection(userRoot);
-
-        List<Vector2Int> hitbox =
-            GetHitboxTiles(gridManager, userRoot, targetRoot);
-
-        if (hitbox.Count == 0)
-        {
-            DebugLog("Attack failed: hitbox contains no valid tiles.");
-            return false;
-        }
-
-        // Calculate damage and roll for a critical hit ONCE per attack.
-        int baseDamage = GetRuntimeDamage(userRoot);
-
-        bool isCritical = false;
-
-        int finalDamage = CalculateDamage(
-            userRoot,
-            baseDamage,
-            out isCritical
-        );
-
-        if (isCritical)
-        {
-            Debug.Log(
-                $"[FrontAttack] CRITICAL ATTACK! " +
-                $"Base damage: {baseDamage}, Final damage: {finalDamage}",
-                userRoot
-            );
-        }
-
-        HashSet<GameObject> candidates =
-            new HashSet<GameObject>();
-
-        foreach (Vector2Int tile in hitbox)
-        {
-            GameObject occupant =
-                gridManager.GetUnitAt(tile);
-
-            if (occupant != null)
-                candidates.Add(GetUnitRoot(occupant));
-        }
-
-        AttackUnit[] allUnits =
-            Object.FindObjectsByType<AttackUnit>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
-
-        foreach (AttackUnit unit in allUnits)
-        {
-            if (unit == null ||
-                !unit.gameObject.activeInHierarchy)
-                continue;
-
-            GameObject unitRoot = unit.gameObject;
-
-            if (unitRoot == userRoot)
-                continue;
-
-            List<Vector2Int> footprint =
-                GetOccupiedTiles(gridManager, unitRoot);
-
-            if (TilesIntersect(hitbox, footprint))
-                candidates.Add(unitRoot);
-        }
-
-        if (targetRoot != null)
-        {
-            List<Vector2Int> selectedTargetTiles =
-                GetOccupiedTiles(gridManager, targetRoot);
-
-            if (TilesIntersect(hitbox, selectedTargetTiles))
-                candidates.Add(targetRoot);
-        }
-
-        HashSet<GameObject> processed =
-            new HashSet<GameObject>();
-
-        bool hitSomething = false;
-
-        foreach (GameObject candidate in candidates)
-        {
-            if (candidate == null)
-                continue;
-
-            GameObject candidateRoot =
-                GetUnitRoot(candidate);
-
-            if (candidateRoot == userRoot)
-                continue;
-
-            if (!processed.Add(candidateRoot))
-                continue;
-
-            List<Vector2Int> footprint =
-                GetOccupiedTiles(gridManager, candidateRoot);
-
-            if (!TilesIntersect(hitbox, footprint))
-                continue;
-
-            // Every target uses the same attack damage and critical result.
-            if (AttackUnitAtTile(
-                userRoot,
-                candidateRoot,
-                finalDamage,
-                isCritical))
-            {
-                hitSomething = true;
-            }
-        }
-
-        if (hitSomething && targetRoot != null)
-        {
-            Vector2Int worldDirection =
-                ConvertDirectionToWorldDirection(attackDirection);
-
-            PlayHitEffect(targetRoot, worldDirection);
-        }
-
-        DebugLog(
-            $"Attack finished. Candidates: {candidates.Count}, " +
-            $"Successful hits: {hitSomething}, " +
-            $"Base damage: {baseDamage}, " +
-            $"Final damage: {finalDamage}, " +
-            $"Critical: {isCritical}"
-        );
-
-        return hitSomething;
-    }
-
-    // ==================================================
-    // DAMAGE / HEAL
-    // ==================================================
-
-    private bool AttackUnitAtTile(
-        GameObject user,
-        GameObject target,
-        int finalDamage,
-        bool isCritical)
-    {
-        if (user == null || target == null)
-            return false;
-
-        HealthManager userHealth =
-            FindHealthManager(user);
-
-        HealthManager targetHealth =
-            FindHealthManager(target);
-
-        if (targetHealth == null || targetHealth.IsDead())
-            return false;
-
-        turretbehav turret =
-            FindTurret(target);
-
-        UnitData userData =
-            FindUnitData(user);
-
-        // FRIENDLY TURRET HEAL
-        if (turret != null &&
-            userData != null &&
-            userData.HasMeleeTurretHealUpgrade() &&
-            userHealth != null &&
-            targetHealth.GetTeam() == userHealth.GetTeam())
-        {
-            // Use the final damage, including critical damage.
-            int meleeDamage = finalDamage;
-
-           
-
-            // Bonus based on turret maximum HP.
-            int turretMaxHP = targetHealth.GetMaxHealth();
-
-            int maxHPBonus =
-                userData.GetMeleeTurretHealAmount(turretMaxHP);
-
-            // Bonus based on player's melee damage.
-            // This also benefits from critical damage.
-            int meleeDamageBonus =
-                userData.GetMeleeTurretDamageHealAmount(meleeDamage);
-
-            // Combine all healing.
-            int healAmount =
-                maxHPBonus + meleeDamageBonus;
-
-            targetHealth.Heal(healAmount);
-
-            if (enableAttackDebug && debugDamage)
-            {
-                DebugLog(
-                    $"Healed friendly turret: {target.name}\n" +
-                    $"Melee damage: {meleeDamage}\n" +
-                    $"Critical hit: {isCritical}\n" +
-                    $"Turret max HP: {turretMaxHP}\n" +
-                    $"Max HP bonus: {maxHPBonus}\n" +
-                    $"Melee damage bonus: {meleeDamageBonus}\n" +
-                    $"Total healing: {healAmount}"
-                );
-            }
-
-            if (isCritical)
-            {
-                Debug.Log(
-                    $"[FrontAttack] CRITICAL TURRET HEAL on {target.name}! " +
-                    $"Damage value: {finalDamage}, " +
-                    $"Total healing: {healAmount}",
-                    target
-                );
-            }
-
-            return true;
-        }
-
-        // NEVER DAMAGE A FRIENDLY UNIT
-        if (userHealth != null &&
-            targetHealth.GetTeam() == userHealth.GetTeam())
-        {
-            if (enableAttackDebug && debugDamage)
-                DebugLog($"Ignored friendly unit: {target.name}");
-
-            return false;
-        }
-
-        // NORMAL ENEMY DAMAGE
-        if (finalDamage <= 0)
-            return false;
-
-        AbilitySO.DamageType attackDamageType = GetDamageType();
-
-        Debug.Log(
-            $"[PASSIVE DEBUG] FrontAttack is sending {finalDamage} " +
-            $"damage of type {attackDamageType} to {target.name}",
-            target
-        );
-
-        targetHealth.TakeDamage(finalDamage, attackDamageType, user);
-
-        if (enableAttackDebug && debugDamage)
-        {
-            DebugLog(
-                $"Damaged {target.name} for {finalDamage}" +
-                (isCritical ? " (CRITICAL HIT!)" : "")
-            );
-        }
-
-        if (isCritical)
-        {
-            Debug.Log(
-                $"[FrontAttack] CRITICAL HIT on {target.name}! " +
-                $"Damage: {finalDamage}",
-                target
-            );
-        }
-
-        return true;
-    }
-
-    // ==================================================
-    // HIT EFFECT
-    // ==================================================
 
     private void PlayHitEffect(
         GameObject target,
@@ -1204,16 +811,10 @@ public class FrontAttack : AbilitySO
         if (hitEffectPrefab == null || target == null)
             return;
 
-        Vector3 position =
-            target.transform.position + hitEffectOffset;
-
-        float rotation =
-            GetMeleeRotation(direction);
-
         GameObject effect = Object.Instantiate(
             hitEffectPrefab,
-            position,
-            Quaternion.Euler(0f, 0f, rotation)
+            target.transform.position + hitEffectOffset,
+            Quaternion.Euler(0f, 0f, GetMeleeRotation(direction))
         );
 
         if (effect == null)
@@ -1254,7 +855,7 @@ public class FrontAttack : AbilitySO
         if (targetTeam != userTeam)
             return false;
 
-        if (FindTurret(target) == null)
+        if (FindComponent<turretbehav>(target) == null)
             return true;
 
         UnitData userData = user != null ? user.GetUnitData() : null;

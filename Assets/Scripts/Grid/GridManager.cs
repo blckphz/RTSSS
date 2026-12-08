@@ -1045,6 +1045,11 @@ public class GridManager : MonoBehaviour
         if (occupiedCells == null)
             return null;
 
+        // While every unit is one tile big, nothing can reach into a
+        // cell from a neighbouring tile, so there is nothing to look for.
+        if (maxCachedFootprintSize <= 1)
+            return null;
+
         int searchRadius =
             Mathf.Max(1, maxCachedFootprintSize);
 
@@ -1171,93 +1176,6 @@ public class GridManager : MonoBehaviour
                     occupiedCells[x, y] = null;
             }
         }
-    }
-
-    // =========================================================
-    // FIND UNIT AT ACTUAL POSITION
-    // =========================================================
-
-    private GameObject FindUnitAtActualPosition(
-        Vector2Int position)
-    {
-        HealthManager[] healthManagers =
-            FindObjectsByType<HealthManager>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
-
-        for (int i = 0; i < healthManagers.Length; i++)
-        {
-            HealthManager health = healthManagers[i];
-
-            if (health == null)
-                continue;
-
-            GameObject candidate = health.gameObject;
-
-            if (candidate == null ||
-                !candidate.activeInHierarchy)
-            {
-                continue;
-            }
-
-            if (health.IsDead())
-                continue;
-
-            if (candidate.GetComponent<AttackUnit>() == null)
-                continue;
-
-            if (movingUnits.Contains(candidate))
-                continue;
-
-            if (WorldToGridPosition(
-                candidate.transform.position) != position)
-            {
-                continue;
-            }
-
-            return candidate;
-        }
-
-        return null;
-    }
-
-    // =========================================================
-    // RECOVER UNIT AT POSITION
-    // =========================================================
-
-    private GameObject RecoverUnitAtPosition(
-        Vector2Int position)
-    {
-        GameObject recovered =
-            FindUnitAtActualPosition(position);
-
-        if (recovered == null)
-            return null;
-
-        GetUnitFootprintSize(recovered);
-
-        RemoveUnitReferences(recovered);
-
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return null;
-
-        GameObject existing =
-            occupiedCells[array.x, array.y];
-
-        if (existing != null &&
-            existing != recovered &&
-            IsOccupantValid(existing, position))
-        {
-            return existing;
-        }
-
-        occupiedCells[array.x, array.y] = recovered;
-
-        return recovered;
     }
 
     // =========================================================

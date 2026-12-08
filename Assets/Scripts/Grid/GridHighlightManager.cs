@@ -111,6 +111,10 @@ public class GridHighlightManager : MonoBehaviour
 
     private Vector2Int lastBombPreviewCenter;
     private bool hasBombPreviewCenter;
+    private float bombPreviewRadius = 1f;
+
+    private readonly List<Vector2Int> tempPreviewTiles =
+        new List<Vector2Int>(32);
 
     private void Awake()
     {
@@ -345,14 +349,7 @@ public class GridHighlightManager : MonoBehaviour
 
         if (bombPreviewCells.Contains(position))
         {
-            BombAttack bombAttack = currentAbility as BombAttack;
-
-            float radius = bombAttack != null
-                ? Mathf.Max(
-                    1f,
-                    bombAttack.GetEffectiveExplosionRadius(currentRangeUser)
-                )
-                : 1f;
+            float radius = Mathf.Max(1f, bombPreviewRadius);
 
             float distance = Vector2Int.Distance(
                 position,
@@ -610,14 +607,16 @@ public class GridHighlightManager : MonoBehaviour
             gridManager == null)
             return;
 
-        if (ability is FrontAttack && !IsPlayerUnit(currentRangeUser))
+        if (!ability.IsDirectional)
+            return;
+
+        // Only the player aims with the mouse. For every other unit
+        // show the whole range it could attack in.
+        if (!IsPlayerUnit(currentRangeUser))
         {
             RefreshFullRangePreview();
             return;
         }
-
-        if (!ability.IsDirectional)
-            return;
 
         Vector2Int newDirection = GetCurrentMouseDirection();
 
@@ -810,7 +809,9 @@ public class GridHighlightManager : MonoBehaviour
     }
 
     // ============================================================
-    // BOMB EXPLOSION PREVIEW
+    // IMPACT PREVIEW (BOMB BLAST AND OTHER AREA ABILITIES)
+    //
+    // Any ability that answers AbilitySO.TryGetImpactPreview gets it.
     // ============================================================
 
     private void RefreshBombExplosionPreview()
@@ -818,12 +819,6 @@ public class GridHighlightManager : MonoBehaviour
         if (currentAbility == null ||
             currentRangeUser == null ||
             gridManager == null)
-        {
-            ClearBombExplosionPreview();
-            return;
-        }
-
-        if (!(currentAbility is BombAttack bombAttack))
         {
             ClearBombExplosionPreview();
             return;
@@ -868,38 +863,41 @@ public class GridHighlightManager : MonoBehaviour
             return;
         }
 
-        ShowBombExplosionPreview(bombAttack, mouseTile);
+        ShowBombExplosionPreview(mouseTile);
     }
 
-    private void ShowBombExplosionPreview(
-        BombAttack bombAttack,
-        Vector2Int centerPosition)
+    private void ShowBombExplosionPreview(Vector2Int centerPosition)
     {
-        if (bombAttack == null ||
+        ClearBombExplosionPreview();
+
+        if (currentAbility == null ||
             currentRangeUser == null ||
             gridManager == null)
         {
             return;
         }
 
-        ClearBombExplosionPreview();
+        tempPreviewTiles.Clear();
 
-        int radius =
-            bombAttack.GetEffectiveExplosionRadius(currentRangeUser);
+        bool hasPreview = currentAbility.TryGetImpactPreview(
+            gridManager,
+            currentRangeUser,
+            centerPosition,
+            tempPreviewTiles,
+            out float radius);
 
-        List<Vector2Int> tiles =
-            bombAttack.GetExplosionTiles(
-                gridManager,
-                centerPosition,
-                radius
-            );
-
-        if (tiles != null)
+        if (!hasPreview)
         {
-            for (int i = 0; i < tiles.Count; i++)
-                bombPreviewCells.Add(tiles[i]);
+            tempPreviewTiles.Clear();
+            return;
         }
 
+        for (int i = 0; i < tempPreviewTiles.Count; i++)
+            bombPreviewCells.Add(tempPreviewTiles[i]);
+
+        tempPreviewTiles.Clear();
+
+        bombPreviewRadius = radius;
         lastBombPreviewCenter = centerPosition;
         hasBombPreviewCenter = true;
 

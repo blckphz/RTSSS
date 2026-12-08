@@ -55,7 +55,8 @@ public class ShotgunBehav : AbilitySO
         List<GameObject> enemies =
             GetAffectedEnemies(
                 gridManager,
-                user
+                user,
+                target
             );
 
         if (enemies.Count == 0)
@@ -215,7 +216,8 @@ public class ShotgunBehav : AbilitySO
 
     public List<GameObject> GetAffectedEnemies(
         GridManager gridManager,
-        GameObject user
+        GameObject user,
+        GameObject target = null
     )
     {
         List<GameObject> enemies =
@@ -232,9 +234,9 @@ public class ShotgunBehav : AbilitySO
         // --------------------------------------------------------
         // GET SHOTGUN AFFECTED TILES
         //
-        // AbilitySO.GetRangeTiles() handles:
+        // AbilitySO.GetHitboxTiles() handles:
         //
-        // - Mouse direction
+        // - Aim direction (mouse for the player, the target for AI)
         // - Shotgun width
         // - Range
         // - Minimum distance
@@ -243,7 +245,8 @@ public class ShotgunBehav : AbilitySO
         List<Vector2Int> affectedTiles =
             GetHitboxTiles(
                 gridManager,
-                user
+                user,
+                target
             );
 
         if (affectedTiles == null)

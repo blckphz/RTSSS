@@ -30,6 +30,9 @@ public static class StatKeys
     // Added to an ability's critical damage bonus, in percent.
     public const string CritDamage = "crit_damage";
 
+    // Extra targets a piercing projectile (an arrow) passes through.
+    public const string Pierce = "pierce";
+
     // ------------------------------------------------------------
     // Rustymancer stats. Only Rusty's abilities read these.
     // ------------------------------------------------------------

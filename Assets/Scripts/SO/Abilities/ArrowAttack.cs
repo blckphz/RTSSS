@@ -45,7 +45,7 @@ public class ArrowAttack : AbilitySO
                 return false;
             }
 
-            return FindAttackUnit(user) != null;
+            return FindComponent<AttackUnit>(user) != null;
         }
 
         return base.CanTargetObject(user, target);
@@ -75,7 +75,7 @@ public class ArrowAttack : AbilitySO
         if (!CanTargetObject(user, target))
             return false;
 
-        AttackUnit targetUnit = FindAttackUnit(target);
+        AttackUnit targetUnit = FindComponent<AttackUnit>(target);
 
         ExplosiveBarrel barrel =
             target.GetComponent<ExplosiveBarrel>();
@@ -135,24 +135,10 @@ public class ArrowAttack : AbilitySO
 
         direction.Normalize();
 
-        // Turret bonuses.
-        turretbehav turret = FindTurretBehaviour(user);
-
+        // Both values already include everything the user has: rings,
+        // status effects and its own state (a charged turret).
         int effectiveDamage = GetEffectiveDamage(user);
-
-        if (turret != null)
-        {
-            effectiveDamage +=
-                turret.GetChainLightningDamageBonus();
-        }
-
-        int effectiveMaxTargets = maxTargets;
-
-        if (turret != null)
-        {
-            effectiveMaxTargets +=
-                turret.GetChainLightningMaxTargetsBonus();
-        }
+        int effectiveMaxTargets = GetEffectiveMaxTargets(user);
 
         // Spawn projectile.
         GameObject projectile = Instantiate(
@@ -206,7 +192,7 @@ public class ArrowAttack : AbilitySO
         GridManager gridManager =
             FindGrid();
 
-        AttackUnit userUnit = FindAttackUnit(user);
+        AttackUnit userUnit = FindComponent<AttackUnit>(user);
 
         if (gridManager == null || userUnit == null)
         {
@@ -334,52 +320,6 @@ public class ArrowAttack : AbilitySO
     }
 
     // ============================================================
-    // FIND ATTACK UNIT
-    // ============================================================
-
-    private AttackUnit FindAttackUnit(GameObject target)
-    {
-        if (target == null)
-            return null;
-
-        AttackUnit unit =
-            target.GetComponent<AttackUnit>();
-
-        if (unit != null)
-            return unit;
-
-        unit = target.GetComponentInParent<AttackUnit>();
-
-        if (unit != null)
-            return unit;
-
-        return target.GetComponentInChildren<AttackUnit>(true);
-    }
-
-    // ============================================================
-    // FIND TURRET
-    // ============================================================
-
-    private turretbehav FindTurretBehaviour(GameObject user)
-    {
-        if (user == null)
-            return null;
-
-        turretbehav turret =
-            user.GetComponent<turretbehav>();
-
-        if (turret != null)
-            return turret;
-
-        turret = user.GetComponentInParent<turretbehav>();
-
-        if (turret != null)
-            return turret;
-
-        return user.GetComponentInChildren<turretbehav>(true);
-    }
-
-    // ============================================================
     // FIND SPAWN POINT
     // ============================================================
 
@@ -436,6 +376,15 @@ public class ArrowAttack : AbilitySO
         return maxTargets;
     }
 
+    // The base value plus the user's "pierce" stat.
+    public int GetEffectiveMaxTargets(GameObject user)
+    {
+        int pierce = Mathf.RoundToInt(
+            GetUserStat(user, StatKeys.Pierce));
+
+        return Mathf.Max(1, maxTargets + pierce);
+    }
+
     // ============================================================
     // ABILITY HOOKS
     // ============================================================
@@ -444,15 +393,8 @@ public class ArrowAttack : AbilitySO
         System.Text.StringBuilder builder,
         AttackUnit user)
     {
-        int penetration = GetMaxTargets();
-
-        if (user != null)
-        {
-            turretbehav turret = FindTurretBehaviour(user.gameObject);
-
-            if (turret != null)
-                penetration += turret.GetChainLightningMaxTargetsBonus();
-        }
+        int penetration = GetEffectiveMaxTargets(
+            user != null ? user.gameObject : null);
 
         builder.AppendLine($"Penetration: {penetration}");
     }

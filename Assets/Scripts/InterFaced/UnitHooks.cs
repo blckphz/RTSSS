@@ -40,3 +40,12 @@ public interface IIncomingDamageModifier
 {
     int ModifyIncomingDamage(int damage, AbilitySO.DamageType damageType);
 }
+
+// Adds to the unit's stats while some state of its own is active
+// (a charged turret, a druid in bear form). Counted in
+// AttackUnit.GetStat together with rings and status effects.
+// Do not call GetStat from inside it.
+public interface IStatBonusSource
+{
+    float GetStatBonus(string stat, AbilitySO ability);
+}

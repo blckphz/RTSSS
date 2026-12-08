@@ -36,6 +36,8 @@ public class BearTrapAttack : AbilitySO
 
     // ============================================================
     // CAN HIT TILE
+    //
+    // A trap can only be placed on an empty tile inside the range.
     // ============================================================
 
     public override bool CanHitTile(
@@ -44,71 +46,23 @@ public class BearTrapAttack : AbilitySO
         Vector2Int targetPosition
     )
     {
-        Debug.Log(
-            $"[BearTrapAttack] CanHitTile START | " +
-            $"User={(user != null ? user.name : "NULL")} | " +
-            $"Tile={targetPosition}"
-        );
-
-        if (gridManager == null)
-        {
-            Debug.LogWarning(
-                "[BearTrapAttack] FAILED: GridManager is NULL."
-            );
-
+        if (gridManager == null || user == null)
             return false;
-        }
-
-        if (user == null)
-        {
-            Debug.LogWarning(
-                "[BearTrapAttack] FAILED: User is NULL."
-            );
-
-            return false;
-        }
 
         if (!CanUseAfterMovement(user))
-        {
-            Debug.Log(
-                "[BearTrapAttack] FAILED: Cannot use after movement."
-            );
-
             return false;
-        }
 
         if (!gridManager.IsInsideGrid(targetPosition))
-        {
-            Debug.Log(
-                $"[BearTrapAttack] FAILED: Tile {targetPosition} " +
-                "is outside the grid."
-            );
-
             return false;
-        }
 
         if (gridManager.IsCellOccupied(targetPosition))
-        {
-            Debug.Log(
-                $"[BearTrapAttack] FAILED: Tile {targetPosition} " +
-                "is occupied by a unit."
-            );
-
             return false;
-        }
 
-        bool baseResult =
-            base.CanHitTile(
-                gridManager,
-                user,
-                targetPosition
-            );
-
-        Debug.Log(
-            $"[BearTrapAttack] Base.CanHitTile result = {baseResult}"
+        return base.CanHitTile(
+            gridManager,
+            user,
+            targetPosition
         );
-
-        return baseResult;
     }
 
 
@@ -122,130 +76,31 @@ public class BearTrapAttack : AbilitySO
         Vector2Int targetTile
     )
     {
-        Debug.Log(
-            $"[BearTrapAttack] =================================="
-        );
-
-        Debug.Log(
-            $"[BearTrapAttack] UseAtTile START | " +
-            $"User={(user != null ? user.name : "NULL")} | " +
-            $"Tile={targetTile}"
-        );
-
-
-        // --------------------------------------------------------
-        // USER
-        // --------------------------------------------------------
-
-        if (user == null)
-        {
-            Debug.LogError(
-                "[BearTrapAttack] FAILED: User is NULL."
-            );
-
+        if (user == null || gridManager == null)
             return false;
-        }
-
-
-        // --------------------------------------------------------
-        // GRID MANAGER
-        // --------------------------------------------------------
-
-        if (gridManager == null)
-        {
-            Debug.LogError(
-                "[BearTrapAttack] FAILED: GridManager is NULL."
-            );
-
-            return false;
-        }
-
-
-        // --------------------------------------------------------
-        // PREFAB
-        // --------------------------------------------------------
 
         if (bearTrapPrefab == null)
         {
             Debug.LogError(
-                "[BearTrapAttack] FAILED: Bear Trap Prefab " +
-                "has NOT been assigned."
+                "[BearTrapAttack] Bear Trap Prefab is not assigned.",
+                this
             );
 
             return false;
         }
 
-
-        Debug.Log(
-            $"[BearTrapAttack] Prefab = {bearTrapPrefab.name}"
-        );
-
-
-        // --------------------------------------------------------
-        // VALIDATE TILE
-        // --------------------------------------------------------
-
-        if (
-            !CanHitTile(
-                gridManager,
-                user,
-                targetTile
-            )
-        )
-        {
-            Debug.LogWarning(
-                $"[BearTrapAttack] FAILED: Cannot place trap " +
-                $"on tile {targetTile}."
-            );
-
+        if (!CanHitTile(gridManager, user, targetTile))
             return false;
-        }
-
-
-        // --------------------------------------------------------
-        // WORLD POSITION
-        // --------------------------------------------------------
-
-        Vector3 spawnPosition =
-            gridManager.GridToWorldPosition(
-                targetTile
-            );
-
-        Debug.Log(
-            $"[BearTrapAttack] Spawn position = {spawnPosition}"
-        );
-
-
-        // --------------------------------------------------------
-        // CREATE TRAP
-        // --------------------------------------------------------
 
         GameObject trapObject =
             Instantiate(
                 bearTrapPrefab,
-                spawnPosition,
+                gridManager.GridToWorldPosition(targetTile),
                 Quaternion.identity
             );
 
         if (trapObject == null)
-        {
-            Debug.LogError(
-                "[BearTrapAttack] FAILED: Instantiate returned NULL."
-            );
-
             return false;
-        }
-
-
-        Debug.Log(
-            $"[BearTrapAttack] Trap instantiated: " +
-            $"{trapObject.name}"
-        );
-
-
-        // --------------------------------------------------------
-        // GET BEAR TRAP COMPONENT
-        // --------------------------------------------------------
 
         trapbehav trap =
             trapObject.GetComponent<trapbehav>();
@@ -253,9 +108,9 @@ public class BearTrapAttack : AbilitySO
         if (trap == null)
         {
             Debug.LogError(
-                "[BearTrapAttack] FAILED: The Bear Trap prefab " +
-                "does not contain a BearTrap component.",
-                trapObject
+                "[BearTrapAttack] The Bear Trap prefab has no " +
+                "trapbehav component.",
+                this
             );
 
             Destroy(trapObject);
@@ -263,39 +118,12 @@ public class BearTrapAttack : AbilitySO
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // DAMAGE
-        // --------------------------------------------------------
-
-        int effectiveDamage =
-            GetEffectiveDamage(user);
-
-        Debug.Log(
-            $"[BearTrapAttack] Effective Damage = {effectiveDamage}"
-        );
-
-
-        // --------------------------------------------------------
-        // INITIALIZE
-        // --------------------------------------------------------
-
         trap.Initialize(
             user,
             this,
             targetTile,
-            effectiveDamage,
+            GetEffectiveDamage(user),
             destroyAfterTrigger
-        );
-
-
-        Debug.Log(
-            $"[BearTrapAttack] SUCCESS: Trap placed at " +
-            $"{targetTile}"
-        );
-
-        Debug.Log(
-            $"[BearTrapAttack] =================================="
         );
 
         return true;
@@ -304,6 +132,8 @@ public class BearTrapAttack : AbilitySO
 
     // ============================================================
     // NORMAL USE
+    //
+    // A bear trap is placed on a tile, never used on a unit.
     // ============================================================
 
     public override bool Use(
@@ -311,11 +141,6 @@ public class BearTrapAttack : AbilitySO
         GameObject target
     )
     {
-        Debug.Log(
-            "[BearTrapAttack] Use(GameObject, GameObject) called. " +
-            "Bear Trap requires a tile, not an enemy target."
-        );
-
         return false;
     }
 }

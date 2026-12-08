@@ -240,11 +240,17 @@ public class UnitData : MonoBehaviour
             );
         }
 
+        AttackUnit owner = GetAttackUnit();
+
         total += StatusEffectManager.GetStatBonus(
-            GetAttackUnit(),
+            owner,
             stat,
             ability
         );
+
+        // The unit's own state (a charged turret, ...).
+        if (owner != null)
+            total += owner.GetStatSourceBonus(stat, ability);
 
         return total;
     }

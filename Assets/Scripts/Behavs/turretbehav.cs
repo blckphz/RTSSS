@@ -4,7 +4,8 @@ using UnityEngine;
 
 public class turretbehav : MonoBehaviour,
     IconditionsPuller,
-    IRoundStartListener
+    IRoundStartListener,
+    IStatBonusSource
 {
     [Header("Chain Lightning")]
     [SerializeField, Min(0)]
@@ -96,6 +97,28 @@ public class turretbehav : MonoBehaviour,
             return 0;
 
         return chargedMaxTargetsBonus;
+    }
+
+    // ============================================================
+    // STAT BONUSES
+    //
+    // While charged, the turret deals more damage and its projectiles
+    // pierce more targets. Abilities get this through the normal stat
+    // lookup, so they do not need to know what a turret is.
+    // ============================================================
+
+    public float GetStatBonus(string stat, AbilitySO ability)
+    {
+        if (!IsChainLightningCharged())
+            return 0f;
+
+        if (stat == StatKeys.Damage)
+            return chargedDamageBonus;
+
+        if (stat == StatKeys.Pierce)
+            return chargedMaxTargetsBonus;
+
+        return 0f;
     }
 
     // ============================================================

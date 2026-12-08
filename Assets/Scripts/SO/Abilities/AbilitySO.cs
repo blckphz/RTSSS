@@ -61,6 +61,7 @@ public abstract class AbilitySO : ScriptableObject
 
     [SerializeField] private DamageType damageType;
 
+    [Tooltip("Played once when the ability is used. Leave empty for no sound.")]
     public AudioClip launchSFX;
 
     [Header("Ability Slot")]
@@ -119,6 +120,7 @@ public abstract class AbilitySO : ScriptableObject
     public TargetType GetTargetType() => targetType;
     public bool CanAttackWithThisAfterMove() => canAttackWithThisAfterMove;
     public bool NeedsEnemy() => NeedEnemy;
+    public AudioClip GetLaunchSFX() => launchSFX;
 
     public DamageType GetDamageType() => damageType;
 
@@ -340,6 +342,21 @@ public abstract class AbilitySO : ScriptableObject
     {
     }
 
+    // The area that would be hit if this ability landed on "center"
+    // (a bomb's blast). Add the tiles to "tiles" and return true to
+    // get the hover preview on the grid. "radius" is only used to fade
+    // the preview towards its edge.
+    public virtual bool TryGetImpactPreview(
+        GridManager gridManager,
+        GameObject user,
+        Vector2Int center,
+        List<Vector2Int> tiles,
+        out float radius)
+    {
+        radius = 0f;
+        return false;
+    }
+
     // ============================================================
     // SHARED SCENE LOOKUPS
     //
@@ -427,6 +444,21 @@ public abstract class AbilitySO : ScriptableObject
         }
 
         return Vector2Int.up;
+    }
+
+    // True for units the player gives orders to. They aim directional
+    // abilities with the mouse. Every other unit has no cursor and
+    // aims at its target instead.
+    protected bool AimsWithMouse(GameObject user)
+    {
+        AttackUnit unit = FindComponent<AttackUnit>(user);
+
+        if (unit == null)
+            return true;
+
+        Team team = unit.GetTeam();
+
+        return team == Team.Player || team == Team.Ally;
     }
 
     protected Vector2Int GetMouseDirection(
@@ -628,29 +660,29 @@ public abstract class AbilitySO : ScriptableObject
                 break;
 
             case RangeShape.Shotgun:
-                Vector2Int direction = GetMouseDirection(gridManager, user);
-
-                for (int distance = 1; distance <= abilityRange; distance++)
+                if (AimsWithMouse(user))
                 {
-                    if (distance < minimumDistance)
-                        continue;
-
-                    int halfWidth = distance - 1;
-
-                    for (int side = -halfWidth; side <= halfWidth; side++)
+                    AddConeTiles(
+                        gridManager,
+                        tiles,
+                        origin,
+                        GetMouseDirection(gridManager, user),
+                        abilityRange,
+                        minimumDistance);
+                }
+                else
+                {
+                    // No cursor to aim with: the range is every
+                    // direction the unit could fire in.
+                    for (int i = 0; i < ConeDirections.Length; i++)
                     {
-                        Vector2Int offset;
-
-                        if (direction == Vector2Int.up || direction == Vector2Int.down)
-                        {
-                            offset = new Vector2Int(side, direction.y * distance);
-                        }
-                        else
-                        {
-                            offset = new Vector2Int(direction.x * distance, side);
-                        }
-
-                        AddValidTile(gridManager, tiles, origin + offset);
+                        AddConeTiles(
+                            gridManager,
+                            tiles,
+                            origin,
+                            ConeDirections[i],
+                            abilityRange,
+                            minimumDistance);
                     }
                 }
                 break;
@@ -660,7 +692,126 @@ public abstract class AbilitySO : ScriptableObject
     }
 
     // ============================================================
+    // CONE (SHOTGUN SHAPE)
+    // ============================================================
+
+    private static readonly Vector2Int[] ConeDirections =
+    {
+        Vector2Int.up,
+        Vector2Int.right,
+        Vector2Int.down,
+        Vector2Int.left
+    };
+
+    // A cone that gets one tile wider on each side per tile of distance.
+    private void AddConeTiles(
+        GridManager gridManager,
+        List<Vector2Int> tiles,
+        Vector2Int origin,
+        Vector2Int direction,
+        int abilityRange,
+        int minimumDistance)
+    {
+        for (int distance = 1; distance <= abilityRange; distance++)
+        {
+            if (distance < minimumDistance)
+                continue;
+
+            int halfWidth = distance - 1;
+
+            for (int side = -halfWidth; side <= halfWidth; side++)
+            {
+                Vector2Int offset;
+
+                if (direction == Vector2Int.up || direction == Vector2Int.down)
+                {
+                    offset = new Vector2Int(side, direction.y * distance);
+                }
+                else
+                {
+                    offset = new Vector2Int(direction.x * distance, side);
+                }
+
+                AddValidTile(gridManager, tiles, origin + offset);
+            }
+        }
+    }
+
+    // The cone a unit without a cursor fires: the one that contains
+    // the target. Falls back to the cone straight towards the target.
+    private List<Vector2Int> GetConeTowardsTarget(
+        GridManager gridManager,
+        GameObject user,
+        GameObject target)
+    {
+        Vector2Int origin = GetUserGridPosition(gridManager, user);
+
+        int abilityRange = Mathf.Max(1, GetEffectiveRange(user));
+        int minimumDistance = Mathf.Clamp(minDistance, 0, abilityRange);
+
+        AttackUnit targetUnit = FindComponent<AttackUnit>(target);
+
+        GameObject targetRoot = targetUnit != null
+            ? targetUnit.gameObject
+            : target;
+
+        Vector2Int anchor = targetUnit != null
+            ? targetUnit.GetLogicalGridPosition()
+            : gridManager.WorldToGridPosition(target.transform.position);
+
+        Vector2Int delta = anchor - origin;
+
+        Vector2Int towardsTarget;
+
+        if (Mathf.Abs(delta.x) > Mathf.Abs(delta.y))
+            towardsTarget = delta.x > 0 ? Vector2Int.right : Vector2Int.left;
+        else
+            towardsTarget = delta.y >= 0 ? Vector2Int.up : Vector2Int.down;
+
+        List<Vector2Int> fallback = null;
+
+        // Index -1 tries the direct direction first.
+        for (int i = -1; i < ConeDirections.Length; i++)
+        {
+            Vector2Int direction = i < 0
+                ? towardsTarget
+                : ConeDirections[i];
+
+            List<Vector2Int> cone = new List<Vector2Int>();
+
+            AddConeTiles(
+                gridManager,
+                cone,
+                origin,
+                direction,
+                abilityRange,
+                minimumDistance);
+
+            if (fallback == null)
+                fallback = cone;
+
+            for (int t = 0; t < cone.Count; t++)
+            {
+                if (gridManager.IsCellInUnitFootprint(
+                        targetRoot,
+                        anchor,
+                        cone[t]))
+                {
+                    return cone;
+                }
+            }
+        }
+
+        return fallback;
+    }
+
+    // ============================================================
     // HITBOX
+    //
+    // The tiles one use of the ability actually hits. For most shapes
+    // that is the whole range. A cone is only one direction: the mouse
+    // direction for the player, the direction of the target for
+    // everything else.
     // ============================================================
 
     public virtual List<Vector2Int> GetHitboxTiles(
@@ -668,6 +819,15 @@ public abstract class AbilitySO : ScriptableObject
         GameObject user,
         GameObject target = null)
     {
+        if (rangeShape == RangeShape.Shotgun &&
+            gridManager != null &&
+            user != null &&
+            target != null &&
+            !AimsWithMouse(user))
+        {
+            return GetConeTowardsTarget(gridManager, user, target);
+        }
+
         return GetRangeTiles(gridManager, user);
     }
 

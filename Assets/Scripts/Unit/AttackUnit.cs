@@ -618,6 +618,12 @@ public class AttackUnit : MonoBehaviour
         if (abilitySO.GetUsesPerTurn() > 0)
             ConsumeAbilityUse(abilitySO);
 
+        // The ability's own launch sound, if it has one.
+        AudioClip launchClip = abilitySO.GetLaunchSFX();
+
+        if (launchClip != null && AudioFXManager.Instance != null)
+            AudioFXManager.Instance.Play(launchClip);
+
         // Screen shake settings come from the activated ability.
         if (abilitySO.ShouldShakeScreen())
         {
@@ -1252,7 +1258,9 @@ public class AttackUnit : MonoBehaviour
         if (unitData != null)
             return unitData.GetStat(stat, ability);
 
-        float total = StatusEffectManager.GetStatBonus(this, stat, ability);
+        float total =
+            StatusEffectManager.GetStatBonus(this, stat, ability) +
+            GetStatSourceBonus(stat, ability);
 
         if (UpdateManager.Instance != null && characterData != null)
         {
@@ -1263,6 +1271,40 @@ public class AttackUnit : MonoBehaviour
         }
 
         return total;
+    }
+
+    // Components on this unit that add to its stats while some state
+    // of their own is active (see IStatBonusSource).
+    private IStatBonusSource[] statBonusSources;
+
+    public float GetStatSourceBonus(string stat, AbilitySO ability = null)
+    {
+        if (statBonusSources == null)
+        {
+            statBonusSources =
+                GetComponentsInChildren<IStatBonusSource>(true);
+        }
+
+        float total = 0f;
+
+        for (int i = 0; i < statBonusSources.Length; i++)
+        {
+            IStatBonusSource source = statBonusSources[i];
+
+            // Skip components that were destroyed in the meantime.
+            if (source is UnityEngine.Object component && component == null)
+                continue;
+
+            total += source.GetStatBonus(stat, ability);
+        }
+
+        return total;
+    }
+
+    // Call after adding or removing an IStatBonusSource at runtime.
+    public void RefreshStatBonusSources()
+    {
+        statBonusSources = null;
     }
 
     public UpgradeableCombatUnit GetUpgradeableCombatUnitReference()
