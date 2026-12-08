@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f65b8e348d0e2e4883bc8f4b93b219a, type: 3}
   m_Name: ExplosiveBarrelAttack
   m_EditorClassIdentifier: Assembly-CSharp::BombAttack
-  abilityName: 
+  abilityName: Explosion
   abilityIcon: {fileID: 0}
   description: 'Deal Damage to any unit '
   damageType: 0
