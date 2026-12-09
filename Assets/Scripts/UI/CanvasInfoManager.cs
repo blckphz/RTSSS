@@ -801,11 +801,24 @@ public class CanvasInfoManager : MonoBehaviour
     // Conditions from the unit's own component plus its status effects.
     private List<string> CollectConditions(AttackUnit unit)
     {
-        IconditionsPuller puller =
-            unit.GetComponent<IconditionsPuller>();
+        // Every component on the unit can add its own lines.
+        IconditionsPuller[] pullers =
+            unit.GetComponents<IconditionsPuller>();
 
-        List<string> conditions =
-            puller != null ? puller.GetConditions() : null;
+        List<string> conditions = null;
+
+        for (int i = 0; i < pullers.Length; i++)
+        {
+            List<string> lines = pullers[i].GetConditions();
+
+            if (lines == null)
+                continue;
+
+            if (conditions == null)
+                conditions = new List<string>();
+
+            conditions.AddRange(lines);
+        }
 
         if (unit.StatusEffects == null)
             return conditions;

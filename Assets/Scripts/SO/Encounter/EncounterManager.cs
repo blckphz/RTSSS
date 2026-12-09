@@ -455,7 +455,8 @@ public class EncounterManager : MonoBehaviour
         if (!encounterRunning || killedUnit == null)
             return;
 
-        if (killedUnit.GetTeam() != Team.Enemy)
+        // Home team: a brain controlled enemy still counts as an enemy.
+        if (killedUnit.GetHomeTeam() != Team.Enemy)
         {
             CheckPlayerDefeat();
             return;
@@ -490,7 +491,7 @@ public class EncounterManager : MonoBehaviour
         if (!encounterRunning || healthManager == null)
             return;
 
-        Team team = healthManager.GetTeam();
+        Team team = healthManager.GetHomeTeam();
 
         if (team == Team.Player)
         {
@@ -591,7 +592,7 @@ public class EncounterManager : MonoBehaviour
         foreach (AttackUnit unit in units)
         {
             if (unit == null ||
-                unit.GetTeam() != Team.Player)
+                unit.GetHomeTeam() != Team.Player)
                 continue;
 
             if (unit.TryGetComponent(out HealthManager health) &&
@@ -613,7 +614,7 @@ public class EncounterManager : MonoBehaviour
         foreach (AttackUnit unit in units)
         {
             if (unit == null ||
-                unit.GetTeam() != Team.Enemy ||
+                unit.GetHomeTeam() != Team.Enemy ||
                 !unit.CountsTowardVictory())
                 continue;
 
@@ -647,7 +648,7 @@ public class EncounterManager : MonoBehaviour
         foreach (AttackUnit unit in units)
         {
             if (unit == null ||
-                unit.GetTeam() != Team.Enemy)
+                unit.GetHomeTeam() != Team.Enemy)
                 continue;
 
             if (!unit.TryGetComponent(

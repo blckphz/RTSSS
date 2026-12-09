@@ -33,6 +33,9 @@ public static class StatKeys
     // Extra targets a piercing projectile (an arrow) passes through.
     public const string Pierce = "pierce";
 
+    // Extra rounds a brain control lasts.
+    public const string ControlRounds = "control_rounds";
+
     // ------------------------------------------------------------
     // Rustymancer stats. Only Rusty's abilities read these.
     // ------------------------------------------------------------

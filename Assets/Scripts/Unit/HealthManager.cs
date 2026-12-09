@@ -972,6 +972,48 @@ public class HealthManager : MonoBehaviour
         team = newTeam;
     }
 
+    // =========================================================
+    // TEMPORARY TEAM (BRAIN CONTROL)
+    //
+    // A unit can fight for another side for a while. GetTeam() then
+    // returns the side it fights for right now; GetHomeTeam() keeps
+    // returning the side it really belongs to. Winning and losing the
+    // fight go by the home team.
+    // =========================================================
+
+    private bool hasTemporaryTeam;
+    private Team homeTeam;
+
+    public Team GetHomeTeam()
+    {
+        return hasTemporaryTeam ? homeTeam : team;
+    }
+
+    public bool HasTemporaryTeam()
+    {
+        return hasTemporaryTeam;
+    }
+
+    public void SetTemporaryTeam(Team newTeam)
+    {
+        if (!hasTemporaryTeam)
+        {
+            homeTeam = team;
+            hasTemporaryTeam = true;
+        }
+
+        team = newTeam;
+    }
+
+    public void ClearTemporaryTeam()
+    {
+        if (!hasTemporaryTeam)
+            return;
+
+        team = homeTeam;
+        hasTemporaryTeam = false;
+    }
+
     public void SetMaxHealth(int newMaxHealth)
     {
         maxHealth = Mathf.Max(1, newMaxHealth);

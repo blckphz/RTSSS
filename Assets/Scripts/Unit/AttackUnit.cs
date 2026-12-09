@@ -1224,6 +1224,15 @@ public class AttackUnit : MonoBehaviour
         return healthManager == null ? Team.Ally : healthManager.GetTeam();
     }
 
+    // The side the unit really belongs to, also while it is brain
+    // controlled. See HealthManager.GetHomeTeam.
+    public Team GetHomeTeam()
+    {
+        return healthManager == null
+            ? Team.Ally
+            : healthManager.GetHomeTeam();
+    }
+
     public HealthManager GetHealthManager()
     {
         return healthManager;

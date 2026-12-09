@@ -32,6 +32,7 @@ Type these exactly (lower case, underscores).
 | `crit_chance` | + critical chance in percent | abilities that can crit |
 | `crit_damage` | + critical damage in percent | abilities that can crit |
 | `pierce` | + targets an arrow passes through | Arrow Attack |
+| `control_rounds` | + rounds a brain control lasts | Brain Control |
 | `explosion_radius` | + blast radius in tiles | Bomb Attack |
 | `jumps` | + chain lightning jumps | Chain Lightning |
 | `bounce_range` | + bounce detection range in tiles | Chain Lightning |
@@ -75,6 +76,20 @@ StatusEffectManager.Has(target, effect);
 ```
 
 Nothing in the game applies a status effect yet. An ability or passive has to call `Apply`.
+
+## Brain Control
+
+**Create → Combat → Abilities → Brain Control**, then add the asset to a character's abilities like any other ability.
+
+| Field | Meaning |
+|---|---|
+| Control Rounds | How long the target fights for you. 1 = until the end of this round |
+| Can Control Bosses | Off by default |
+| Max Target Health Percent | Only works on units at or below this health. 100 = any |
+| Release When Last Enemy | Ends the control at round end when no other enemy is left |
+| Controlled Indicator Prefab | Optional visual shown on the unit while controlled |
+
+Set the ability's Target Type to `Enemy`. A controlled enemy can be selected, moved and used like one of your own units, takes no enemy turn, and is attacked by the other enemies. It still counts as an enemy for winning the fight.
 
 ## Write a new ability
 
