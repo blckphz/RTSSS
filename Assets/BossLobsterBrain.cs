@@ -38,7 +38,7 @@ public class BossLobsterBrain : MonoBehaviour,
     private bool lowHealthRetreatTriggered;
     private bool retreatRoutineRunning;
 
-    public bool isOnWater;
+    public bool isOnLand;
 
     private Coroutine retreatCoroutine;
     private EncounterManager encounterManager;
@@ -179,26 +179,26 @@ public class BossLobsterBrain : MonoBehaviour,
 
         if (waterManager == null || moveBrain == null)
         {
-            isOnWater = false;
+            isOnLand = false;
             return;
         }
 
         if (!moveBrain.TryGetCurrentTile(out Vector2Int currentTile))
         {
-            isOnWater = false;
+            isOnLand = false;
             return;
         }
 
         // TRUE on land, FALSE in water.
-        isOnWater =
-            waterManager.IsGridPositionOnWater(currentTile);
+        isOnLand =
+            waterManager.IsGridPositionOnLand(currentTile);
     }
 
     public bool IsOnWater()
     {
         RefreshWaterStatus();
 
-        return !isOnWater;
+        return !isOnLand;
     }
 
     public void SetOnWater(bool value)
@@ -225,7 +225,7 @@ public class BossLobsterBrain : MonoBehaviour,
 
         RefreshWaterStatus();
 
-        if (isOnWater)
+        if (isOnLand)
             return damage;
 
         float reduction = Mathf.Clamp01(
@@ -247,7 +247,7 @@ public class BossLobsterBrain : MonoBehaviour,
     {
         RefreshWaterStatus();
 
-        if (isOnWater)
+        if (isOnLand)
             return;
 
         CacheReferences();

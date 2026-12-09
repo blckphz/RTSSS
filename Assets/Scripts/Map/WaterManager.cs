@@ -1,24 +1,64 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.Tilemaps;
 
+// Moves the tide.
+//
+// The tilemap this script works on is the LAND (the "Earth" tilemap
+// in the scene). Water is everywhere the land has no tile. When the
+// tide comes in, the outer ring of land tiles is taken away, so the
+// island gets smaller and the pool in the middle gets bigger. When the
+// tide goes out, exactly those tiles are put back.
 public class WaterManager : MonoBehaviour
 {
     [Header("References")]
-    [SerializeField] private Tilemap waterTilemap;
-    [SerializeField] private TileBase waterTile;
+
+    [Tooltip("The land tilemap. Where it has no tile, there is water.")]
+    [FormerlySerializedAs("waterTilemap")]
+    [SerializeField] private Tilemap landTilemap;
+
+    [Tooltip(
+        "Optional. When set, only this tile counts as land. " +
+        "Empty = every tile on the tilemap counts.")]
+    [FormerlySerializedAs("waterTile")]
+    [SerializeField] private TileBase landTile;
+
     [SerializeField] private EncounterManager encounterManager;
     [SerializeField] private GridManager gridManager;
     [SerializeField] private BossLobsterBrain bossLobster;
 
     [Header("Tide Limits")]
+
+    [Tooltip(
+        "How many rounds the tide comes in before it turns and goes " +
+        "out again. 0 = the tide never moves.")]
     [SerializeField, Min(0)] private int maxShrinkCount = 3;
 
     [Header("Tide")]
+
+    [Tooltip("True while the tide is coming in (the land is shrinking).")]
     [SerializeField] private bool tideAdvancing = true;
 
-    private int shrinkCount;
+    private struct RemovedTile
+    {
+        public Vector3Int position;
+        public TileBase tile;
+    }
+
+    // One entry per tide step: the land tiles that step took away.
+    // The last entry is the first one to be put back.
+    private readonly List<List<RemovedTile>> floodedSteps =
+        new List<List<RemovedTile>>();
+
+    private static readonly Vector3Int[] Directions =
+    {
+        Vector3Int.up,
+        Vector3Int.down,
+        Vector3Int.left,
+        Vector3Int.right
+    };
 
     private void Awake()
     {
@@ -66,41 +106,34 @@ public class WaterManager : MonoBehaviour
 
     // ========================================================
     // ADVANCE TIDE
+    //
+    // Called once per round, at the start of the enemy turn.
     // ========================================================
 
     public void AdvanceTide()
     {
-        if (!CanUseTide())
+        if (!CanUseTide() || maxShrinkCount <= 0)
             return;
 
         if (tideAdvancing)
         {
-            // Water retreats.
-            RetreatWater();
+            FloodLandEdge();
 
-            // Grid resizing happens in EncounterManager.
+            // The playable grid shrinks with the land.
             encounterManager.TideComesIn();
 
-            shrinkCount++;
-
-            if (shrinkCount >= maxShrinkCount)
+            if (floodedSteps.Count >= maxShrinkCount)
                 tideAdvancing = false;
         }
         else
         {
-            // Water expands.
-            ExpandWater();
+            RestoreLastFloodedEdge();
 
-            // Grid resizing happens in EncounterManager.
+            // The playable grid grows back with the land.
             encounterManager.TideGoesOut();
 
-            shrinkCount--;
-
-            if (shrinkCount <= 0)
-            {
-                shrinkCount = 0;
+            if (floodedSteps.Count == 0)
                 tideAdvancing = true;
-            }
         }
 
         UpdateBossWaterStatus();
@@ -108,11 +141,16 @@ public class WaterManager : MonoBehaviour
 
     // ========================================================
     // RESET TIDE
+    //
+    // Called when an encounter starts. Puts back every tile the
+    // tide took, so the next fight starts on the full island.
     // ========================================================
 
     public void ResetTide()
     {
-        shrinkCount = 0;
+        while (floodedSteps.Count > 0)
+            RestoreLastFloodedEdge();
+
         tideAdvancing = true;
 
         UpdateBossWaterStatus();
@@ -132,12 +170,12 @@ public class WaterManager : MonoBehaviour
     }
 
     // ========================================================
-    // WATER CHECKS
+    // LAND / WATER CHECKS
     // ========================================================
 
-    public bool IsGridPositionOnWater(Vector2Int gridPosition)
+    public bool IsGridPositionOnLand(Vector2Int gridPosition)
     {
-        if (waterTilemap == null)
+        if (landTilemap == null)
             return false;
 
         if (gridManager == null)
@@ -149,133 +187,105 @@ public class WaterManager : MonoBehaviour
         Vector3 worldPosition =
             gridManager.GridToWorldPosition(gridPosition);
 
-        return IsPositionOnWater(worldPosition);
+        return IsPositionOnLand(worldPosition);
     }
 
-    public bool IsPositionOnWater(Vector3 worldPosition)
+    public bool IsPositionOnLand(Vector3 worldPosition)
     {
-        if (waterTilemap == null)
+        if (landTilemap == null)
             return false;
 
         Vector3Int cellPosition =
-            waterTilemap.WorldToCell(worldPosition);
+            landTilemap.WorldToCell(worldPosition);
 
-        TileBase tile =
-            waterTilemap.GetTile(cellPosition);
+        return IsLandTile(landTilemap.GetTile(cellPosition));
+    }
 
+    // With no land tilemap assigned nothing counts as water, the
+    // same as before.
+    public bool IsGridPositionInWater(Vector2Int gridPosition)
+    {
+        return landTilemap != null &&
+               !IsGridPositionOnLand(gridPosition);
+    }
+
+    private bool IsLandTile(TileBase tile)
+    {
         return tile != null &&
-               (waterTile == null || tile == waterTile);
+               (landTile == null || tile == landTile);
     }
 
     // ========================================================
-    // EXPAND WATER
+    // TIDE COMES IN
+    //
+    // Takes away every land tile that touches water or the edge
+    // of the tilemap, and remembers them.
     // ========================================================
 
-    private void ExpandWater()
+    private void FloodLandEdge()
     {
-        if (waterTilemap == null || waterTile == null)
+        List<RemovedTile> removed = new List<RemovedTile>();
+
+        // Always one entry per step, also when nothing was removed,
+        // so the step count stays right.
+        floodedSteps.Add(removed);
+
+        if (landTilemap == null)
             return;
 
-        List<Vector3Int> waterPositions = GetWaterPositions();
+        BoundsInt bounds = landTilemap.cellBounds;
 
-        HashSet<Vector3Int> positionsToAdd =
-            new HashSet<Vector3Int>();
-
-        foreach (Vector3Int position in waterPositions)
+        foreach (Vector3Int position in bounds.allPositionsWithin)
         {
-            foreach (Vector3Int direction in GetDirections())
+            TileBase tile = landTilemap.GetTile(position);
+
+            if (!IsLandTile(tile))
+                continue;
+
+            for (int i = 0; i < Directions.Length; i++)
             {
-                Vector3Int neighbor = position + direction;
+                Vector3Int neighbor = position + Directions[i];
 
-                if (!waterTilemap.cellBounds.Contains(neighbor))
-                    continue;
-
-                if (!waterTilemap.HasTile(neighbor))
-                    positionsToAdd.Add(neighbor);
-            }
-        }
-
-        foreach (Vector3Int position in positionsToAdd)
-        {
-            waterTilemap.SetTile(position, waterTile);
-        }
-    }
-
-    // ========================================================
-    // RETREAT WATER
-    // ========================================================
-
-    private void RetreatWater()
-    {
-        if (waterTilemap == null)
-            return;
-
-        List<Vector3Int> waterPositions = GetWaterPositions();
-
-        List<Vector3Int> positionsToRemove =
-            new List<Vector3Int>();
-
-        foreach (Vector3Int position in waterPositions)
-        {
-            foreach (Vector3Int direction in GetDirections())
-            {
-                Vector3Int neighbor = position + direction;
-
-                if (!waterTilemap.cellBounds.Contains(neighbor) ||
-                    !waterTilemap.HasTile(neighbor))
+                if (!bounds.Contains(neighbor) ||
+                    !landTilemap.HasTile(neighbor))
                 {
-                    positionsToRemove.Add(position);
+                    removed.Add(new RemovedTile
+                    {
+                        position = position,
+                        tile = tile
+                    });
+
                     break;
                 }
             }
         }
 
-        foreach (Vector3Int position in positionsToRemove)
-        {
-            waterTilemap.SetTile(position, null);
-        }
+        // Remove after the scan, so one step only takes one ring.
+        for (int i = 0; i < removed.Count; i++)
+            landTilemap.SetTile(removed[i].position, null);
     }
 
     // ========================================================
-    // WATER POSITIONS
+    // TIDE GOES OUT
+    //
+    // Puts back the tiles of the most recent step.
     // ========================================================
 
-    private List<Vector3Int> GetWaterPositions()
+    private void RestoreLastFloodedEdge()
     {
-        List<Vector3Int> positions =
-            new List<Vector3Int>();
+        if (floodedSteps.Count == 0)
+            return;
 
-        if (waterTilemap == null)
-            return positions;
+        int lastIndex = floodedSteps.Count - 1;
 
-        BoundsInt bounds = waterTilemap.cellBounds;
+        List<RemovedTile> removed = floodedSteps[lastIndex];
 
-        foreach (Vector3Int position in bounds.allPositionsWithin)
-        {
-            TileBase tile = waterTilemap.GetTile(position);
+        floodedSteps.RemoveAt(lastIndex);
 
-            if (tile != null &&
-                (waterTile == null || tile == waterTile))
-            {
-                positions.Add(position);
-            }
-        }
+        if (landTilemap == null)
+            return;
 
-        return positions;
-    }
-
-    // ========================================================
-    // DIRECTIONS
-    // ========================================================
-
-    private Vector3Int[] GetDirections()
-    {
-        return new Vector3Int[]
-        {
-            Vector3Int.up,
-            Vector3Int.down,
-            Vector3Int.left,
-            Vector3Int.right
-        };
+        for (int i = 0; i < removed.Count; i++)
+            landTilemap.SetTile(removed[i].position, removed[i].tile);
     }
 }

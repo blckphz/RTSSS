@@ -747,12 +747,34 @@ public class EncounterManager : MonoBehaviour
         switch (currentEncounter.victoryCondition)
         {
             case VictoryCondition.SurviveRounds:
-                return currentEncounter.roundsToSurvive > 0;
+
+                if (currentEncounter.roundsToSurvive > 0)
+                    return true;
+
+                Debug.LogWarning(
+                    $"Encounter '{currentEncounter.encounterName}' " +
+                    "cannot start: Rounds To Survive must be at least 1.",
+                    currentEncounter
+                );
+
+                return false;
 
             case VictoryCondition.DefeatSpecificEnemy:
-                return !string.IsNullOrWhiteSpace(
-                    currentEncounter.targetEnemyId
+
+                if (!string.IsNullOrWhiteSpace(
+                    currentEncounter.targetEnemyId))
+                {
+                    return true;
+                }
+
+                Debug.LogWarning(
+                    $"Encounter '{currentEncounter.encounterName}' " +
+                    "cannot start: Defeat Specific Enemy needs a " +
+                    "Target Enemy Id.",
+                    currentEncounter
                 );
+
+                return false;
 
             default:
                 return true;
@@ -808,6 +830,10 @@ public class EncounterManager : MonoBehaviour
 
             Destroy(unit.gameObject);
         }
+
+        // Obstacles and bushes of the last encounter.
+        if (encounterSpawner != null)
+            encounterSpawner.ClearSpawnedProps();
 
         if (gridManager != null)
             gridManager.CleanupDeadUnits();

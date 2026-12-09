@@ -24,6 +24,11 @@ public class EncounterSpawner : MonoBehaviour
     private readonly List<Vector2Int> spawnedBushPositions =
         new List<Vector2Int>();
 
+    // Obstacles and bushes of the current encounter, so they can be
+    // removed again when the next encounter starts.
+    private readonly List<GameObject> spawnedProps =
+        new List<GameObject>();
+
     private void Awake()
     {
         FindReferences();
@@ -126,26 +131,14 @@ public class EncounterSpawner : MonoBehaviour
                 continue;
 
             bool spawned = SpawnUnitAtPosition(
-                bossData.prefab,
-                bossData.character,
-                bossData.enemyId,
+                bossData,
                 lockForCurrentRound,
                 centre,
                 spawnParticles
             );
 
             if (spawned)
-            {
                 spawnedCount++;
-            }
-            else
-            {
-                Debug.LogWarning(
-                    $"Could not spawn boss '{bossData.enemyId}' " +
-                    $"at grid centre {centre}. The centre may be occupied.",
-                    this
-                );
-            }
         }
 
         return spawnedCount;
@@ -181,16 +174,19 @@ public class EncounterSpawner : MonoBehaviour
             if (enemyData == null || enemyData.prefab == null)
                 continue;
 
-            bool spawned = SpawnRandomUnit(
-                enemyData.prefab,
-                enemyData.character,
-                enemyData.enemyId,
-                lockForCurrentRound,
-                spawnParticles
-            );
+            int amount = Mathf.Max(1, enemyData.amount);
 
-            if (spawned)
-                spawnedCount++;
+            for (int j = 0; j < amount; j++)
+            {
+                bool spawned = SpawnRandomUnit(
+                    enemyData,
+                    lockForCurrentRound,
+                    spawnParticles
+                );
+
+                if (spawned)
+                    spawnedCount++;
+            }
         }
 
         return spawnedCount;
@@ -223,6 +219,32 @@ public class EncounterSpawner : MonoBehaviour
                 );
             }
         }
+    }
+
+    // =========================================================
+    // CLEAR OBSTACLES AND BUSHES
+    //
+    // Called by the EncounterManager before a new encounter is
+    // set up. Units are removed there; this removes the rest.
+    // =========================================================
+
+    public void ClearSpawnedProps()
+    {
+        for (int i = 0; i < spawnedProps.Count; i++)
+        {
+            GameObject prop = spawnedProps[i];
+
+            if (prop == null)
+                continue;
+
+            if (gridManager != null)
+                gridManager.RemoveUnit(prop);
+
+            Destroy(prop);
+        }
+
+        spawnedProps.Clear();
+        spawnedBushPositions.Clear();
     }
 
     // =========================================================
@@ -279,6 +301,8 @@ public class EncounterSpawner : MonoBehaviour
         obstacle.name =
             $"Obstacle_{obstacleIndex}_{instanceIndex}";
 
+        spawnedProps.Add(obstacle);
+
         UnitTilePin tilePin =
             obstacle.GetComponent<UnitTilePin>();
 
@@ -332,6 +356,8 @@ public class EncounterSpawner : MonoBehaviour
             return;
 
         bush.name = $"Bush_{bushIndex}_{instanceIndex}";
+
+        spawnedProps.Add(bush);
 
         UnitTilePin tilePin =
             bush.GetComponent<UnitTilePin>();
@@ -416,22 +442,29 @@ public class EncounterSpawner : MonoBehaviour
     // =========================================================
 
     private bool SpawnRandomUnit(
-        GameObject prefab,
-        CharacterSO character,
-        string enemyId,
+        EnemySpawnData spawnData,
         bool lockForCurrentRound,
         bool spawnParticles)
     {
-        if (prefab == null || gridManager == null)
+        if (spawnData == null ||
+            spawnData.prefab == null ||
+            gridManager == null)
+        {
             return false;
+        }
 
         if (!gridManager.TryGetRandomFreeCell(out Vector2Int position))
+        {
+            Debug.LogWarning(
+                $"No free tile left to spawn '{spawnData.prefab.name}'.",
+                this
+            );
+
             return false;
+        }
 
         return SpawnUnitAtPosition(
-            prefab,
-            character,
-            enemyId,
+            spawnData,
             lockForCurrentRound,
             position,
             spawnParticles
@@ -472,15 +505,21 @@ public class EncounterSpawner : MonoBehaviour
     // =========================================================
 
     private bool SpawnUnitAtPosition(
-        GameObject prefab,
-        CharacterSO character,
-        string enemyId,
+        EnemySpawnData spawnData,
         bool lockForCurrentRound,
         Vector2Int position,
         bool spawnParticles)
     {
-        if (prefab == null || gridManager == null)
+        if (spawnData == null ||
+            spawnData.prefab == null ||
+            gridManager == null)
+        {
             return false;
+        }
+
+        GameObject prefab = spawnData.prefab;
+        CharacterSO character = spawnData.character;
+        string enemyId = spawnData.enemyId;
 
         if (encounterManager != null &&
             encounterManager.IsFinished())
@@ -502,10 +541,19 @@ public class EncounterSpawner : MonoBehaviour
         if (unitData == null)
             unitData = unit.AddComponent<UnitData>();
 
-        unitData.Initialize(character);
+        // The entry's character wins. With none on the entry, the
+        // unit keeps the character that is on its prefab.
+        if (character != null)
+            unitData.Initialize(character);
+        else
+            character = unitData.GetCharacter();
 
         // INITIALIZE PASSIVES
         InitializeUnitPassives(unit, character);
+
+        // STRONGER VERSION
+        if (spawnData.strongerVersion)
+            StrongerVersion.Apply(unit, character);
 
         EncounterUnit encounterUnit =
             unit.GetComponent<EncounterUnit>();
@@ -519,6 +567,12 @@ public class EncounterSpawner : MonoBehaviour
 
         if (!placed)
         {
+            Debug.LogWarning(
+                $"Could not place '{prefab.name}' at {position}. " +
+                "The tile is taken or the unit does not fit there.",
+                this
+            );
+
             Destroy(unit);
             return false;
         }

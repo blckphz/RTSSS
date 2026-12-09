@@ -34,6 +34,22 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     [Tooltip("Enemy footprint width/depth in grid tiles. 1 = 1x1, 3 = 3x3. Player characters and allies always use 1x1.")]
     [Min(1)] public int enemyFootprintSize = 1;
 
+    [Header("Stronger Version (enemies)")]
+    [Tooltip("Put in front of the name, e.g. Elite Skeleton. Used when an encounter's enemy entry has Stronger Version ticked.")]
+    public string strongerNamePrefix = "Elite";
+
+    [Tooltip("Max health of the stronger version. 1.5 = 50% more.")]
+    [Min(1f)] public float strongerHealthMultiplier = 1.5f;
+
+    [Tooltip("Damage of every ability of the stronger version. 1.5 = 50% more.")]
+    [Min(1f)] public float strongerDamageMultiplier = 1.5f;
+
+    [Tooltip("Extra tiles the stronger version can move.")]
+    [Min(0)] public int strongerMoveRangeBonus = 0;
+
+    [Tooltip("Colour laid over the sprite of the stronger version. White = no change.")]
+    public Color strongerTint = Color.white;
+
     [Header("Abilities")]
     [SerializeField] private List<AbilitySO> abilities = new List<AbilitySO>();
 

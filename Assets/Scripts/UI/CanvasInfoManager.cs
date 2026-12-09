@@ -584,7 +584,7 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         textBuilder.AppendLine(
-            $"<link=\"character_name\"><size=120%><color={teamColor}><b>{character.characterName}</b></color></size></link>{movementText}");
+            $"<link=\"character_name\"><size=120%><color={teamColor}><b>{StrongerVersion.GetDisplayName(activeUnit, character.characterName)}</b></color></size></link>{movementText}");
 
         if (IsStunned(activeUnit))
         {
