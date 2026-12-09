@@ -84,12 +84,9 @@ Each entry under **Enemy Spawn** on an Encounter Definition has:
 | Field | Meaning |
 |---|---|
 | Prefab | The unit. Health, team and abilities come from here |
-| Character | Name, passives and stronger-version numbers. Empty = the prefab's own |
+| Character | Name and passives. Empty = the prefab's own |
 | Enemy Id | Only for Defeat Specific Enemy |
 | Amount | How many to spawn (bosses always spawn once) |
-| Stronger Version | Spawn the stronger version of this enemy |
-
-The stronger version's numbers are on the **Character** asset under *Stronger Version (enemies)*: name prefix, health multiplier, damage multiplier, extra move range and an optional tint. One asset and one prefab cover both versions.
 
 ## Brain Control
 

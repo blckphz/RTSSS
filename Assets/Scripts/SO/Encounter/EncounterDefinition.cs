@@ -135,7 +135,7 @@ public class EnemySpawnData
 
     [Header("Character")]
     [Tooltip(
-        "Sets the name, passives and stronger-version numbers. " +
+        "Sets the name and passives. " +
         "Health, team and abilities come from the prefab. " +
         "Empty = use the character that is on the prefab.")]
     public CharacterSO character;
@@ -148,10 +148,4 @@ public class EnemySpawnData
     [Tooltip("How many to spawn. Bosses always spawn once, in the centre.")]
     [Min(1)]
     public int amount = 1;
-
-    [Header("Stronger Version")]
-    [Tooltip(
-        "Spawn the stronger version of this enemy. Its numbers are " +
-        "set on the Character asset under Stronger Version.")]
-    public bool strongerVersion;
 }

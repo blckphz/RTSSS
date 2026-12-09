@@ -551,10 +551,6 @@ public class EncounterSpawner : MonoBehaviour
         // INITIALIZE PASSIVES
         InitializeUnitPassives(unit, character);
 
-        // STRONGER VERSION
-        if (spawnData.strongerVersion)
-            StrongerVersion.Apply(unit, character);
-
         EncounterUnit encounterUnit =
             unit.GetComponent<EncounterUnit>();
 
