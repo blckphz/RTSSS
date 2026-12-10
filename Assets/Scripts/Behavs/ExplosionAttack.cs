@@ -462,6 +462,14 @@ public class ExplosionAttack : MonoBehaviour
                 knockbackDistance,
                 knockbackStepDuration
             );
+
+            int tilesJumped = moveBrain.LastKnockbackTileCount;
+
+            if (tilesJumped > 0)
+            {
+                RunStats.Add(RunStats.HeroTilesJumped, tilesJumped);
+                RunStats.Add(RunStats.HeroJumps);
+            }
         }
     }
 
@@ -594,6 +602,14 @@ public class ExplosionAttack : MonoBehaviour
                     knockbackDistance,
                     knockbackStepDuration
                 );
+
+                int tilesPushed = moveBrain.LastKnockbackTileCount;
+
+                if (tilesPushed > 0)
+                {
+                    RunStats.Add(RunStats.EnemiesKnockedBack);
+                    RunStats.Add(RunStats.EnemyTilesPushed, tilesPushed);
+                }
             }
         }
 
@@ -676,6 +692,8 @@ public class ExplosionAttack : MonoBehaviour
                             target,
                             stunDuration
                         );
+
+                        RunStats.Add(RunStats.BombStuns);
 
                         Debug.Log(
                             $"[ExplosionAttack] {target.name} " +

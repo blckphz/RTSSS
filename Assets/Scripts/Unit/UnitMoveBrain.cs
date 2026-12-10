@@ -1062,11 +1062,17 @@ public class UnitMoveBrain : MonoBehaviour
     // EXPLOSION KNOCKBACK
     // ============================================================
 
+    // Tiles the last ApplyKnockback call really moved this unit
+    // (0 when it did not move). Read right after calling it.
+    public int LastKnockbackTileCount { get; private set; }
+
     public void ApplyKnockback(
         Vector2Int explosionCenter,
         int distance = -1,
         float stepDuration = -1f)
     {
+        LastKnockbackTileCount = 0;
+
         if (attackUnit != null && attackUnit.IsDead())
             return;
 
@@ -1131,6 +1137,8 @@ public class UnitMoveBrain : MonoBehaviour
         StopMovement();
 
         isBeingKnockedBack = true;
+
+        LastKnockbackTileCount = knockbackPath.Count;
 
         List<Vector2Int> path =
             new List<Vector2Int>(knockbackPath);

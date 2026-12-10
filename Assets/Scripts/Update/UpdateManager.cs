@@ -543,6 +543,8 @@ public class UpdateManager : MonoBehaviour
             "[UPGRADE RESET] Starting a new run."
         );
 
+        RunStats.Reset();
+
         ResetRuntimeUpgrades();
     }
 

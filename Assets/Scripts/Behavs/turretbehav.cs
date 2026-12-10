@@ -144,6 +144,8 @@ public class turretbehav : MonoBehaviour,
 
         chainLightningCharges += amount;
 
+        RunStats.Add(RunStats.TurretCharges, amount);
+
         if (wasUncharged)
         {
             AddUseToFirstAbility();

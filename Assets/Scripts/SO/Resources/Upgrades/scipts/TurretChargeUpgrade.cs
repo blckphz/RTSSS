@@ -7,6 +7,12 @@ using UnityEngine;
 )]
 public class TurretChargeUpgrade : UpgradeSO
 {
+    public override void AppendTooltipStats(System.Text.StringBuilder builder)
+    {
+        AppendStat(builder, "Turret charges this run",
+            RunStats.GetInt(RunStats.TurretCharges));
+    }
+
     public bool ApplyToTurret(turretbehav turret)
     {
         if (turret == null)

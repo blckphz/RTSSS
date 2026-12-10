@@ -25,6 +25,11 @@ public class GameSaveData
     public List<string> purchasedUpgradeIds =
         new List<string>();
 
+    // Run counters shown in upgrade tooltips (see RunStats).
+    // Older saves have none, which simply means zero.
+    public List<SavedRunStat> runStats =
+        new List<SavedRunStat>();
+
     public bool HasPlayerHealth()
     {
         return saveVersion >= 2 && playerHealth > 0;

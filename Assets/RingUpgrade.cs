@@ -29,6 +29,47 @@ public class RingUpgrade : UpgradeSO
     public override bool CountsAsRing =>
         GetRarity() != Rarity.Artifact;
 
+    // One line per bonus, e.g. "+2 damage (ability 1)".
+    public override void AppendTooltipStats(System.Text.StringBuilder builder)
+    {
+        if (statBonuses == null)
+            return;
+
+        for (int i = 0; i < statBonuses.Count; i++)
+        {
+            StatModifier modifier = statBonuses[i];
+
+            if (modifier == null || string.IsNullOrEmpty(modifier.stat))
+                continue;
+
+            string amount = modifier.amount >= 0f
+                ? $"+{modifier.amount:0.##}"
+                : $"{modifier.amount:0.##}";
+
+            string statName = modifier.stat.Replace('_', ' ');
+
+            List<string> details = new List<string>();
+
+            if (modifier.abilitySlot != StatModifierAbility.All)
+            {
+                details.Add(
+                    "ability " +
+                    modifier.abilitySlot.ToString().Replace("Ability", ""));
+            }
+
+            if (modifier.appliesTo == StatModifierTarget.Companions)
+                details.Add("companions");
+            else if (modifier.appliesTo == StatModifierTarget.AllFriendly)
+                details.Add("all friendly units");
+
+            string suffix = details.Count > 0
+                ? $" ({string.Join(", ", details)})"
+                : string.Empty;
+
+            builder.AppendLine($"<b>{amount}</b> {statName}{suffix}");
+        }
+    }
+
     public IReadOnlyList<StatModifier> GetStatBonuses()
     {
         return statBonuses;

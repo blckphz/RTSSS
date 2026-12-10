@@ -70,13 +70,8 @@ public class PerkUI : MonoBehaviour
         if (perk == null || tooltip == null)
             return;
 
-        // Use UpgradeName from UpgradeSO
-        string artifactName = perk.UpgradeName;
-
-        if (string.IsNullOrEmpty(artifactName))
-            artifactName = perk.name;
-
-        tooltip.ShowArtifactTooltip(artifactName);
+        // Name, description, its numbers and what it did this run.
+        tooltip.ShowUpgradeTooltip(perk);
     }
 
     // =========================================================

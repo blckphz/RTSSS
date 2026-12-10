@@ -126,6 +126,14 @@ public override void AddBehaviours(List<AbilityBehaviour> behaviours, AttackUnit
 
 New keywords and their wording go at the bottom of `AbilityBehaviour.cs`.
 
+## Run stats in upgrade tooltips
+
+Hovering an upgrade in the perk bar shows its name, description, its numbers and what it did this run. Rings list their stat bonuses.
+
+- Count something: `RunStats.Add(RunStats.TurretHeals)` or `RunStats.Add("my_key", amount)`.
+- Show it: override `AppendTooltipStats(StringBuilder builder)` on the upgrade and call `AppendStat(builder, "Label", RunStats.GetInt("my_key"))`.
+- Counters reset with a new run and are saved with the run.
+
 ## Write a new ability
 
 Derive from `AbilitySO` and override only what you need.

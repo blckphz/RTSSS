@@ -25,6 +25,19 @@ public class EngineerMeleeTurretHealUpgrade : UpgradeSO
         return Mathf.Max(0f, meleeDamageHealPercentage);
     }
 
+    public override void AppendTooltipStats(System.Text.StringBuilder builder)
+    {
+        AppendStat(builder, "Heal per hit",
+            $"{GetBonusHealPercentage():0.#}% of turret max HP + " +
+            $"{GetMeleeDamageHealPercentage():0.#}% of melee damage");
+
+        AppendStat(builder, "Turret HP restored this run",
+            RunStats.GetInt(RunStats.TurretHealthRestored));
+
+        AppendStat(builder, "Heals this run",
+            RunStats.GetInt(RunStats.TurretHeals));
+    }
+
     public override void ApplyToUnit(UnitData unit)
     {
         if (unit == null)

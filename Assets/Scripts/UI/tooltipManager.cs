@@ -632,6 +632,24 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
+    // Name, description, numbers and run stats of an upgrade
+    // (see UpgradeSO.BuildTooltip).
+    public void ShowUpgradeTooltip(UpgradeSO upgrade)
+    {
+        if (tooltipText == null || upgrade == null)
+            return;
+
+        displayedPassives.Clear();
+        isShowingPassiveList = false;
+        SetTooltip1MovementFrozen(false);
+        HideSecondTooltip();
+        ShowTooltipObject();
+
+        tooltipText.text = upgrade.BuildTooltip();
+
+        PrepareTooltip();
+    }
+
     // ---------------------------------------------------------
     // TOOLTIP 2: GENERAL
     // ---------------------------------------------------------

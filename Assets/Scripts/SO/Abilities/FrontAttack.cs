@@ -630,7 +630,18 @@ public class FrontAttack : AbilitySO
             userData.GetMeleeTurretHealAmount(targetHealth.GetMaxHealth()) +
             userData.GetMeleeTurretDamageHealAmount(meleeDamage);
 
+        int healthBefore = targetHealth.GetHealth();
+
         targetHealth.Heal(healAmount);
+
+        // Only what was really restored, not overheal.
+        int restored = targetHealth.GetHealth() - healthBefore;
+
+        if (restored > 0)
+        {
+            RunStats.Add(RunStats.TurretHealthRestored, restored);
+            RunStats.Add(RunStats.TurretHeals);
+        }
 
         DebugLog($"Healed friendly turret {target.name} for {healAmount}.");
     }

@@ -588,6 +588,8 @@ public class LevelMapManager : MonoBehaviour
 
         saveData.playerHealth = GetPlayerHealthForSave(previousSave);
 
+        saveData.runStats = RunStats.ToSaveList();
+
         GameSaverScript.Instance.SaveGame(saveData);
     }
 
@@ -701,6 +703,8 @@ public class LevelMapManager : MonoBehaviour
                 data.purchasedUpgradeIds ?? new List<string>()
             );
         }
+
+        RunStats.LoadFromSave(data.runStats);
 
         // The hero spawns with the health it had when the run was saved.
         if (PlayerDataManager.Instance != null)
