@@ -83,7 +83,6 @@ public class CanvasInfoManager : MonoBehaviour
 
     [Header("Passive Display")]
     [SerializeField] private bool showPassiveNames = true;
-    [SerializeField] private Color passiveNameColor = new Color(1f, 0.82f, 0.35f);
 
     [Header("Movement Display")]
     [SerializeField] private bool showMovementActions = true;
@@ -907,10 +906,8 @@ public class CanvasInfoManager : MonoBehaviour
         if (passives == null || passives.Count == 0)
             return;
 
-        string color = ColorUtility.ToHtmlStringRGB(passiveNameColor);
-
-        textBuilder.AppendLine(
-            $"<link=\"perks\"><color=#{color}><u><b>PERKS</b></u></color></link>");
+        // Plain text: no colour or underline.
+        textBuilder.AppendLine("<link=\"perks\"><b>PERKS</b></link>");
     }
 
     private void AppendLobsterWaterStatus(AttackUnit unit)
@@ -1150,7 +1147,9 @@ public class CanvasInfoManager : MonoBehaviour
                 lastLinkIndex = linkIndex;
                 ClearAbilityHover();
 
-                tooltipManager?.SetTooltip1MovementFrozen(false);
+                // Close the PERKS / [Behaviour] list so the two
+                // tooltips do not overlap.
+                tooltipManager?.HideTooltip();
                 tooltipManager?.HideSecondTooltip();
 
                 tooltipManager?.ShowSecondTooltip("<b>Movement Action</b>");
@@ -1172,7 +1171,9 @@ public class CanvasInfoManager : MonoBehaviour
 
                 if (displayedAttackUnit != null)
                 {
-                    tooltipManager?.SetTooltip1MovementFrozen(false);
+                    // Close the PERKS list first: it sits right under
+                    // the name and stayed open on top of this one.
+                    tooltipManager?.HideTooltip();
                     tooltipManager?.HideSecondTooltip();
 
                     tooltipManager?.ShowSecondTooltip(
