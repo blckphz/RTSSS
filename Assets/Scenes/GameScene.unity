@@ -121484,6 +121484,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 174115341}
   m_CullTransparentMesh: 1
+--- !u!1 &178032034
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 178032036}
+  - component: {fileID: 178032035}
+  m_Layer: 0
+  m_Name: TutorialManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &178032035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 178032034}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 84e52e8e4f974c98a77d5527404db923, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialManager
+--- !u!4 &178032036
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 178032034}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 255.19601, y: 977.6512, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &184738720
 GameObject:
   m_ObjectHideFlags: 0
@@ -122111,7 +122155,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1244.02, y: 1179.1207}
+  m_AnchoredPosition: {x: -1244.02, y: 1179.1206}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -122696,7 +122740,6 @@ MonoBehaviour:
   waterStatusText: On Water
   waterStatusColor: {r: 0.25, g: 0.8, b: 1, a: 1}
   showPassiveNames: 1
-  passiveNameColor: {r: 1, g: 0.82, b: 0.35, a: 1}
   showMovementActions: 1
   movementAvailableColor: {r: 0.3, g: 1, b: 0.5, a: 1}
   movementUnavailableColor: {r: 1, g: 0.4, b: 0.4, a: 1}
@@ -126106,6 +126149,7 @@ MonoBehaviour:
   enemySpawnParticlePrefab: {fileID: 6532449447772551385, guid: 04fd5a6d8bdbd5d47b48e515d7199275, type: 3}
   spawnParticleOffset: {x: 0, y: 0, z: 0}
   initialParticleSpawn: 0
+  centreWeight: 0.5
   minimumBushSpacing: 4
   bushSpawnAttempts: 2
 --- !u!114 &631513532
@@ -128541,7 +128585,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
   m_Value: 0
-  m_Size: 0.5947069
+  m_Size: 0.5947794
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -130177,14 +130221,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   audioSource: {fileID: 1023358479}
+  randomizePitch: 1
+  pitchVariation: 0.08
   unitHoverClip: {fileID: 8300000, guid: 32ee64ad8cdc0e94eae34da4b7685c92, type: 3}
   unitHoverVolume: 1
+  cardHoverClip: {fileID: 8300000, guid: 44083509c8754a344af814cc1f696cf5, type: 3}
+  cardHoverVolume: 1
+  randomizeCardHoverPitch: 1
+  cardHoverPitchVariation: 0.08
+  cardDragStartClip: {fileID: 8300000, guid: de98f1bd3bd2df645950a338e7ff1033, type: 3}
+  cardDragStartVolume: 1
+  randomizeCardDragPitch: 1
+  cardDragPitchVariation: 0.08
+  cardDragCancelClip: {fileID: 8300000, guid: 4f267ae1b24c70243ba575fa65577547, type: 3}
+  cardDragCancelVolume: 1
+  randomizeCardCancelPitch: 1
+  cardCancelPitchVariation: 0.08
+  cardPlacementClip: {fileID: 8300000, guid: ea21c67351ae22f4e922d9096783b3af, type: 3}
+  cardPlacementVolume: 1
+  randomizeCardPlacementPitch: 1
+  cardPlacementPitchVariation: 0.08
   unitClickClip: {fileID: 8300000, guid: d2b11c5c615a2b44abaeb5d2cd9c4e4b, type: 3}
   unitClickVolume: 1
   abilitySelectClip: {fileID: 8300000, guid: d2b11c5c615a2b44abaeb5d2cd9c4e4b, type: 3}
   abilitySelectVolume: 1
-  abilityLaunchClip: {fileID: 8300000, guid: fd4d763e45592c647823a51d3ffe2885, type: 3}
-  abilityLaunchVolume: 1
   unitDeselectClip: {fileID: 8300000, guid: 7af5f42366a060846a47aaef794b2b58, type: 3}
   unitDeselectVolume: 1
   unitHealClip: {fileID: 0}
@@ -130195,8 +130255,10 @@ MonoBehaviour:
   mapNodeHoverVolume: 1
   levelEnterClip: {fileID: 8300000, guid: d2b11c5c615a2b44abaeb5d2cd9c4e4b, type: 3}
   levelEnterVolume: 1
-  turnBannerClip: {fileID: 8300000, guid: 5164daa79a888e540af657e6815c9ba0, type: 3}
-  turnBannerVolume: 0.063
+  turnBannerClip: {fileID: 8300000, guid: 413394adce5da614884c08bfde2cf002, type: 3}
+  turnBannerVolume: 0.029
+  explosionClip: {fileID: 8300000, guid: d59fc5ca8d514d24cbde604ff6ca92f4, type: 3}
+  explosionVolume: 1
 --- !u!1 &1041811371
 GameObject:
   m_ObjectHideFlags: 0
@@ -236340,3 +236402,4 @@ SceneRoots:
   - {fileID: 2429787710604199128}
   - {fileID: 2429266023314967437}
   - {fileID: 750924827}
+  - {fileID: 178032036}

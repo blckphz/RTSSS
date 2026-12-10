@@ -151,7 +151,7 @@ public class BrainControl : AbilitySO
 
         Team controllingTeam = casterIsEnemy
             ? Team.Enemy
-            : Team.Ally;
+            : Team.Player;
 
         BrainControlled control = BrainControlled.Apply(
             targetUnit,

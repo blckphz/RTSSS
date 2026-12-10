@@ -308,10 +308,18 @@ public class ChainLightningProjectile : MonoBehaviour
         // NORMAL TARGET
         // ========================================================
 
-        // Play ability launch sound on every enemy hit.
-        if (AudioFXManager.Instance != null)
+        // Play the launch SFX assigned to this ability's AbilitySO.
+        // AudioFXManager automatically adds randomized pitch.
+        if (ability != null)
         {
-            AudioFXManager.Instance.PlayAbilityLaunch();
+            AudioClip launchClip =
+                ability.GetLaunchSFX();
+
+            if (launchClip != null &&
+                AudioFXManager.Instance != null)
+            {
+                AudioFXManager.Instance.Play(launchClip);
+            }
         }
 
         DealDamage(currentTarget);

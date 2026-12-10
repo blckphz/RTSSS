@@ -896,8 +896,6 @@ public class UpgradeChoiceUI : MonoBehaviour
                 yield return null;
             }
 
-            while (TutorialManager.IsBlocking)
-                yield return null;
         }
 
         for (int i = 0; i < CHOICE_COUNT; i++)

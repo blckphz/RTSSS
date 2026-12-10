@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: bbf44bccae4a9f34a910cae96212866d
+guid: d9c82602694434341817789d1878bf9b
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 8592678996242456600
-    second: LittleExplotion@_0008_Frame-9_0
+      213: -5045501029666873984
+    second: LittleExplotion@_0001_Frame-2_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -56,7 +56,9 @@ TextureImporter:
   spriteGenerateFallbackPhysicsShape: 1
   alphaUsage: 1
   alphaIsTransparency: 1
+  spriteTessellationMethod: 0
   spriteTessellationDetail: -1
+  spriteGeometrySubdivision: -1
   textureType: 8
   textureShape: 1
   singleChannelComponent: 0
@@ -113,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: LittleExplotion@_0008_Frame-9_0
+      name: LittleExplotion@_0001_Frame-2_0
       rect:
         serializedVersion: 2
-        x: 0
-        y: 0
-        width: 30
-        height: 30
+        x: 4
+        y: 5
+        width: 21
+        height: 21
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -128,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 810edf765045f3770800000000000000
-      internalID: 8592678996242456600
+      spriteID: 08d96d4bb87caf9b0800000000000000
+      internalID: -5045501029666873984
       vertices: []
       indices: 
       edges: []
@@ -148,7 +150,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      LittleExplotion@_0008_Frame-9_0: 8592678996242456600
+      LittleExplotion@_0001_Frame-2_0: -5045501029666873984
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

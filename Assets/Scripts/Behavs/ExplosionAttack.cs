@@ -42,6 +42,17 @@ public class ExplosionAttack : MonoBehaviour
     [Header("Flash")]
     [SerializeField] private bool flashExplosion = true;
 
+    // ============================================================
+    // EXPLOSION FEEDBACK
+    // ============================================================
+
+    [Header("Explosion Feedback")]
+    [SerializeField, Min(0f)]
+    private float screenShakeIntensity = 0.6f;
+
+    [SerializeField, Min(0.01f)]
+    private float screenShakeDuration = 0.2f;
+
     private GameObject owner;
     private AbilitySO sourceAbility;
     private bool exploded;
@@ -333,6 +344,24 @@ public class ExplosionAttack : MonoBehaviour
         explosionScheduled = false;
 
         FindManagers();
+
+        // -------------------------------------------------
+        // SCREEN SHAKE
+        // -------------------------------------------------
+
+        ScreenShaker.ShakeScreen(
+            screenShakeIntensity,
+            screenShakeDuration
+        );
+
+        // -------------------------------------------------
+        // EXPLOSION SOUND
+        // -------------------------------------------------
+
+        if (AudioFXManager.Instance != null)
+        {
+            AudioFXManager.Instance.PlayExplosion();
+        }
 
         if (gridManager == null)
         {

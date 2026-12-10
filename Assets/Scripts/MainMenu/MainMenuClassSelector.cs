@@ -180,8 +180,6 @@ public class MainMenuClassSelector : MonoBehaviour
         // TUTORIAL
         // --------------------------------------------------------
 
-        // Starts in the game scene if "Tutorial" is ticked.
-        TutorialManager.RequestForNewRun();
 
         // --------------------------------------------------------
         // LOAD GAME SCENE

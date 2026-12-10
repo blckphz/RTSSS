@@ -6,8 +6,17 @@ public class AudioFXManager : MonoBehaviour
     public static AudioFXManager Instance { get; private set; }
 
     [Header("Audio Source")]
-    [SerializeField]
-    private AudioSource audioSource;
+    [SerializeField] private AudioSource audioSource;
+
+    // ============================================================
+    // RANDOM PITCH
+    // ============================================================
+
+    [Header("Random Pitch")]
+    [SerializeField] private bool randomizePitch = true;
+
+    [SerializeField, Range(0f, 0.5f)]
+    private float pitchVariation = 0.08f;
 
     // ============================================================
     // UNIT HOVER
@@ -17,6 +26,58 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField] private AudioClip unitHoverClip;
     [SerializeField, Range(0f, 1f)]
     private float unitHoverVolume = 1f;
+
+    // ============================================================
+    // CARD HOVER
+    // ============================================================
+
+    [Header("Card Hover")]
+    [SerializeField] private AudioClip cardHoverClip;
+    [SerializeField, Range(0f, 1f)]
+    private float cardHoverVolume = 1f;
+
+    [SerializeField] private bool randomizeCardHoverPitch = true;
+    [SerializeField, Range(0f, 0.5f)]
+    private float cardHoverPitchVariation = 0.08f;
+
+    // ============================================================
+    // CARD DRAG START
+    // ============================================================
+
+    [Header("Card Drag Start")]
+    [SerializeField] private AudioClip cardDragStartClip;
+    [SerializeField, Range(0f, 1f)]
+    private float cardDragStartVolume = 1f;
+
+    [SerializeField] private bool randomizeCardDragPitch = true;
+    [SerializeField, Range(0f, 0.5f)]
+    private float cardDragPitchVariation = 0.08f;
+
+    // ============================================================
+    // CARD DRAG CANCEL
+    // ============================================================
+
+    [Header("Card Drag Cancel")]
+    [SerializeField] private AudioClip cardDragCancelClip;
+    [SerializeField, Range(0f, 1f)]
+    private float cardDragCancelVolume = 1f;
+
+    [SerializeField] private bool randomizeCardCancelPitch = true;
+    [SerializeField, Range(0f, 0.5f)]
+    private float cardCancelPitchVariation = 0.08f;
+
+    // ============================================================
+    // CARD PLACEMENT
+    // ============================================================
+
+    [Header("Card Placement")]
+    [SerializeField] private AudioClip cardPlacementClip;
+    [SerializeField, Range(0f, 1f)]
+    private float cardPlacementVolume = 1f;
+
+    [SerializeField] private bool randomizeCardPlacementPitch = true;
+    [SerializeField, Range(0f, 0.5f)]
+    private float cardPlacementPitchVariation = 0.08f;
 
     // ============================================================
     // UNIT CLICK
@@ -35,15 +96,6 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField] private AudioClip abilitySelectClip;
     [SerializeField, Range(0f, 1f)]
     private float abilitySelectVolume = 1f;
-
-    // ============================================================
-    // ABILITY LAUNCH
-    // ============================================================
-
-    [Header("Ability Launch")]
-    [SerializeField] private AudioClip abilityLaunchClip;
-    [SerializeField, Range(0f, 1f)]
-    private float abilityLaunchVolume = 1f;
 
     // ============================================================
     // UNIT DESELECT
@@ -100,6 +152,15 @@ public class AudioFXManager : MonoBehaviour
     private float turnBannerVolume = 0.8f;
 
     // ============================================================
+    // EXPLOSION
+    // ============================================================
+
+    [Header("Explosion")]
+    [SerializeField] private AudioClip explosionClip;
+    [SerializeField, Range(0f, 1f)]
+    private float explosionVolume = 1f;
+
+    // ============================================================
     // UNITY
     // ============================================================
 
@@ -121,23 +182,59 @@ public class AudioFXManager : MonoBehaviour
 
         audioSource.playOnAwake = false;
 
-        // Follows the SFX slider in the options menu.
         GameAudio.Register(audioSource, AudioChannel.Sfx);
     }
 
     // ============================================================
-    // PLAY
+    // STANDARD PLAY
     // ============================================================
 
-    // Every sound effect goes through here. "volume" is the clip's own
-    // loudness (0-1); the SFX and master sliders are applied on top by
-    // GameAudio.
     public void Play(AudioClip clip, float volume = 1f)
     {
         if (clip == null || audioSource == null)
             return;
 
+        float originalPitch = audioSource.pitch;
+
+        if (randomizePitch)
+        {
+            audioSource.pitch = Random.Range(
+                1f - pitchVariation,
+                1f + pitchVariation
+            );
+        }
+
         audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+
+        audioSource.pitch = originalPitch;
+    }
+
+    // ============================================================
+    // CUSTOM RANDOM PITCH PLAYBACK
+    // ============================================================
+
+    private void PlayWithRandomPitch(
+        AudioClip clip,
+        float volume,
+        bool randomize,
+        float variation)
+    {
+        if (clip == null || audioSource == null)
+            return;
+
+        float originalPitch = audioSource.pitch;
+
+        if (randomize)
+        {
+            audioSource.pitch = Random.Range(
+                1f - variation,
+                1f + variation
+            );
+        }
+
+        audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+
+        audioSource.pitch = originalPitch;
     }
 
     // ============================================================
@@ -147,6 +244,62 @@ public class AudioFXManager : MonoBehaviour
     public void PlayUnitHover()
     {
         Play(unitHoverClip, unitHoverVolume);
+    }
+
+    // ============================================================
+    // CARD HOVER
+    // ============================================================
+
+    public void PlayCardHover()
+    {
+        PlayWithRandomPitch(
+            cardHoverClip,
+            cardHoverVolume,
+            randomizeCardHoverPitch,
+            cardHoverPitchVariation
+        );
+    }
+
+    // ============================================================
+    // CARD DRAG START
+    // ============================================================
+
+    public void PlayCardDragStart()
+    {
+        PlayWithRandomPitch(
+            cardDragStartClip,
+            cardDragStartVolume,
+            randomizeCardDragPitch,
+            cardDragPitchVariation
+        );
+    }
+
+    // ============================================================
+    // CARD DRAG CANCEL
+    // ============================================================
+
+    public void PlayCardDragCancel()
+    {
+        PlayWithRandomPitch(
+            cardDragCancelClip,
+            cardDragCancelVolume,
+            randomizeCardCancelPitch,
+            cardCancelPitchVariation
+        );
+    }
+
+    // ============================================================
+    // CARD PLACEMENT
+    // ============================================================
+
+    public void PlayCardPlacement()
+    {
+        PlayWithRandomPitch(
+            cardPlacementClip,
+            cardPlacementVolume,
+            randomizeCardPlacementPitch,
+            cardPlacementPitchVariation
+        );
     }
 
     // ============================================================
@@ -168,15 +321,6 @@ public class AudioFXManager : MonoBehaviour
     }
 
     // ============================================================
-    // ABILITY LAUNCH
-    // ============================================================
-
-    public void PlayAbilityLaunch()
-    {
-        Play(abilityLaunchClip, abilityLaunchVolume);
-    }
-
-    // ============================================================
     // UNIT DESELECT
     // ============================================================
 
@@ -189,7 +333,6 @@ public class AudioFXManager : MonoBehaviour
     // UNIT DAMAGE
     // ============================================================
 
-    // Receives the damage sound directly from HealthManager.
     public void PlayUnitDamage(AudioClip clip, float volume = 1f)
     {
         Play(clip, volume);
@@ -238,5 +381,14 @@ public class AudioFXManager : MonoBehaviour
     public void PlayTurnBanner()
     {
         Play(turnBannerClip, turnBannerVolume);
+    }
+
+    // ============================================================
+    // EXPLOSION
+    // ============================================================
+
+    public void PlayExplosion()
+    {
+        Play(explosionClip, explosionVolume);
     }
 }

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0226fbb1ab8c42d0ba8d989be9bbdcb0, type: 3}
+  m_Name: BrainControl
+  m_EditorClassIdentifier: Assembly-CSharp::BrainControl
+  abilityName: Brain Controll
+  abilityIcon: {fileID: 0}
+  description: 
+  damageType: 2
+  launchSFX: {fileID: 0}
+  abilitySlot: 0
+  timeRestriction: 0
+  NeedEnemy: 1
+  damage: 0
+  cooldown: 3
+  criticalChance: 0
+  criticalDamageBonus: 100
+  canAttackWithThisAfterMove: 0
+  usesPerTurn: 1
+  useDuration: 0.25
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
+  targetType: 0
+  groundtype: 0
+  range: 4
+  minDistance: 0
+  rangeShape: 0
+  controlRounds: 3
+  canControlBosses: 0
+  maxTargetHealthPercent: 100
+  releaseWhenLastEnemy: 1
+  controlledIndicatorPrefab: {fileID: 0}
+  indicatorOffset: {x: 0, y: 1, z: 0}

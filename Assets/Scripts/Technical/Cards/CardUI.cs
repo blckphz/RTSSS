@@ -146,6 +146,10 @@ public class CardUI :
             return;
 
         transform.localScale = originalScale * hoverScale;
+
+        // PLAY CARD HOVER SOUND
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCardHover();
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -169,6 +173,10 @@ public class CardUI :
 
         dragging = true;
         validPlacement = false;
+
+        // PLAY CARD DRAG START SOUND
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCardDragStart();
 
         if (cardManager != null)
             cardManager.OnCardDragStarted();
@@ -203,6 +211,7 @@ public class CardUI :
     // END DRAG
     // =====================================================
 
+
     public void OnEndDrag(PointerEventData eventData)
     {
         if (!dragging)
@@ -224,11 +233,26 @@ public class CardUI :
             ReturnCardToHand();
         }
 
+        // PLAY SUCCESS OR CANCEL SOUND
+
+        if (AudioFXManager.Instance != null)
+        {
+            if (successfullyPlaced)
+            {
+                AudioFXManager.Instance.PlayCardPlacement();
+            }
+            else
+            {
+                AudioFXManager.Instance.PlayCardDragCancel();
+            }
+        }
+
         if (cardManager != null)
             cardManager.OnCardDragEnded(!successfullyPlaced);
 
         validPlacement = false;
     }
+
 
     // =====================================================
     // CAN START DRAG
@@ -685,7 +709,8 @@ public class CardUI :
         else
             Debug.LogWarning("[CardUI] NextRoundButtonManager not found.");
 
-        // Lets the tutorial (and anything else) react to it.
+        // NOTIFY TUTORIAL AND OTHER SYSTEMS
+
         OnUnitPlaced?.Invoke(placedObject);
 
         // REMOVE CARD FROM HAND

@@ -48,9 +48,13 @@ public class EscManager : MonoBehaviour
     public static bool isPaused = false;
 
     private bool isFastSpeed = false;
+    private bool isReturningToMainMenu = false;
 
     private ChromaticAberration chromaticAberration;
+
     private Coroutine chromaticCoroutine;
+    private Coroutine mainMenuCoroutine;
+
     private VolumeProfile runtimeProfile;
 
     // ============================================================
@@ -85,6 +89,7 @@ public class EscManager : MonoBehaviour
         Time.timeScale = 1f;
         isPaused = false;
         isFastSpeed = false;
+        isReturningToMainMenu = false;
 
         Log("Game time scale reset to 1.");
 
@@ -338,6 +343,14 @@ public class EscManager : MonoBehaviour
 
             Log("Chromatic Aberration coroutine stopped.");
         }
+
+        if (mainMenuCoroutine != null)
+        {
+            StopCoroutine(mainMenuCoroutine);
+            mainMenuCoroutine = null;
+
+            Log("Main Menu coroutine stopped.");
+        }
     }
 
     private void OnPausePressed(
@@ -354,6 +367,12 @@ public class EscManager : MonoBehaviour
 
     public void TogglePause()
     {
+        if (isReturningToMainMenu)
+        {
+            Log("Pause input ignored. Returning to Main Menu.");
+            return;
+        }
+
         Log("TogglePause called. Current state: " +
             (isPaused ? "PAUSED" : "RUNNING"));
 
@@ -369,9 +388,9 @@ public class EscManager : MonoBehaviour
 
     public void PauseGame()
     {
-        if (isPaused)
+        if (isPaused || isReturningToMainMenu)
         {
-            LogWarning("PauseGame ignored. Already paused.");
+            LogWarning("PauseGame ignored.");
             return;
         }
 
@@ -421,9 +440,9 @@ public class EscManager : MonoBehaviour
 
     public void ResumeGame()
     {
-        if (!isPaused)
+        if (!isPaused || isReturningToMainMenu)
         {
-            LogWarning("ResumeGame ignored. Game is not paused.");
+            LogWarning("ResumeGame ignored.");
             return;
         }
 
@@ -473,28 +492,67 @@ public class EscManager : MonoBehaviour
 
     public void GoToMainMenu()
     {
+        if (isReturningToMainMenu)
+        {
+            LogWarning("Already returning to Main Menu.");
+            return;
+        }
+
         Log("GoToMainMenu called.");
 
+        isReturningToMainMenu = true;
+
+        // Keep the game paused during the reverse animation.
+        isPaused = true;
+        Time.timeScale = 0f;
+
+        // Hide pause menu.
+        if (pauseMenu != null)
+        {
+            pauseMenu.SetActive(false);
+            Log("Pause menu deactivated.");
+        }
+
+        // Stop any currently running chromatic animation.
         if (chromaticCoroutine != null)
         {
             StopCoroutine(chromaticCoroutine);
             chromaticCoroutine = null;
 
-            Log("Chromatic Aberration transition stopped.");
+            Log("Previous Chromatic Aberration animation stopped.");
         }
 
+        // Start the complete return sequence.
+        mainMenuCoroutine =
+            StartCoroutine(ReturnToMainMenuSequence());
+    }
+
+    // ============================================================
+    // MAIN MENU RETURN SEQUENCE
+    // ============================================================
+
+    private IEnumerator ReturnToMainMenuSequence()
+    {
+        Log("Starting reverse Chromatic Aberration animation.");
+
+        // Animate from the CURRENT intensity back to zero.
+        // This works even when Time.timeScale is zero.
+        yield return TransitionChromaticAberration(0f);
+
+        Log("Reverse Chromatic Aberration animation completed.");
+
+        // Make absolutely sure intensity is reset.
         if (chromaticAberration != null)
         {
             chromaticAberration.intensity.value = 0f;
-            Log("Chromatic Aberration reset to 0%.");
         }
 
+        // Restore time scale so the scene transition can play.
         Time.timeScale = 1f;
-        isPaused = false;
 
-        if (pauseMenu != null)
-            pauseMenu.SetActive(false);
+        Log("Time scale restored. Starting scene transition.");
 
+        // Find TransitionManager if necessary.
         if (transitionManager == null)
         {
             Log("Searching for TransitionManager...");
@@ -515,6 +573,8 @@ public class EscManager : MonoBehaviour
                 "Cannot return to main menu. TransitionManager missing!"
             );
         }
+
+        mainMenuCoroutine = null;
     }
 
     // ============================================================
@@ -529,6 +589,12 @@ public class EscManager : MonoBehaviour
         {
             StopCoroutine(chromaticCoroutine);
             chromaticCoroutine = null;
+        }
+
+        if (mainMenuCoroutine != null)
+        {
+            StopCoroutine(mainMenuCoroutine);
+            mainMenuCoroutine = null;
         }
 
         if (runtimeProfile != null)
