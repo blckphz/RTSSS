@@ -351,15 +351,63 @@ public class BombAttack : AbilitySO
     // ABILITY HOOKS
     // ============================================================
 
-    public override void AppendTooltipLines(
-        System.Text.StringBuilder builder,
+    public override void AddBehaviours(
+        List<AbilityBehaviour> behaviours,
         AttackUnit user)
     {
+        base.AddBehaviours(behaviours, user);
+
         GameObject userObject = user != null ? user.gameObject : null;
 
         int radius = GetEffectiveExplosionRadius(userObject);
+        int centreDamage = GetEffectiveDamage(userObject);
 
-        builder.AppendLine($"Blast Radius: {radius}");
+        ExplosionAttack explosion = GetExplosionAttack();
+
+        float falloff = explosion != null
+            ? Mathf.Clamp(explosion.GetTotalDamageFalloff(), 0f, 100f)
+            : 0f;
+
+        // Same formula as ExplosionAttack: the full falloff applies
+        // at the edge of the blast.
+        int edgeDamage = radius > 0
+            ? Mathf.RoundToInt(centreDamage * (1f - falloff / 100f))
+            : centreDamage;
+
+        AbilityBehaviour explosive = AbilityBehaviour.Explosive()
+            .AddStat("Blast Radius", $"{radius} tiles")
+            .AddStat("Damage Falloff", $"{falloff:0}% at the edge")
+            .AddStat("Damage", $"{centreDamage} centre, {edgeDamage} edge");
+
+        UnitData userData = user != null
+            ? FindComponent<UnitData>(user.gameObject)
+            : null;
+
+        if (userData != null)
+        {
+            if (explosion != null &&
+                explosion.AppliesKnockback() &&
+                userData.HasExplosionKnockbackUpgrade())
+            {
+                explosive.AddStat("Knockback", "Yes");
+            }
+
+            if (userData.HasBombStunUpgrade())
+            {
+                float stunChance = Mathf.Clamp01(
+                    userData.GetBombStunChance() +
+                    userData.GetBonusBombStunChance());
+
+                int stunRounds = Mathf.Max(1, userData.GetBombStunDuration());
+
+                explosive.AddStat(
+                    "Stun",
+                    $"{stunChance * 100f:0}% for {stunRounds} " +
+                    (stunRounds == 1 ? "round" : "rounds"));
+            }
+        }
+
+        behaviours.Add(explosive);
     }
 
     public override bool TryGetImpactPreview(

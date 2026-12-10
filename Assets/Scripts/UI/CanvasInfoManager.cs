@@ -39,6 +39,14 @@ public class CanvasInfoManager : MonoBehaviour
     [Header("Selected Ability")]
     [SerializeField] private Color selectedAbilityColor = Color.cyan;
 
+    [Tooltip("Colour of the behaviour keywords (Bounce, Explosive, ...) under an ability.")]
+    [SerializeField] private Color behaviourColor = new Color(0.62f, 0.83f, 1f);
+
+    // The behaviour keywords on screen, per ability index, for the
+    // hover tooltip.
+    private readonly Dictionary<int, List<AbilityBehaviour>> displayedBehaviours =
+        new Dictionary<int, List<AbilityBehaviour>>();
+
     [Header("Icon Pop Juice")]
     [SerializeField] private bool enableIconPop = true;
     [SerializeField] private float iconPopDuration = 0.2f;
@@ -610,6 +618,8 @@ public class CanvasInfoManager : MonoBehaviour
 
         bool hasAvailableAbilities = false;
 
+        displayedBehaviours.Clear();
+
         if (abilities != null)
         {
             bool canSelectAbilities =
@@ -671,6 +681,7 @@ public class CanvasInfoManager : MonoBehaviour
                 }
 
                 AppendSpecialAbilityInfo(ability, activeUnit);
+                AppendBehaviours(ability, activeUnit, i);
 
                 int usesPerTurn = ability.GetUsesPerTurn();
 
@@ -796,6 +807,62 @@ public class CanvasInfoManager : MonoBehaviour
     {
         if (ability != null)
             ability.AppendTooltipLines(textBuilder, activeUnit);
+    }
+
+    // One line of hoverable keywords: "Bounce, Explosive". Each link is
+    // "behaviour_<ability index>_<keyword index>".
+    private void AppendBehaviours(AbilitySO ability, AttackUnit activeUnit, int abilityIndex)
+    {
+        if (ability == null)
+            return;
+
+        List<AbilityBehaviour> behaviours = new List<AbilityBehaviour>();
+
+        ability.AddBehaviours(behaviours, activeUnit);
+
+        if (behaviours.Count == 0)
+            return;
+
+        displayedBehaviours[abilityIndex] = behaviours;
+
+        string color = ColorUtility.ToHtmlStringRGB(behaviourColor);
+
+        StringBuilder line = new StringBuilder();
+
+        for (int i = 0; i < behaviours.Count; i++)
+        {
+            if (i > 0)
+                line.Append(", ");
+
+            line.Append(
+                $"<link=\"behaviour_{abilityIndex}_{i}\"><color=#{color}><u>{behaviours[i].name}</u></color></link>");
+        }
+
+        textBuilder.AppendLine(line.ToString());
+    }
+
+    private bool TryGetDisplayedBehaviour(string linkId, out AbilityBehaviour behaviour)
+    {
+        behaviour = null;
+
+        string[] parts = linkId.Split('_');
+
+        if (parts.Length != 3 ||
+            !int.TryParse(parts[1], out int abilityIndex) ||
+            !int.TryParse(parts[2], out int behaviourIndex))
+        {
+            return false;
+        }
+
+        if (!displayedBehaviours.TryGetValue(abilityIndex, out List<AbilityBehaviour> list) ||
+            behaviourIndex < 0 ||
+            behaviourIndex >= list.Count)
+        {
+            return false;
+        }
+
+        behaviour = list[behaviourIndex];
+        return behaviour != null;
     }
 
     // Conditions from the unit's own component plus its status effects.
@@ -1217,6 +1284,24 @@ public class CanvasInfoManager : MonoBehaviour
                             abilities[index].GetDamageType());
                     }
                 }
+            }
+
+            return;
+        }
+
+        // BEHAVIOUR KEYWORD - ITS NUMBERS IN TOOLTIP 2
+        if (linkId.StartsWith("behaviour_"))
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                tooltipManager?.SetTooltip1MovementFrozen(false);
+                tooltipManager?.HideSecondTooltip();
+
+                if (TryGetDisplayedBehaviour(linkId, out AbilityBehaviour behaviour))
+                    tooltipManager?.ShowSecondTooltip(behaviour.BuildTooltip());
             }
 
             return;

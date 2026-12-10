@@ -874,5 +874,9 @@ public class ExplosionAttack : MonoBehaviour
     public bool GetAllowFriendlyFire()
         => allowFriendlyFire;
 
+    // True when this explosion can knock back at all. The owner still
+    // needs the knockback upgrade.
+    public bool AppliesKnockback() => applyKnockback;
+
     public bool HasExploded() => exploded;
 }

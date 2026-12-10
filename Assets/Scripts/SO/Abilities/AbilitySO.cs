@@ -124,6 +124,20 @@ public abstract class AbilitySO : ScriptableObject
 
     public DamageType GetDamageType() => damageType;
 
+    public Grounded GetGroundType() => groundtype;
+
+    // Keywords shown under the ability in the info panel ("Bounce",
+    // "Explosive", ...). Hovering one shows its numbers in the second
+    // tooltip. Override to add your own, and call base to keep the
+    // shared ones (Grounded). See AbilityBehaviour.
+    public virtual void AddBehaviours(
+        List<AbilityBehaviour> behaviours,
+        AttackUnit user)
+    {
+        if (groundtype == Grounded.Grounded)
+            behaviours.Add(AbilityBehaviour.Grounded());
+    }
+
     public bool ShouldShakeScreen() => enableScreenShake;
     public float GetScreenShakeIntensity() => screenShakeIntensity;
     public float GetScreenShakeDuration() => screenShakeDuration;

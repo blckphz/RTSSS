@@ -1,4 +1,5 @@
 
+using System.Collections.Generic;
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -389,13 +390,20 @@ public class ArrowAttack : AbilitySO
     // ABILITY HOOKS
     // ============================================================
 
-    public override void AppendTooltipLines(
-        System.Text.StringBuilder builder,
+    public override void AddBehaviours(
+        List<AbilityBehaviour> behaviours,
         AttackUnit user)
     {
-        int penetration = GetEffectiveMaxTargets(
+        base.AddBehaviours(behaviours, user);
+
+        int maxTargets = GetEffectiveMaxTargets(
             user != null ? user.gameObject : null);
 
-        builder.AppendLine($"Penetration: {penetration}");
+        // An arrow that stops at the first target does not pierce.
+        if (maxTargets > 1)
+        {
+            behaviours.Add(AbilityBehaviour.Pierce()
+                .AddStat("Hits up to", $"{maxTargets} targets"));
+        }
     }
 }

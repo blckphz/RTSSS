@@ -102,6 +102,29 @@ Each entry under **Enemy Spawn** on an Encounter Definition has:
 
 Set the ability's Target Type to `Enemy`. A controlled enemy can be selected, moved and used like one of your own units, takes no enemy turn, and is attacked by the other enemies. It still counts as an enemy for winning the fight.
 
+## Ability behaviours (hover keywords)
+
+Under each ability the info panel shows keywords such as **Bounce**, **Explosive**, **Pierce** and **Grounded**. Hovering one opens the second tooltip with its current numbers.
+
+| Keyword | Comes from | Shows |
+|---|---|---|
+| Bounce | Chain Lightning | Bounces, bounce detection range |
+| Explosive | Bomb Attack | Blast radius, damage falloff, centre/edge damage, knockback, stun |
+| Pierce | Arrow Attack (more than 1 target) | Targets it can hit |
+| Grounded | Any ability with Ground Type = Grounded | Description only |
+
+Add one to your own ability:
+
+```csharp
+public override void AddBehaviours(List<AbilityBehaviour> behaviours, AttackUnit user)
+{
+    base.AddBehaviours(behaviours, user);   // keeps Grounded
+    behaviours.Add(AbilityBehaviour.Pierce().AddStat("Hits up to", "3 targets"));
+}
+```
+
+New keywords and their wording go at the bottom of `AbilityBehaviour.cs`.
+
 ## Write a new ability
 
 Derive from `AbilitySO` and override only what you need.

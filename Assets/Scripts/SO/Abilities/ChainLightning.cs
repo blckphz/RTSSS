@@ -949,17 +949,20 @@ public class ChainLightning : AbilitySO
         return true;
     }
 
-    public override void AppendTooltipLines(
-        System.Text.StringBuilder builder,
+    public override void AddBehaviours(
+        List<AbilityBehaviour> behaviours,
         AttackUnit user)
     {
+        base.AddBehaviours(behaviours, user);
+
         GameObject userObject = user != null ? user.gameObject : null;
 
         int bounces = GetEffectiveMaxJumps(userObject);
         int detectionRange = GetEffectiveBounceRangeForDisplay(userObject);
 
-        builder.AppendLine($"Bounces: {bounces}");
-        builder.AppendLine(
-            $"Bounce Detection: {(detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles")}");
+        behaviours.Add(AbilityBehaviour.Bounce()
+            .AddStat("Bounces", bounces)
+            .AddStat("Bounce Detection",
+                detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles"));
     }
 }
