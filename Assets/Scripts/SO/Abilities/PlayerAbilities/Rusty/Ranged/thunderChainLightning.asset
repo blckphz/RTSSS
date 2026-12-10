@@ -14,9 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ChainLightning
   abilityName: Chain LIghtning
   abilityIcon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
-  description: 'inflicts <link="status_stun"><color=yellow><u>Stun</u></color></link>
-
-'
+  description: 
   damageType: 0
   launchSFX: {fileID: 8300000, guid: fd4d763e45592c647823a51d3ffe2885, type: 3}
   abilitySlot: 1

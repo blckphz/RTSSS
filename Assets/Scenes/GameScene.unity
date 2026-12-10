@@ -122628,6 +122628,7 @@ MonoBehaviour:
   flashTargetOpacity: 0.7
   flashDuration: 0.2
   selectedAbilityColor: {r: 0, g: 1, b: 1, a: 1}
+  behaviourColor: {r: 0.62, g: 0.83, b: 1, a: 1}
   enableIconPop: 1
   iconPopDuration: 0.2
   iconPopScale: 1.25
@@ -124763,7 +124764,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 0
+  orthographic size: 12.272727
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -127098,6 +127099,50 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1063506514}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &750924825
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 750924827}
+  - component: {fileID: 750924826}
+  m_Layer: 0
+  m_Name: GameObject (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &750924826
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 750924825}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf91948bd7764e0e848ba8c839b42be7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StatusEffectManager
+--- !u!4 &750924827
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 750924825}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1079.6906, y: 542.0098, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &750970720
 GameObject:
   m_ObjectHideFlags: 0
@@ -128496,7 +128541,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
   m_Value: 0
-  m_Size: 0.5947794
+  m_Size: 0.5947069
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -200523,6 +200568,12 @@ MonoBehaviour:
   overshootScale: 1.08
   hoverScale: 1.08
   hoverSpeed: 12
+  waitForTransition: 1
+  maxTransitionWait: 3
+  idleShake: 1
+  idleShakeAngle: 1.5
+  idleShakeSpeed: 2.2
+  idleBobScale: 0.015
 --- !u!114 &1761333600
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -236288,3 +236339,4 @@ SceneRoots:
   - {fileID: 1257410128}
   - {fileID: 2429787710604199128}
   - {fileID: 2429266023314967437}
+  - {fileID: 750924827}
