@@ -17,6 +17,13 @@ public class EncounterSpawner : MonoBehaviour
     [SerializeField] private Vector3 spawnParticleOffset = Vector3.zero;
     [SerializeField] private bool initialParticleSpawn = true;
 
+    [Header("Enemy Placement")]
+    [Tooltip(
+        "How much enemies favour the middle of the board. " +
+        "0 = anywhere equally, 2 = the centre is 3x as likely as " +
+        "the edge. Not used in fights with a boss.")]
+    [SerializeField, Min(0f)] private float centreWeight = 2f;
+
     [Header("Bushes")]
     [SerializeField, Min(1)] private int minimumBushSpacing = 3;
     [SerializeField, Min(1)] private int bushSpawnAttempts = 50;
@@ -167,6 +174,9 @@ public class EncounterSpawner : MonoBehaviour
 
         int spawnedCount = 0;
 
+        // Boss fights keep the old, even spread.
+        float weight = HasBoss(encounter) ? 0f : centreWeight;
+
         for (int i = 0; i < encounter.enemies.Count; i++)
         {
             EnemySpawnData enemyData = encounter.enemies[i];
@@ -181,7 +191,8 @@ public class EncounterSpawner : MonoBehaviour
                 bool spawned = SpawnRandomUnit(
                     enemyData,
                     lockForCurrentRound,
-                    spawnParticles
+                    spawnParticles,
+                    weight
                 );
 
                 if (spawned)
@@ -441,10 +452,28 @@ public class EncounterSpawner : MonoBehaviour
     // ENEMY SPAWNING
     // =========================================================
 
+    private static bool HasBoss(EncounterDefinition encounter)
+    {
+        if (encounter == null || encounter.bosses == null)
+            return false;
+
+        for (int i = 0; i < encounter.bosses.Count; i++)
+        {
+            if (encounter.bosses[i] != null &&
+                encounter.bosses[i].prefab != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private bool SpawnRandomUnit(
         EnemySpawnData spawnData,
         bool lockForCurrentRound,
-        bool spawnParticles)
+        bool spawnParticles,
+        float spawnCentreWeight)
     {
         if (spawnData == null ||
             spawnData.prefab == null ||
@@ -453,7 +482,9 @@ public class EncounterSpawner : MonoBehaviour
             return false;
         }
 
-        if (!gridManager.TryGetRandomFreeCell(out Vector2Int position))
+        if (!gridManager.TryGetCentreWeightedFreeCell(
+                out Vector2Int position,
+                spawnCentreWeight))
         {
             Debug.LogWarning(
                 $"No free tile left to spawn '{spawnData.prefab.name}'.",

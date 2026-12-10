@@ -1687,6 +1687,17 @@ public class GridManager : MonoBehaviour
     public bool TryGetRandomFreeCell(
         out Vector2Int position)
     {
+        return TryGetCentreWeightedFreeCell(out position, 0f);
+    }
+
+    // Like TryGetRandomFreeCell, but tiles near the middle of the
+    // grid are picked more often. centreWeight 0 = every free tile
+    // equally likely; 2 = the centre tile is 3x as likely as the
+    // free tile furthest from it, with everything in between scaled.
+    public bool TryGetCentreWeightedFreeCell(
+        out Vector2Int position,
+        float centreWeight)
+    {
         position = Vector2Int.zero;
 
         if (occupiedCells == null)
@@ -1726,15 +1737,70 @@ public class GridManager : MonoBehaviour
         if (freeCells.Count == 0)
             return false;
 
-        int randomIndex =
-            UnityEngine.Random.Range(
-                0,
-                freeCells.Count
-            );
+        if (centreWeight <= 0f || freeCells.Count == 1)
+        {
+            int randomIndex =
+                UnityEngine.Random.Range(
+                    0,
+                    freeCells.Count
+                );
 
-        position = freeCells[randomIndex];
+            position = freeCells[randomIndex];
+
+            return true;
+        }
+
+        position = PickCentreWeightedCell(
+            freeCells,
+            new Vector2(
+                (minX + maxX) * 0.5f,
+                (minY + maxY) * 0.5f),
+            centreWeight);
 
         return true;
+    }
+
+    private static Vector2Int PickCentreWeightedCell(
+        List<Vector2Int> cells,
+        Vector2 centre,
+        float centreWeight)
+    {
+        float maxDistance = 0f;
+
+        for (int i = 0; i < cells.Count; i++)
+        {
+            maxDistance = Mathf.Max(
+                maxDistance,
+                Vector2.Distance(cells[i], centre));
+        }
+
+        if (maxDistance <= 0f)
+            return cells[UnityEngine.Random.Range(0, cells.Count)];
+
+        float[] weights = new float[cells.Count];
+        float totalWeight = 0f;
+
+        for (int i = 0; i < cells.Count; i++)
+        {
+            // 1 at the edge, 0 at the centre.
+            float edgeness =
+                Vector2.Distance(cells[i], centre) / maxDistance;
+
+            weights[i] = 1f + centreWeight * (1f - edgeness);
+            totalWeight += weights[i];
+        }
+
+        float roll = UnityEngine.Random.value * totalWeight;
+
+        for (int i = 0; i < cells.Count; i++)
+        {
+            roll -= weights[i];
+
+            if (roll <= 0f)
+                return cells[i];
+        }
+
+        return cells[cells.Count - 1];
     }
 
     // =========================================================
