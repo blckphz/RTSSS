@@ -6,9 +6,10 @@ public static class CombatUtility
 {
     private static bool playerInputLocked;
 
+    // Locked during the enemy turn and while the game is paused.
     public static bool IsPlayerInputLocked()
     {
-        return playerInputLocked;
+        return playerInputLocked || EscManager.isPaused;
     }
 
     public static void SetPlayerInputLocked(bool locked)
@@ -25,7 +26,7 @@ public static class CombatUtility
             return false;
         }
 
-        if (playerInputLocked)
+        if (IsPlayerInputLocked())
         {
             return false;
         }

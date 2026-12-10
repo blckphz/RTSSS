@@ -242,6 +242,9 @@ public class IconBehav :
         PointerEventData eventData
     )
     {
+        if (EscManager.isPaused)
+            return;
+
         StartLevel();
     }
 
@@ -252,6 +255,9 @@ public class IconBehav :
 
     private void OnMouseDown()
     {
+        if (EscManager.isPaused)
+            return;
+
         StartLevel();
     }
 
@@ -264,6 +270,9 @@ public class IconBehav :
         PointerEventData eventData
     )
     {
+        if (EscManager.isPaused)
+            return;
+
         isHovering = true;
 
 

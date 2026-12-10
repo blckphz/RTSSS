@@ -45,6 +45,10 @@ public class UIManager : MonoBehaviour
 
     private void Update()
     {
+        // Paused: units cannot be clicked, selected or targeted.
+        if (EscManager.isPaused)
+            return;
+
         CheckRightClick();
         CheckMouseClick();
         UpdateChainLightningPreview();

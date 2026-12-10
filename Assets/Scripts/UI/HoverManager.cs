@@ -18,7 +18,7 @@ public class HoverManager : MonoBehaviour
 
     private void UpdateHoveredTrigger()
     {
-        if (Mouse.current == null)
+        if (Mouse.current == null || EscManager.isPaused)
         {
             ClearHoveredTrigger();
             return;

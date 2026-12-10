@@ -127,6 +127,9 @@ public class BoardViewController : MonoBehaviour
 
     private bool IsRotationBlocked()
     {
+        if (EscManager.isPaused)
+            return true;
+
         if (preventRotationWhileUnitsMove &&
             UnitMoveBrain.IsAnyUnitMoving)
             return true;

@@ -33,6 +33,10 @@ public class PlayerSpriteAimController : MonoBehaviour
 
     private void UpdateSpriteDirection()
     {
+        // Paused: the hero does not turn towards the mouse.
+        if (EscManager.isPaused)
+            return;
+
         bool shouldAim =
             UIManager.Instance != null &&
             UIManager.Instance.HasSelectedAbility();

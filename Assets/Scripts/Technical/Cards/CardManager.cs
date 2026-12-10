@@ -128,6 +128,8 @@ public class CardManager : MonoBehaviour
 
     private void OnSpawnCard(InputAction.CallbackContext context)
     {
+        if (EscManager.isPaused)
+            return;
 
         if (testCharacter == null)
         {

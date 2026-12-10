@@ -397,6 +397,9 @@ public class EscManager : MonoBehaviour
             LogWarning("CanvasInfoManager unavailable.");
         }
 
+        // Nothing stays selected, so no previews follow the mouse.
+        UIManager.ClearSelection();
+
         SetChromaticAberration(pausedChromaticIntensity);
 
         isPaused = true;

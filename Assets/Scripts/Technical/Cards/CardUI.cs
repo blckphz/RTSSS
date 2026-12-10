@@ -142,7 +142,7 @@ public class CardUI :
     {
         hovering = true;
 
-        if (dragging)
+        if (dragging || EscManager.isPaused)
             return;
 
         transform.localScale = originalScale * hoverScale;
@@ -236,6 +236,9 @@ public class CardUI :
 
     private bool CanStartDrag()
     {
+        if (EscManager.isPaused)
+            return false;
+
         if (cardManager == null ||
             gridManager == null ||
             mainCamera == null ||
