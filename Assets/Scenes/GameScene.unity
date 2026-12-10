@@ -122111,7 +122111,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -1244.02, y: 1179.1271}
+  m_AnchoredPosition: {x: -1244.02, y: 1179.1207}
   m_SizeDelta: {x: 1232.0488, y: 1678.2}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &327810532
@@ -122503,7 +122503,6 @@ MonoBehaviour:
   gridHighlightManager: {fileID: 0}
   lineWalkPreview: {fileID: 0}
   waterManager: {fileID: 0}
-  bossLobster: {fileID: 0}
   delayBetweenUnits: 0.5
 --- !u!114 &341319204
 MonoBehaviour:
@@ -124764,7 +124763,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 12.272727
+  orthographic size: 0
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -128496,8 +128495,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 2086167815}
   m_HandleRect: {fileID: 2086167814}
   m_Direction: 3
-  m_Value: -0.000009334222
-  m_Size: 0.5947747
+  m_Value: 0
+  m_Size: 0.5947794
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -201383,8 +201382,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 13ccce5c0c06efc44917952cf981ec8d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterManager
-  waterTilemap: {fileID: 2033833689}
-  waterTile: {fileID: 11400000, guid: 4e8a24cd919704b40a9287873af6cb23, type: 2}
+  landTilemap: {fileID: 2033833689}
+  landTile: {fileID: 11400000, guid: 4e8a24cd919704b40a9287873af6cb23, type: 2}
   encounterManager: {fileID: 0}
   gridManager: {fileID: 0}
   bossLobster: {fileID: 0}

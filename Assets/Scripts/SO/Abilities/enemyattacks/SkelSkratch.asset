@@ -24,10 +24,14 @@ MonoBehaviour:
   cooldown: 1
   criticalChance: 0
   criticalDamageBonus: 100
-  canAttackWithThisAfterMove: 0
+  canAttackWithThisAfterMove: 1
   usesPerTurn: 1
   useDuration: 0.25
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
   targetType: 3
+  groundtype: 0
   range: 1
   minDistance: 0
   rangeShape: 0
@@ -43,8 +47,3 @@ MonoBehaviour:
   downRotation: 180
   leftRotation: 90
   enableAttackDebug: 0
-  debugHitbox: 1
-  debugTargetValidation: 1
-  debugDamage: 1
-  debugAbilitySpawnPoint: 1
-  debugAllSpawnPoints: 1

@@ -45258,6 +45258,8 @@ MonoBehaviour:
   selectedSquad: {fileID: 0}
   transitionmanager: {fileID: 0}
   squadSelectionCanvas: {fileID: 0}
+  continueButton: {fileID: 0}
+  gameSceneName: GameScene
 --- !u!1 &736888215
 GameObject:
   m_ObjectHideFlags: 0
