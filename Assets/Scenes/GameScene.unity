@@ -130410,7 +130410,7 @@ MonoBehaviour:
   onlyShowForPlayerUnits: 1
   hideWhenNoMovementRemaining: 1
   hideWhenAbilitySelected: 1
-  clampPathToMoveRange: 1
+  clampPathToMoveRange: 0
   useManhattanRange: 1
   lineHeight: 0.05
   startWidth: 0.12
