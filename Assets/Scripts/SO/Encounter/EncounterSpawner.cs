@@ -20,9 +20,10 @@ public class EncounterSpawner : MonoBehaviour
     [Header("Enemy Placement")]
     [Tooltip(
         "How much enemies favour the middle of the board. " +
-        "0 = anywhere equally, 2 = the centre is 3x as likely as " +
-        "the edge. Not used in fights with a boss.")]
-    [SerializeField, Min(0f)] private float centreWeight = 2f;
+        "0 = anywhere equally, 0.5 = the centre is 1.5x as likely " +
+        "as the edge, 2 = 3x. Edges always stay possible. " +
+        "Not used in fights with a boss.")]
+    [SerializeField, Min(0f)] private float centreWeight = 0.5f;
 
     [Header("Bushes")]
     [SerializeField, Min(1)] private int minimumBushSpacing = 3;
