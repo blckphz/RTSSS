@@ -79,6 +79,10 @@ public class AbilityBehaviour
         "Grounded",
         "Only hits ground units.");
 
+    public static AbilityBehaviour Repair() => new AbilityBehaviour(
+        "Repair",
+        "Hitting your turret heals it.");
+
     public static AbilityBehaviour Daytime() => new AbilityBehaviour(
         "Daytime",
         "Daytime bonus.");

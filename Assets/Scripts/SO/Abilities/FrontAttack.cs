@@ -874,4 +874,91 @@ public class FrontAttack : AbilitySO
         isValid = userData != null && userData.HasMeleeTurretHealUpgrade();
         return true;
     }
+
+    // ============================================================
+    // BEHAVIOURS
+    //
+    // Repair: with the engineer's turret heal artifact, shows how
+    // much one hit heals your turret, normally and on a crit.
+    // ============================================================
+
+    public override void AddBehaviours(
+        List<AbilityBehaviour> behaviours,
+        AttackUnit user)
+    {
+        base.AddBehaviours(behaviours, user);
+
+        UnitData userData = user != null ? user.GetUnitData() : null;
+
+        if (userData == null || !userData.HasMeleeTurretHealUpgrade())
+            return;
+
+        GameObject userObject = user.gameObject;
+
+        int damage = GetRuntimeDamage(userObject);
+
+        int critDamage = Mathf.RoundToInt(
+            damage * (1f + GetCriticalDamageBonus(userObject) / 100f));
+
+        int turretMaxHealth = GetFriendlyTurretMaxHealth(user);
+
+        AbilityBehaviour repair = AbilityBehaviour.Repair();
+
+        if (turretMaxHealth >= 0)
+        {
+            // Same sum as HealFriendlyTurret.
+            int maxHealthPart =
+                userData.GetMeleeTurretHealAmount(turretMaxHealth);
+
+            repair.AddStat("Heal per hit",
+                maxHealthPart +
+                userData.GetMeleeTurretDamageHealAmount(damage));
+
+            repair.AddStat("Crit heal",
+                maxHealthPart +
+                userData.GetMeleeTurretDamageHealAmount(critDamage));
+        }
+        else
+        {
+            // No turret on the board yet: show the formula.
+            string maxHealthText =
+                $" + {userData.GetMeleeTurretHealPercentage():0.#}% turret HP";
+
+            repair.AddStat("Heal per hit",
+                userData.GetMeleeTurretDamageHealAmount(damage) +
+                maxHealthText);
+
+            repair.AddStat("Crit heal",
+                userData.GetMeleeTurretDamageHealAmount(critDamage) +
+                maxHealthText);
+        }
+
+        behaviours.Add(repair);
+    }
+
+    // Max HP of a turret on the user's team, or -1 when there is none.
+    private static int GetFriendlyTurretMaxHealth(AttackUnit user)
+    {
+        List<AttackUnit> units = CombatUtility.GetAllUnits();
+
+        for (int i = 0; i < units.Count; i++)
+        {
+            AttackUnit unit = units[i];
+
+            if (unit == null ||
+                unit == user ||
+                unit.GetTeam() != user.GetTeam() ||
+                FindComponent<turretbehav>(unit.gameObject) == null)
+            {
+                continue;
+            }
+
+            HealthManager health = unit.GetHealthManager();
+
+            if (health != null && !health.IsDead())
+                return health.GetMaxHealth();
+        }
+
+        return -1;
+    }
 }
