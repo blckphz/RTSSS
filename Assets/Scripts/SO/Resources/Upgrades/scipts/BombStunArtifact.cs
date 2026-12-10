@@ -26,9 +26,7 @@ public class BombStunArtifact : UpgradeSO
 
     public override void AppendTooltipStats(System.Text.StringBuilder builder)
     {
-        AppendStat(builder, "Stun chance", $"{stunChance * 100f:0}% (rings add more)");
-        AppendStat(builder, "Stun duration",
-            $"{stunDuration} {(stunDuration == 1 ? "round" : "rounds")}");
+        // Chance and duration are shown in the bomb's Stun behaviour.
         AppendStat(builder, "Enemies stunned this run",
             RunStats.GetInt(RunStats.BombStuns));
     }
