@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-[CreateAssetMenu(fileName = "BombAttack", menuName = "Abilities/Bomb Attack")]
+[CreateAssetMenu(fileName = "BombAttack", menuName = "Combat/Abilities/Bomb Attack")]
 public class BombAttack : AbilitySO
 {
     [Header("Projectile")]
