@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class UpgradeChoiceUI : MonoBehaviour
@@ -44,11 +45,35 @@ public class UpgradeChoiceUI : MonoBehaviour
     [SerializeField] private float hoverScale = 1.08f;
     [SerializeField] private float hoverSpeed = 12f;
 
+    [Header("Intro Timing")]
+    [Tooltip(
+        "Keep the cards hidden until the scene transition has " +
+        "finished (and an open tutorial tip is closed).")]
+    [SerializeField] private bool waitForTransition = true;
+
+    [Tooltip("Never wait longer than this for the transition.")]
+    [SerializeField, Min(0f)] private float maxTransitionWait = 3f;
+
+    [Header("Idle Shake")]
+    [Tooltip("Cards gently sway while nobody hovers them.")]
+    [SerializeField] private bool idleShake = true;
+
+    [Tooltip("How far a card tilts, in degrees.")]
+    [SerializeField, Min(0f)] private float idleShakeAngle = 1.5f;
+
+    [Tooltip("How fast the cards sway.")]
+    [SerializeField, Min(0f)] private float idleShakeSpeed = 2.2f;
+
+    [Tooltip("How much a card breathes in size. 0.015 = 1.5%.")]
+    [SerializeField, Min(0f)] private float idleBobScale = 0.015f;
+
     private const int CHOICE_COUNT = 3;
 
     private UpgradeSO[] currentChoices = new UpgradeSO[CHOICE_COUNT];
 
     private Vector3[] originalScales = new Vector3[CHOICE_COUNT];
+
+    private Quaternion[] originalRotations = new Quaternion[CHOICE_COUNT];
 
     private Vector2[] originalDescriptionPositions =
         new Vector2[CHOICE_COUNT];
@@ -93,6 +118,19 @@ public class UpgradeChoiceUI : MonoBehaviour
             int index = i;
 
             originalScales[i] = upgradeCardParents[i].localScale;
+            originalRotations[i] = upgradeCardParents[i].localRotation;
+
+            // Hover detection: nothing called OnCardHoverEnter before.
+            UpgradeCardHoverHandler hover =
+                upgradeCardParents[i].GetComponent<UpgradeCardHoverHandler>();
+
+            if (hover == null)
+            {
+                hover = upgradeCardParents[i].gameObject
+                    .AddComponent<UpgradeCardHoverHandler>();
+            }
+
+            hover.Initialize(this, index);
 
             originalDescriptionPositions[i] =
                 upgradeDescriptions[i].rectTransform.anchoredPosition;
@@ -117,20 +155,43 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
+        float time = Time.unscaledTime;
+        float blend = Time.unscaledDeltaTime * hoverSpeed;
+
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
             if (upgradeCardParents[i] == null ||
                 currentChoices[i] == null)
                 continue;
 
-            float targetScale = isHovering[i] ? hoverScale : 1f;
+            bool hovered = isHovering[i];
+            bool sway = idleShake && !hovered;
 
-            Vector3 target = originalScales[i] * targetScale;
+            // Hovered: grow. Otherwise: breathe a little.
+            float targetScale = hovered ? hoverScale : 1f;
+
+            if (sway)
+            {
+                targetScale += Mathf.Sin(
+                    time * idleShakeSpeed * 2f + i * 1.3f) * idleBobScale;
+            }
 
             upgradeCardParents[i].localScale = Vector3.Lerp(
                 upgradeCardParents[i].localScale,
-                target,
-                Time.unscaledDeltaTime * hoverSpeed
+                originalScales[i] * targetScale,
+                blend
+            );
+
+            // Hovered: stand still and straight. Otherwise: sway,
+            // each card a bit out of step with the others.
+            float angle = sway
+                ? Mathf.Sin(time * idleShakeSpeed + i * 2.1f) * idleShakeAngle
+                : 0f;
+
+            upgradeCardParents[i].localRotation = Quaternion.Slerp(
+                upgradeCardParents[i].localRotation,
+                originalRotations[i] * Quaternion.Euler(0f, 0f, angle),
+                blend
             );
         }
     }
@@ -141,7 +202,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void OnCardHoverEnter(int index)
     {
-        if (!selectionInProgress || !entranceAnimationFinished)
+        if (!selectionInProgress)
             return;
 
         if (index < 0 || index >= CHOICE_COUNT)
@@ -817,6 +878,28 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private IEnumerator AnimateChoices()
     {
+        if (waitForTransition)
+        {
+            // Hidden until the screen is free.
+            for (int i = 0; i < CHOICE_COUNT; i++)
+            {
+                if (currentChoices[i] != null)
+                    upgradeCardParents[i].localScale = Vector3.zero;
+            }
+
+            float waited = 0f;
+
+            while (waited < maxTransitionWait &&
+                   TransitionManager.IsAnyTransitionPlaying())
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            while (TutorialManager.IsBlocking)
+                yield return null;
+        }
+
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
             if (currentChoices[i] == null)
@@ -978,7 +1061,10 @@ public class UpgradeChoiceUI : MonoBehaviour
                         i < CHOICE_COUNT; i++)
         {
             if (upgradeCardParents[i] != null)
+            {
                 upgradeCardParents[i].localScale = originalScales[i];
+                upgradeCardParents[i].localRotation = originalRotations[i];
+            }
         }
     }
 
@@ -1020,5 +1106,38 @@ public class UpgradeChoiceUI : MonoBehaviour
         ClearCurrentChoices();
 
         Debug.Log("[UpgradeChoiceUI] Upgrade choices hidden.");
+    }
+}
+
+// =============================================================
+// CARD HOVER HANDLER
+//
+// Added to each card by UpgradeChoiceUI. Pointer events from the
+// card's button, image and texts reach it as well.
+// =============================================================
+
+public class UpgradeCardHoverHandler : MonoBehaviour,
+    IPointerEnterHandler,
+    IPointerExitHandler
+{
+    private UpgradeChoiceUI owner;
+    private int cardIndex;
+
+    public void Initialize(UpgradeChoiceUI choiceUI, int index)
+    {
+        owner = choiceUI;
+        cardIndex = index;
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (owner != null)
+            owner.OnCardHoverEnter(cardIndex);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (owner != null)
+            owner.OnCardHoverExit(cardIndex);
     }
 }

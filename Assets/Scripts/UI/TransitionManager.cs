@@ -150,6 +150,40 @@ public class TransitionManager : MonoBehaviour
     }
 
     // ============================================================
+    // IS PLAYING
+    //
+    // True while the scene transition still covers (part of) the
+    // screen. The upgrade cards and the tutorial wait for it.
+    // ============================================================
+
+    public bool IsTransitionPlaying()
+    {
+        if (transitionAnimator == null ||
+            !transitionAnimator.isActiveAndEnabled)
+        {
+            return false;
+        }
+
+        if (transitionAnimator.IsInTransition(0))
+            return true;
+
+        AnimatorStateInfo state =
+            transitionAnimator.GetCurrentAnimatorStateInfo(0);
+
+        return state.IsName("Transition") && state.normalizedTime < 1f;
+    }
+
+    // Also works when the game scene was started on its own (no
+    // transition object, so nothing is playing).
+    public static bool IsAnyTransitionPlaying()
+    {
+        TransitionManager manager =
+            FindFirstObjectByType<TransitionManager>();
+
+        return manager != null && manager.IsTransitionPlaying();
+    }
+
+    // ============================================================
     // FETCH / RESET TRANSITION
     // ============================================================
 

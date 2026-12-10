@@ -682,6 +682,9 @@ public class CardUI :
         else
             Debug.LogWarning("[CardUI] NextRoundButtonManager not found.");
 
+        // Lets the tutorial (and anything else) react to it.
+        OnUnitPlaced?.Invoke(placedObject);
+
         // REMOVE CARD FROM HAND
 
         if (cardManager != null)
@@ -691,6 +694,9 @@ public class CardUI :
 
         return true;
     }
+
+    // Raised after a card's unit was placed on the board.
+    public static event System.Action<GameObject> OnUnitPlaced;
 
     // =====================================================
     // RETURN CARD TO HAND
