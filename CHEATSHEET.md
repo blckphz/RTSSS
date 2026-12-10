@@ -104,7 +104,7 @@ Set the ability's Target Type to `Enemy`. A controlled enemy can be selected, mo
 
 ## Ability behaviours (hover keywords)
 
-Under each ability the info panel shows keywords such as **Bounce**, **Explosive**, **Pierce** and **Grounded**. Hovering one opens the second tooltip with its current numbers.
+Under each ability that has any, the info panel shows a **[Behaviour]** link. Hovering it lists the behaviour names (like PERKS); hovering a name opens the second tooltip with what it does and its current numbers.
 
 | Keyword | Comes from | Shows |
 |---|---|---|

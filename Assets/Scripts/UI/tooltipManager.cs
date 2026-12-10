@@ -73,6 +73,9 @@ public class tooltipManager : MonoBehaviour
 
     private List<PassiveSO> displayedPassives = new List<PassiveSO>();
 
+    // Shown by ShowBehavioursTooltip: an ability's behaviour names.
+    private List<AbilityBehaviour> displayedBehaviours = new List<AbilityBehaviour>();
+
     private int lastPassiveLinkIndex = -1;
 
     private void Awake()
@@ -196,6 +199,32 @@ public class tooltipManager : MonoBehaviour
 
         string linkId =
             tooltipText.textInfo.linkInfo[linkIndex].GetLinkID();
+
+        // A behaviour name: show what it does and its numbers.
+        if (linkId.StartsWith("behaviour"))
+        {
+            if (linkIndex == lastPassiveLinkIndex)
+                return;
+
+            lastPassiveLinkIndex = linkIndex;
+
+            if (int.TryParse(
+                    linkId.Substring("behaviour".Length),
+                    out int behaviourIndex) &&
+                behaviourIndex >= 0 &&
+                behaviourIndex < displayedBehaviours.Count &&
+                displayedBehaviours[behaviourIndex] != null)
+            {
+                ShowSecondTooltip(
+                    displayedBehaviours[behaviourIndex].BuildTooltip());
+            }
+            else
+            {
+                HideSecondTooltip();
+            }
+
+            return;
+        }
 
         if (!linkId.StartsWith("passive"))
         {
@@ -487,6 +516,8 @@ public class tooltipManager : MonoBehaviour
             ? new List<PassiveSO>(passives)
             : new List<PassiveSO>();
 
+        displayedBehaviours.Clear();
+
         lastPassiveLinkIndex = -1;
 
         StringBuilder builder = new StringBuilder();
@@ -510,6 +541,53 @@ public class tooltipManager : MonoBehaviour
 
         if (!hasPassives)
             builder.Append("No perks equipped.");
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+    }
+
+    // ---------------------------------------------------------
+    // TOOLTIP 1: BEHAVIOUR NAMES
+    //
+    // Works like the passive list: hovering a name shows what it
+    // does and its numbers in Tooltip 2.
+    // ---------------------------------------------------------
+
+    public void ShowBehavioursTooltip(List<AbilityBehaviour> behaviours)
+    {
+        if (tooltipText == null)
+            return;
+
+        // Same freeze-and-hover handling as the passive list.
+        isShowingPassiveList = true;
+
+        ShowTooltipObject();
+        HideSecondTooltip();
+
+        displayedPassives.Clear();
+
+        displayedBehaviours = behaviours != null
+            ? new List<AbilityBehaviour>(behaviours)
+            : new List<AbilityBehaviour>();
+
+        lastPassiveLinkIndex = -1;
+
+        StringBuilder builder = new StringBuilder();
+
+        for (int i = 0; i < displayedBehaviours.Count; i++)
+        {
+            AbilityBehaviour behaviour = displayedBehaviours[i];
+
+            if (behaviour == null)
+                continue;
+
+            builder.AppendLine(
+                $"<link=\"behaviour{i}\">{behaviour.name}</link>");
+        }
+
+        if (builder.Length == 0)
+            builder.Append("No behaviours.");
 
         tooltipText.text = builder.ToString();
 

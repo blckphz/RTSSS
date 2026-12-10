@@ -39,11 +39,10 @@ public class CanvasInfoManager : MonoBehaviour
     [Header("Selected Ability")]
     [SerializeField] private Color selectedAbilityColor = Color.cyan;
 
-    [Tooltip("Colour of the behaviour keywords (Bounce, Explosive, ...) under an ability.")]
+    [Tooltip("Colour of the [Behaviour] link under an ability.")]
     [SerializeField] private Color behaviourColor = new Color(0.62f, 0.83f, 1f);
 
-    // The behaviour keywords on screen, per ability index, for the
-    // hover tooltip.
+    // The behaviours of each ability on screen, by ability index.
     private readonly Dictionary<int, List<AbilityBehaviour>> displayedBehaviours =
         new Dictionary<int, List<AbilityBehaviour>>();
 
@@ -809,8 +808,9 @@ public class CanvasInfoManager : MonoBehaviour
             ability.AppendTooltipLines(textBuilder, activeUnit);
     }
 
-    // One line of hoverable keywords: "Bounce, Explosive". Each link is
-    // "behaviour_<ability index>_<keyword index>".
+    // A "[Behaviour]" link under the ability. Hovering it lists the
+    // behaviour names in Tooltip 1 (like PERKS); hovering a name shows
+    // what it does and its numbers in Tooltip 2.
     private void AppendBehaviours(AbilitySO ability, AttackUnit activeUnit, int abilityIndex)
     {
         if (ability == null)
@@ -827,42 +827,8 @@ public class CanvasInfoManager : MonoBehaviour
 
         string color = ColorUtility.ToHtmlStringRGB(behaviourColor);
 
-        StringBuilder line = new StringBuilder();
-
-        for (int i = 0; i < behaviours.Count; i++)
-        {
-            if (i > 0)
-                line.Append(", ");
-
-            line.Append(
-                $"<link=\"behaviour_{abilityIndex}_{i}\"><color=#{color}><u>{behaviours[i].name}</u></color></link>");
-        }
-
-        textBuilder.AppendLine(line.ToString());
-    }
-
-    private bool TryGetDisplayedBehaviour(string linkId, out AbilityBehaviour behaviour)
-    {
-        behaviour = null;
-
-        string[] parts = linkId.Split('_');
-
-        if (parts.Length != 3 ||
-            !int.TryParse(parts[1], out int abilityIndex) ||
-            !int.TryParse(parts[2], out int behaviourIndex))
-        {
-            return false;
-        }
-
-        if (!displayedBehaviours.TryGetValue(abilityIndex, out List<AbilityBehaviour> list) ||
-            behaviourIndex < 0 ||
-            behaviourIndex >= list.Count)
-        {
-            return false;
-        }
-
-        behaviour = list[behaviourIndex];
-        return behaviour != null;
+        textBuilder.AppendLine(
+            $"<link=\"behaviours_{abilityIndex}\"><color=#{color}><u><b>[Behaviour]</b></u></color></link>");
     }
 
     // Conditions from the unit's own component plus its status effects.
@@ -1289,19 +1255,38 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        // BEHAVIOUR KEYWORD - ITS NUMBERS IN TOOLTIP 2
-        if (linkId.StartsWith("behaviour_"))
+        // [BEHAVIOUR] - SHOW BEHAVIOUR NAMES IN TOOLTIP 1 (LIKE PERKS)
+        if (linkId.StartsWith("behaviours_"))
         {
             if (linkIndex != lastLinkIndex)
             {
                 lastLinkIndex = linkIndex;
                 ClearAbilityHover();
 
-                tooltipManager?.SetTooltip1MovementFrozen(false);
-                tooltipManager?.HideSecondTooltip();
+                if (int.TryParse(
+                        linkId.Substring("behaviours_".Length),
+                        out int abilityIndex) &&
+                    displayedBehaviours.TryGetValue(
+                        abilityIndex,
+                        out List<AbilityBehaviour> behaviours))
+                {
+                    tooltipManager?.SetTooltip1MovementFrozen(false);
+                    tooltipManager?.HideSecondTooltip();
 
-                if (TryGetDisplayedBehaviour(linkId, out AbilityBehaviour behaviour))
-                    tooltipManager?.ShowSecondTooltip(behaviour.BuildTooltip());
+                    // Display and position Tooltip 1 first.
+                    tooltipManager?.ShowBehavioursTooltip(behaviours);
+
+                    // Freeze it so the mouse can move onto the names.
+                    tooltipManager?.SetTooltip1MovementFrozen(true);
+                }
+                else
+                {
+                    HideAllTooltips();
+                }
+            }
+            else
+            {
+                tooltipManager?.SetTooltip1MovementFrozen(true);
             }
 
             return;
