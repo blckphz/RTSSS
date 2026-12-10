@@ -902,36 +902,45 @@ public class FrontAttack : AbilitySO
 
         int turretMaxHealth = GetFriendlyTurretMaxHealth(user);
 
+        float maxHealthPercent = userData.GetMeleeTurretHealPercentage();
+        float damagePercent = userData.GetMeleeTurretDamageHealPercentage();
+
+        // Same two parts as HealFriendlyTurret.
+        int damagePart = userData.GetMeleeTurretDamageHealAmount(damage);
+        int critDamagePart =
+            userData.GetMeleeTurretDamageHealAmount(critDamage);
+
         AbilityBehaviour repair = AbilityBehaviour.Repair();
 
         if (turretMaxHealth >= 0)
         {
-            // Same sum as HealFriendlyTurret.
             int maxHealthPart =
                 userData.GetMeleeTurretHealAmount(turretMaxHealth);
 
-            repair.AddStat("Heal per hit",
-                maxHealthPart +
-                userData.GetMeleeTurretDamageHealAmount(damage));
+            repair.AddStat("Heal per hit", maxHealthPart + damagePart);
+            repair.AddStat("Crit heal", maxHealthPart + critDamagePart);
 
-            repair.AddStat("Crit heal",
-                maxHealthPart +
-                userData.GetMeleeTurretDamageHealAmount(critDamage));
+            repair.AddStat("Max HP part",
+                $"{maxHealthPart} ({maxHealthPercent:0.#}% of {turretMaxHealth})");
         }
         else
         {
-            // No turret on the board yet: show the formula.
+            // No turret on the board yet: the max HP part is unknown.
             string maxHealthText =
-                $" + {userData.GetMeleeTurretHealPercentage():0.#}% turret HP";
+                $" + {maxHealthPercent:0.#}% turret HP";
 
-            repair.AddStat("Heal per hit",
-                userData.GetMeleeTurretDamageHealAmount(damage) +
-                maxHealthText);
+            repair.AddStat("Heal per hit", damagePart + maxHealthText);
+            repair.AddStat("Crit heal", critDamagePart + maxHealthText);
 
-            repair.AddStat("Crit heal",
-                userData.GetMeleeTurretDamageHealAmount(critDamage) +
-                maxHealthText);
+            repair.AddStat("Max HP part",
+                $"{maxHealthPercent:0.#}% of turret max HP");
         }
+
+        repair.AddStat("Damage part",
+            $"{damagePart} ({damagePercent:0.#}% of {damage})");
+
+        repair.AddStat("Damage part on crit",
+            $"{critDamagePart} ({damagePercent:0.#}% of {critDamage})");
 
         behaviours.Add(repair);
     }
