@@ -129,13 +129,51 @@ public abstract class AbilitySO : ScriptableObject
     // Keywords shown under the ability in the info panel ("Bounce",
     // "Explosive", ...). Hovering one shows its numbers in the second
     // tooltip. Override to add your own, and call base to keep the
-    // shared ones (Grounded). See AbilityBehaviour.
+    // shared ones (Grounded, Daytime / Nighttime). See AbilityBehaviour.
     public virtual void AddBehaviours(
         List<AbilityBehaviour> behaviours,
         AttackUnit user)
     {
         if (groundtype == Grounded.Grounded)
             behaviours.Add(AbilityBehaviour.Grounded());
+
+        AddDayNightBehaviour(behaviours, user);
+    }
+
+    // The user's day or night bonus (set on the unit's AttackUnit).
+    private static void AddDayNightBehaviour(
+        List<AbilityBehaviour> behaviours,
+        AttackUnit user)
+    {
+        if (user == null ||
+            !user.TryGetDayNightBonus(
+                out bool isDay,
+                out int damageBonus,
+                out int moveBonus))
+        {
+            return;
+        }
+
+        AbilityBehaviour behaviour = isDay
+            ? AbilityBehaviour.Daytime()
+            : AbilityBehaviour.Nighttime();
+
+        if (damageBonus != 0)
+            behaviour.AddStat("Damage", FormatBonus(damageBonus));
+
+        if (moveBonus != 0)
+            behaviour.AddStat("Movement", FormatBonus(moveBonus));
+
+        behaviour.AddStat(
+            "Active",
+            user.IsDayNightBonusActive() ? "Yes" : "No");
+
+        behaviours.Add(behaviour);
+    }
+
+    private static string FormatBonus(int value)
+    {
+        return value > 0 ? "+" + value : value.ToString();
     }
 
     public bool ShouldShakeScreen() => enableScreenShake;

@@ -1162,6 +1162,43 @@ public class AttackUnit : MonoBehaviour
         return GetDayNightMoveRangeBonus();
     }
 
+    // The bonus this unit gets in its own time of day (day for a
+    // DayType unit, night for a NightType unit), whether or not it
+    // is that time right now. False for neutral units.
+    public bool TryGetDayNightBonus(
+        out bool isDayBonus,
+        out int damageBonus,
+        out int moveBonus)
+    {
+        isDayBonus = dayNightType == DayNightType.DayType;
+        damageBonus = 0;
+        moveBonus = 0;
+
+        if (dayNightType == DayNightType.NeutralType)
+            return false;
+
+        damageBonus = isDayBonus ? dayDamageBonus : nightDamageBonus;
+        moveBonus = isDayBonus ? dayMoveRangeBonus : nightMoveRangeBonus;
+
+        return damageBonus != 0 || moveBonus != 0;
+    }
+
+    // True when it is this unit's time of day right now.
+    public bool IsDayNightBonusActive()
+    {
+        if (dayNightType == DayNightType.NeutralType)
+            return false;
+
+        DayNightManager manager = GetDayNightManager();
+
+        if (manager == null)
+            return false;
+
+        return dayNightType == DayNightType.DayType
+            ? manager.IsDay()
+            : manager.IsNight();
+    }
+
     // ============================================================
     // ABILITY ACCESSORS
     // ============================================================

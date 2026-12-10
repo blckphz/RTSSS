@@ -399,11 +399,14 @@ public class ArrowAttack : AbilitySO
         int maxTargets = GetEffectiveMaxTargets(
             user != null ? user.gameObject : null);
 
-        // An arrow that stops at the first target does not pierce.
-        if (maxTargets > 1)
-        {
-            behaviours.Add(AbilityBehaviour.Pierce()
-                .AddStat("Hits up to", $"{maxTargets} targets"));
-        }
+        // Shown even at 0, since rings can add pierce.
+        int pierces = maxTargets - 1;
+
+        string pierceText = maxTargets >= 99
+            ? "All targets"
+            : pierces == 1 ? "1 target" : $"{pierces} targets";
+
+        behaviours.Add(AbilityBehaviour.Pierce()
+            .AddStat("Pierces", pierceText));
     }
 }

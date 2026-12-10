@@ -61,22 +61,29 @@ public class AbilityBehaviour
 
     public static AbilityBehaviour Bounce() => new AbilityBehaviour(
         "Bounce",
-        "Jumps from the first target to the next one nearby.");
+        "Jumps to nearby targets.");
 
     public static AbilityBehaviour Explosive() => new AbilityBehaviour(
         "Explosive",
-        "Explodes and hits everything in the blast. Damage drops " +
-        "off towards the edge.");
+        "Hits everything in the blast.");
 
     public static AbilityBehaviour Pierce() => new AbilityBehaviour(
         "Pierce",
-        "Passes through targets and keeps going.");
+        "Passes through targets.");
 
     public static AbilityBehaviour Stun() => new AbilityBehaviour(
         "Stun",
-        "Enemies hit may be stunned and skip their turn.");
+        "May stun enemies hit.");
 
     public static AbilityBehaviour Grounded() => new AbilityBehaviour(
         "Grounded",
-        "Only hits units on the ground.");
+        "Only hits ground units.");
+
+    public static AbilityBehaviour Daytime() => new AbilityBehaviour(
+        "Daytime",
+        "Daytime bonus.");
+
+    public static AbilityBehaviour Nighttime() => new AbilityBehaviour(
+        "Nighttime",
+        "Nighttime bonus.");
 }

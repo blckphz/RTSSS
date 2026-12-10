@@ -111,8 +111,9 @@ Under each ability that has any, the info panel shows a **[Behaviour]** link. Ho
 | Bounce | Chain Lightning | Bounces, bounce detection range |
 | Explosive | Bomb Attack | Blast radius, damage falloff, centre/edge damage, knockback |
 | Stun | Bomb Attack, once the stun legendary is picked up | Stun chance, duration |
-| Pierce | Arrow Attack (more than 1 target) | Targets it can hit |
+| Pierce | Every Arrow Attack (also at 0) | Targets it passes through (Max Targets - 1, plus the `pierce` stat) |
 | Grounded | Any ability with Ground Type = Grounded | Description only |
+| Daytime / Nighttime | Every ability of a unit whose AttackUnit has Day Night Type = Day / Night and a non-zero bonus | Damage and Movement bonus, and whether it is active right now |
 
 Add one to your own ability:
 
@@ -120,7 +121,7 @@ Add one to your own ability:
 public override void AddBehaviours(List<AbilityBehaviour> behaviours, AttackUnit user)
 {
     base.AddBehaviours(behaviours, user);   // keeps Grounded
-    behaviours.Add(AbilityBehaviour.Pierce().AddStat("Hits up to", "3 targets"));
+    behaviours.Add(AbilityBehaviour.Pierce().AddStat("Pierces", "2 targets"));
 }
 ```
 
