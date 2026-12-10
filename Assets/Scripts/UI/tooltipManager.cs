@@ -632,9 +632,12 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // Name, description, numbers and run stats of an upgrade
-    // (see UpgradeSO.BuildTooltip).
-    public void ShowUpgradeTooltip(UpgradeSO upgrade)
+    // Name, numbers and run stats of an upgrade, such as tiles
+    // jumped or HP healed (see UpgradeSO.BuildTooltip). Used by the
+    // collected upgrade icons in the top-left corner.
+    public void ShowUpgradeTooltip(
+        UpgradeSO upgrade,
+        bool includeDescription = false)
     {
         if (tooltipText == null || upgrade == null)
             return;
@@ -645,7 +648,7 @@ public class tooltipManager : MonoBehaviour
         HideSecondTooltip();
         ShowTooltipObject();
 
-        tooltipText.text = upgrade.BuildTooltip();
+        tooltipText.text = upgrade.BuildTooltip(includeDescription);
 
         PrepareTooltip();
     }

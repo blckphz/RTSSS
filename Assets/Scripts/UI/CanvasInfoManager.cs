@@ -1099,7 +1099,14 @@ public class CanvasInfoManager : MonoBehaviour
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
         {
-            HideAllTooltips();
+            // Only close what the info panel opened, so tooltips of
+            // other UI (the collected upgrade icons) stay open.
+            if (lastLinkIndex != -1)
+            {
+                lastLinkIndex = -1;
+                HideAllTooltips();
+            }
+
             return;
         }
 

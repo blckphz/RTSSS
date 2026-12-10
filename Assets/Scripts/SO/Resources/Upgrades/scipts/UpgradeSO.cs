@@ -52,7 +52,7 @@ public abstract class UpgradeSO : ScriptableObject
     // and what it has done this run, see RunStats).
     // ============================================================
 
-    public string BuildTooltip()
+    public string BuildTooltip(bool includeDescription = true)
     {
         StringBuilder builder = new StringBuilder();
 
@@ -62,7 +62,8 @@ public abstract class UpgradeSO : ScriptableObject
 
         builder.AppendLine($"<b>{title}</b>");
 
-        if (!string.IsNullOrWhiteSpace(Description))
+        if (includeDescription &&
+            !string.IsNullOrWhiteSpace(Description))
         {
             builder.AppendLine();
             builder.AppendLine(Description.Trim());

@@ -21,6 +21,8 @@ public class PerkUI : MonoBehaviour
         if (updateManager == null)
             updateManager = UpdateManager.Instance;
 
+        FindTooltip();
+
         // Add hover handlers to all perk images
         for (int i = 0; i < perkImages.Length; i++)
         {
@@ -67,11 +69,19 @@ public class PerkUI : MonoBehaviour
 
         UpgradeSO perk = displayedPerks[index];
 
+        FindTooltip();
+
         if (perk == null || tooltip == null)
             return;
 
-        // Name, description, its numbers and what it did this run.
+        // Name and what it did this run (tiles jumped, HP healed...).
         tooltip.ShowUpgradeTooltip(perk);
+    }
+
+    private void FindTooltip()
+    {
+        if (tooltip == null)
+            tooltip = FindFirstObjectByType<tooltipManager>();
     }
 
     // =========================================================
