@@ -392,22 +392,24 @@ public class BombAttack : AbilitySO
                 explosive.AddStat("Knockback", "Yes");
             }
 
-            if (userData.HasBombStunUpgrade())
-            {
-                float stunChance = Mathf.Clamp01(
-                    userData.GetBombStunChance() +
-                    userData.GetBonusBombStunChance());
-
-                int stunRounds = Mathf.Max(1, userData.GetBombStunDuration());
-
-                explosive.AddStat(
-                    "Stun",
-                    $"{stunChance * 100f:0}% for {stunRounds} " +
-                    (stunRounds == 1 ? "round" : "rounds"));
-            }
         }
 
         behaviours.Add(explosive);
+
+        // The bomb's stun legendary adds a behaviour of its own.
+        if (userData != null && userData.HasBombStunUpgrade())
+        {
+            float stunChance = Mathf.Clamp01(
+                userData.GetBombStunChance() +
+                userData.GetBonusBombStunChance());
+
+            int stunRounds = Mathf.Max(1, userData.GetBombStunDuration());
+
+            behaviours.Add(AbilityBehaviour.Stun()
+                .AddStat("Chance", $"{stunChance * 100f:0}%")
+                .AddStat("Duration",
+                    $"{stunRounds} {(stunRounds == 1 ? "round" : "rounds")}"));
+        }
     }
 
     public override bool TryGetImpactPreview(

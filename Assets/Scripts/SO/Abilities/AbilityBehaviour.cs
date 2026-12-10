@@ -72,6 +72,10 @@ public class AbilityBehaviour
         "Pierce",
         "Passes through targets and keeps going.");
 
+    public static AbilityBehaviour Stun() => new AbilityBehaviour(
+        "Stun",
+        "Enemies hit may be stunned and skip their turn.");
+
     public static AbilityBehaviour Grounded() => new AbilityBehaviour(
         "Grounded",
         "Only hits units on the ground.");

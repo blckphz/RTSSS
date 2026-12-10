@@ -109,7 +109,8 @@ Under each ability that has any, the info panel shows a **[Behaviour]** link. Ho
 | Keyword | Comes from | Shows |
 |---|---|---|
 | Bounce | Chain Lightning | Bounces, bounce detection range |
-| Explosive | Bomb Attack | Blast radius, damage falloff, centre/edge damage, knockback, stun |
+| Explosive | Bomb Attack | Blast radius, damage falloff, centre/edge damage, knockback |
+| Stun | Bomb Attack, once the stun legendary is picked up | Stun chance, duration |
 | Pierce | Arrow Attack (more than 1 target) | Targets it can hit |
 | Grounded | Any ability with Ground Type = Grounded | Description only |
 
