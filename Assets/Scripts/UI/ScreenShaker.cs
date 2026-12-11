@@ -142,13 +142,7 @@ public class ScreenShaker : MonoBehaviour
                 }
             }
 
-            Debug.Log(
-                $"<color=orange>[SCREEN SHAKE]</color>\n" +
-                $"Called from: {callerInfo}\n" +
-                $"Intensity: {intensity}\n" +
-                $"Duration: {duration}",
-                this
-            );
+           
 
 
 

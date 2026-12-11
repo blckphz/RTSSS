@@ -16,6 +16,7 @@ MonoBehaviour:
   abilityIcon: {fileID: 0}
   description: A Volley of Pointy Arrows
   damageType: 0
+  attackType: 0
   launchSFX: {fileID: 8300000, guid: 0c0a3ae009fb6d847be6f70ddf8b76c3, type: 3}
   abilitySlot: 0
   timeRestriction: 0
@@ -25,7 +26,7 @@ MonoBehaviour:
   criticalChance: 0
   criticalDamageBonus: 100
   canAttackWithThisAfterMove: 1
-  usesPerTurn: 3
+  usesPerTurn: 2
   useDuration: 0.25
   enableScreenShake: 1
   screenShakeIntensity: 1.5

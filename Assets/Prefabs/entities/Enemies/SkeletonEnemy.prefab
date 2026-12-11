@@ -1060,7 +1060,7 @@ MonoBehaviour:
   visualFadeSpeed: 8
   useRemovalShake: 1
   shakeDuration: 0.18
-  shakeStrength: 0.06
+  shakeStrength: 0.1
 --- !u!114 &2612891779020290513
 MonoBehaviour:
   m_ObjectHideFlags: 0

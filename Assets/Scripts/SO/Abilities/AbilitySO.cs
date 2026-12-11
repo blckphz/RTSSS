@@ -16,6 +16,12 @@ public abstract class AbilitySO : ScriptableObject
         Circle
     }
 
+    public enum AttackType
+    {
+       Melee,
+       Ranged
+    }
+
     public enum Grounded
     {
         Normal,
@@ -60,6 +66,8 @@ public abstract class AbilitySO : ScriptableObject
     [SerializeField] private string description;
 
     [SerializeField] private DamageType damageType;
+
+    [SerializeField] private AttackType attackType;
 
     [Tooltip("Played once when the ability is used. Leave empty for no sound.")]
     public AudioClip launchSFX;
@@ -123,6 +131,8 @@ public abstract class AbilitySO : ScriptableObject
     public AudioClip GetLaunchSFX() => launchSFX;
 
     public DamageType GetDamageType() => damageType;
+
+    public AttackType GetAttackType() => attackType;
 
     public Grounded GetGroundType() => groundtype;
 
@@ -856,6 +866,7 @@ public abstract class AbilitySO : ScriptableObject
 
         return fallback;
     }
+
 
     // ============================================================
     // HITBOX

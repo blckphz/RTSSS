@@ -18,15 +18,13 @@ MonoBehaviour:
   prefabToSpawn: {fileID: 2871373498883412824, guid: 19609389b5d1dd34ab85a61ed83be898, type: 3}
   team: 0
   isPlayerCharacter: 0
-  maxHealth: 100
+  maxHealth: 70
   moveRange: 0
   canwalkdiagonally: 0
   unitType: 0
   enemyFootprintSize: 1
   abilities:
   - {fileID: 11400000, guid: 109a7efc67cd25c4b988c419c6fe8957, type: 2}
-  - {fileID: 11400000, guid: 10a3d323965d847439150b2decd37e21, type: 2}
-  - {fileID: 11400000, guid: c0f3ea55d3ad404428c1a2f0ad8a73ef, type: 2}
   passives: []
   RangedAttacker: 1
   upgrades: []

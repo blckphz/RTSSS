@@ -571,6 +571,16 @@ public class FrontAttack : AbilitySO
 
         targetHealth.TakeDamage(finalDamage, GetDamageType(), user);
 
+        // Charged turret melee defense.
+        if (GetAttackType() == AttackType.Melee)
+        {
+            turretbehav turret =
+                FindComponent<turretbehav>(target);
+
+            if (turret != null)
+                turret.TryStunAttacker(user);
+        }
+
         DebugLog($"Damaged {target.name} for {finalDamage}.");
 
         return true;

@@ -289,6 +289,8 @@ MonoBehaviour:
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
   enableDamageSound: 1
+  damageSoundClip: {fileID: 0}
+  damageSoundVolume: 1
   enableHealSound: 1
   damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}
   damageNumberParent: {fileID: 0}
@@ -298,6 +300,7 @@ MonoBehaviour:
   healNumberOffset: {x: 0, y: 1, z: 0}
   queueDamageFlashes: 1
   minimumFlashInterval: 0.03
+  logDamage: 0
 --- !u!114 &2962307517264305167
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -660,6 +663,9 @@ MonoBehaviour:
   chargedMaxTargetsBonus: 1
   chargeParticles: {fileID: 2333792866361693120}
   chainLightningUnlocked: 0
+  meleeStunChance: 25
+  meleeStunDuration: 1
+  meleeStunEffect: {fileID: 11400000, guid: 844e730ef4db963469d1d0d03c40d069, type: 2}
 --- !u!114 &4280312390177596600
 MonoBehaviour:
   m_ObjectHideFlags: 0

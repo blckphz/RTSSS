@@ -1,15 +1,8 @@
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Holds the status effects on one unit and runs them.
-//
-// It is added to a unit the first time an effect is applied, so prefabs
-// do not need it. Use the static methods:
-//
-//     StatusEffectManager.Apply(target, effect, duration, user);
-//     StatusEffectManager.Has(target, effect);
-//     StatusEffectManager.Remove(target, effect);
 [DisallowMultipleComponent]
 public class StatusEffectManager : MonoBehaviour,
     IRoundStartListener,
@@ -22,20 +15,31 @@ public class StatusEffectManager : MonoBehaviour,
         public int remainingTurns;
         public int stacks;
         public GameObject source;
-
-        // Set when the effect is applied during the enemy turn, so
-        // that turn does not already use up one turn of duration.
         public bool skipNextCountdown;
     }
 
-    // Raised when a unit gains, refreshes or loses an effect.
     public static event Action<AttackUnit> OnEffectsChanged;
 
     private static RoundManager roundManager;
 
-    private readonly List<ActiveEffect> active = new List<ActiveEffect>();
+    // Assign the Stun asset here through SetStunEffect.
+    private static StunEffect stunEffect;
+
+    private readonly List<ActiveEffect> active =
+        new List<ActiveEffect>();
 
     private AttackUnit owner;
+
+
+    // ============================================================
+    // STUN ASSET
+    // ============================================================
+
+    public static void SetStunEffect(StunEffect effect)
+    {
+        stunEffect = effect;
+    }
+
 
     // ============================================================
     // LOOKUP
@@ -46,7 +50,8 @@ public class StatusEffectManager : MonoBehaviour,
         if (target == null)
             return null;
 
-        AttackUnit unit = target.GetComponent<AttackUnit>();
+        AttackUnit unit =
+            target.GetComponent<AttackUnit>();
 
         if (unit == null)
             unit = target.GetComponentInParent<AttackUnit>();
@@ -57,10 +62,12 @@ public class StatusEffectManager : MonoBehaviour,
         return unit;
     }
 
+
     private static StatusEffectManager Find(AttackUnit unit)
     {
         return unit != null ? unit.StatusEffects : null;
     }
+
 
     private static StatusEffectManager GetOrAdd(AttackUnit unit)
     {
@@ -74,7 +81,10 @@ public class StatusEffectManager : MonoBehaviour,
             unit.GetComponent<StatusEffectManager>();
 
         if (manager == null)
-            manager = unit.gameObject.AddComponent<StatusEffectManager>();
+        {
+            manager =
+                unit.gameObject.AddComponent<StatusEffectManager>();
+        }
 
         manager.owner = unit;
         unit.StatusEffects = manager;
@@ -82,9 +92,9 @@ public class StatusEffectManager : MonoBehaviour,
         return manager;
     }
 
+
     private void Awake()
     {
-        // Covers a manager placed on a prefab by hand.
         if (owner == null)
             owner = GetComponent<AttackUnit>();
 
@@ -92,8 +102,12 @@ public class StatusEffectManager : MonoBehaviour,
             owner.StatusEffects = this;
     }
 
+
     private ActiveEffect FindActive(StatusEffectSO effect)
     {
+        if (effect == null)
+            return null;
+
         for (int i = 0; i < active.Count; i++)
         {
             if (active[i].effect == effect)
@@ -103,11 +117,11 @@ public class StatusEffectManager : MonoBehaviour,
         return null;
     }
 
+
     // ============================================================
-    // APPLY / REMOVE
+    // APPLY
     // ============================================================
 
-    // duration 0 or less uses the effect's own default duration.
     public static bool Apply(
         GameObject target,
         StatusEffectSO effect,
@@ -122,35 +136,49 @@ public class StatusEffectManager : MonoBehaviour,
         if (unit == null || unit.IsDead())
             return false;
 
-        StatusEffectManager manager = GetOrAdd(unit);
+        StatusEffectManager manager =
+            GetOrAdd(unit);
 
         if (manager == null)
             return false;
 
-        manager.ApplyInternal(effect, duration, source);
+        manager.ApplyInternal(
+            effect,
+            duration,
+            source
+        );
 
         return true;
     }
+
 
     private void ApplyInternal(
         StatusEffectSO effect,
         int duration,
         GameObject source)
     {
-        int turns = duration > 0 ? duration : effect.GetDefaultDuration();
+        int turns =
+            duration > 0
+                ? duration
+                : effect.GetDefaultDuration();
 
         if (roundManager == null)
-            roundManager = FindFirstObjectByType<RoundManager>();
+        {
+            roundManager =
+                FindFirstObjectByType<RoundManager>();
+        }
 
         bool duringEnemyTurn =
-            roundManager != null && roundManager.IsEnemyTurn();
+            roundManager != null &&
+            roundManager.IsEnemyTurn();
 
-        ActiveEffect existing = FindActive(effect);
+        ActiveEffect existing =
+            FindActive(effect);
 
         if (existing != null)
         {
             if (effect.GetStackingMode() ==
-                    StatusEffectSO.StackingMode.AddStacks)
+                StatusEffectSO.StackingMode.AddStacks)
             {
                 existing.stacks = Mathf.Min(
                     existing.stacks + 1,
@@ -161,7 +189,8 @@ public class StatusEffectManager : MonoBehaviour,
             existing.remainingTurns =
                 Mathf.Max(existing.remainingTurns, turns);
 
-            existing.skipNextCountdown = duringEnemyTurn;
+            existing.skipNextCountdown =
+                duringEnemyTurn;
 
             if (source != null)
                 existing.source = source;
@@ -183,12 +212,22 @@ public class StatusEffectManager : MonoBehaviour,
         OnEffectsChanged?.Invoke(owner);
     }
 
-    public static bool Remove(GameObject target, StatusEffectSO effect)
-    {
-        StatusEffectManager manager = Find(ResolveUnit(target));
 
-        return manager != null && manager.RemoveInternal(effect);
+    // ============================================================
+    // REMOVE
+    // ============================================================
+
+    public static bool Remove(
+        GameObject target,
+        StatusEffectSO effect)
+    {
+        StatusEffectManager manager =
+            Find(ResolveUnit(target));
+
+        return manager != null &&
+               manager.RemoveInternal(effect);
     }
+
 
     private bool RemoveInternal(StatusEffectSO effect)
     {
@@ -198,25 +237,37 @@ public class StatusEffectManager : MonoBehaviour,
                 continue;
 
             active.RemoveAt(i);
+
             effect.OnRemoved(owner);
 
             OnEffectsChanged?.Invoke(owner);
+
+            NotifyConditionRemoval();
+
             return true;
         }
 
         return false;
     }
 
+
     public static void RemoveAll(GameObject target)
     {
-        StatusEffectManager manager = Find(ResolveUnit(target));
+        StatusEffectManager manager =
+            Find(ResolveUnit(target));
 
         if (manager == null)
             return;
 
+        bool removedStun = false;
+
         for (int i = manager.active.Count - 1; i >= 0; i--)
         {
-            StatusEffectSO effect = manager.active[i].effect;
+            StatusEffectSO effect =
+                manager.active[i].effect;
+
+            if (effect == stunEffect)
+                removedStun = true;
 
             manager.active.RemoveAt(i);
 
@@ -225,28 +276,174 @@ public class StatusEffectManager : MonoBehaviour,
         }
 
         OnEffectsChanged?.Invoke(manager.owner);
+
+        if (removedStun)
+            manager.NotifyConditionRemoval();
     }
+
+
+    // ============================================================
+    // CONDITION REMOVAL
+    // ============================================================
+
+    private void NotifyConditionRemoval()
+    {
+        if (owner == null)
+            return;
+
+        ConditionManager condition =
+            owner.GetComponent<ConditionManager>();
+
+        if (condition != null)
+            condition.TriggerRemovalShake();
+    }
+
 
     // ============================================================
     // QUERIES
     // ============================================================
 
-    public static bool Has(GameObject target, StatusEffectSO effect)
+    public static bool Has(
+        GameObject target,
+        StatusEffectSO effect)
     {
         return GetStacks(target, effect) > 0;
     }
 
-    public static int GetStacks(GameObject target, StatusEffectSO effect)
+
+    public static int GetStacks(
+        GameObject target,
+        StatusEffectSO effect)
     {
-        StatusEffectManager manager = Find(ResolveUnit(target));
+        StatusEffectManager manager =
+            Find(ResolveUnit(target));
 
         if (manager == null)
             return 0;
 
-        ActiveEffect found = manager.FindActive(effect);
+        ActiveEffect found =
+            manager.FindActive(effect);
 
         return found != null ? found.stacks : 0;
     }
+
+
+    public static int GetRemainingDuration(
+        GameObject target,
+        StatusEffectSO effect)
+    {
+        StatusEffectManager manager =
+            Find(ResolveUnit(target));
+
+        if (manager == null)
+            return 0;
+
+        ActiveEffect entry =
+            manager.FindActive(effect);
+
+        return entry != null
+            ? entry.remainingTurns
+            : 0;
+    }
+
+
+    // ============================================================
+    // STUN COMPATIBILITY
+    // ============================================================
+
+    public static bool ApplyStun(
+        GameObject target,
+        int duration)
+    {
+        if (stunEffect == null)
+        {
+            Debug.LogError(
+                "[StatusEffectManager] StunEffect has not been assigned."
+            );
+
+            return false;
+        }
+
+        return Apply(target, stunEffect, duration);
+    }
+
+
+    public static bool ApplyStun(
+        AttackUnit target,
+        int duration)
+    {
+        return target != null &&
+               ApplyStun(target.gameObject, duration);
+    }
+
+
+    public static bool IsStunned(GameObject target)
+    {
+        return stunEffect != null &&
+               Has(target, stunEffect);
+    }
+
+
+    public static bool IsStunned(AttackUnit target)
+    {
+        return target != null &&
+               IsStunned(target.gameObject);
+    }
+
+
+    public static int GetStunRemaining(GameObject target)
+    {
+        return stunEffect != null
+            ? GetRemainingDuration(target, stunEffect)
+            : 0;
+    }
+
+
+    public static int GetStunRemaining(AttackUnit target)
+    {
+        return target != null
+            ? GetStunRemaining(target.gameObject)
+            : 0;
+    }
+
+
+    public static void ClearStun(GameObject target)
+    {
+        if (stunEffect != null)
+            Remove(target, stunEffect);
+    }
+
+
+    public static void ClearStun(AttackUnit target)
+    {
+        if (target != null)
+            ClearStun(target.gameObject);
+    }
+
+
+    public static bool ConsumeStunTurn(GameObject target)
+    {
+        // Compatibility only.
+        // Duration is now automatically consumed by OnRoundEnd.
+        Debug.LogWarning(
+            "[StatusEffectManager] ConsumeStunTurn is deprecated. " +
+            "Stun duration is handled automatically."
+        );
+
+        return IsStunned(target);
+    }
+
+
+    public static bool ConsumeStunTurn(AttackUnit target)
+    {
+        return target != null &&
+               ConsumeStunTurn(target.gameObject);
+    }
+
+
+    // ============================================================
+    // ACTING / MOVEMENT / VISIBILITY
+    // ============================================================
 
     public static bool PreventsActing(AttackUnit unit)
     {
@@ -264,6 +461,7 @@ public class StatusEffectManager : MonoBehaviour,
         return false;
     }
 
+
     public static bool PreventsMoving(AttackUnit unit)
     {
         StatusEffectManager manager = Find(unit);
@@ -280,6 +478,7 @@ public class StatusEffectManager : MonoBehaviour,
         return false;
     }
 
+
     public static bool HidesUnit(AttackUnit unit)
     {
         StatusEffectManager manager = Find(unit);
@@ -295,6 +494,11 @@ public class StatusEffectManager : MonoBehaviour,
 
         return false;
     }
+
+
+    // ============================================================
+    // STAT BONUSES
+    // ============================================================
 
     public static float GetStatBonus(
         AttackUnit unit,
@@ -322,18 +526,23 @@ public class StatusEffectManager : MonoBehaviour,
         return total;
     }
 
+
+    // ============================================================
+    // ACTIVE EFFECTS
+    // ============================================================
+
     public IReadOnlyList<ActiveEffect> GetActiveEffects()
     {
         return active;
     }
 
-    // Adds one line per effect, in the format the unit info panel
-    // already uses for conditions: "Name (turns)".
+
     public static void AppendConditionLabels(
         GameObject target,
         List<string> labels)
     {
-        StatusEffectManager manager = Find(ResolveUnit(target));
+        StatusEffectManager manager =
+            Find(ResolveUnit(target));
 
         if (manager == null || labels == null)
             return;
@@ -342,7 +551,10 @@ public class StatusEffectManager : MonoBehaviour,
         {
             ActiveEffect entry = manager.active[i];
 
-            string stacks = entry.stacks > 1 ? $" x{entry.stacks}" : "";
+            string stacks =
+                entry.stacks > 1
+                    ? $" x{entry.stacks}"
+                    : "";
 
             labels.Add(
                 $"{entry.effect.GetEffectName()}{stacks} " +
@@ -351,13 +563,13 @@ public class StatusEffectManager : MonoBehaviour,
         }
     }
 
+
     // ============================================================
-    // ROUND HOOKS
+    // ROUND START
     // ============================================================
 
     public void OnRoundStart()
     {
-        // Backwards: an effect can kill the unit or remove itself.
         for (int i = active.Count - 1; i >= 0; i--)
         {
             if (i >= active.Count)
@@ -365,13 +577,26 @@ public class StatusEffectManager : MonoBehaviour,
 
             ActiveEffect entry = active[i];
 
-            entry.effect.OnRoundStart(owner, entry.stacks, entry.source);
+            if (entry.effect == null)
+                continue;
+
+            entry.effect.OnRoundStart(
+                owner,
+                entry.stacks,
+                entry.source
+            );
         }
     }
+
+
+    // ============================================================
+    // ROUND END
+    // ============================================================
 
     public void OnRoundEnd()
     {
         bool changed = false;
+        bool removedStun = false;
 
         for (int i = active.Count - 1; i >= 0; i--)
         {
@@ -389,13 +614,26 @@ public class StatusEffectManager : MonoBehaviour,
             if (entry.remainingTurns > 0)
                 continue;
 
+            if (entry.effect == stunEffect)
+                removedStun = true;
+
             active.RemoveAt(i);
-            entry.effect.OnRemoved(owner);
+
+            if (entry.effect != null)
+                entry.effect.OnRemoved(owner);
         }
 
         if (changed)
             OnEffectsChanged?.Invoke(owner);
+
+        if (removedStun)
+            NotifyConditionRemoval();
     }
+
+
+    // ============================================================
+    // INCOMING DAMAGE
+    // ============================================================
 
     public int ModifyIncomingDamage(
         int damage,

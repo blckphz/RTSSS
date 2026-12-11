@@ -1,3 +1,4 @@
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -42,7 +43,6 @@ public class CanvasInfoManager : MonoBehaviour
     [Tooltip("Colour of the [Behaviour] link under an ability.")]
     [SerializeField] private Color behaviourColor = new Color(0.62f, 0.83f, 1f);
 
-    // The behaviours of each ability on screen, by ability index.
     private readonly Dictionary<int, List<AbilityBehaviour>> displayedBehaviours =
         new Dictionary<int, List<AbilityBehaviour>>();
 
@@ -131,10 +131,10 @@ public class CanvasInfoManager : MonoBehaviour
     private Graphic backgroundPulseGraphic;
 
     private string lastRenderedText;
+    private string lastConditionSnapshot = "";
 
     private AttackUnit cachedLobsterUnit;
     private BossLobsterBrain cachedLobsterBrain;
-
 
     private AttackUnit cachedMovementOwner;
     private UnitMoveBrain cachedMovementBrain;
@@ -178,6 +178,7 @@ public class CanvasInfoManager : MonoBehaviour
     {
         AttackUnit.OnAbilityUsed += HandleAbilityUsed;
         UnitMoveBrain.OnMovementActionsChanged += HandleMovementActionsChanged;
+        StatusEffectManager.OnEffectsChanged += HandleStatusEffectsChanged;
 
         if (abilityActions == null || abilityCallbacks == null)
             return;
@@ -190,6 +191,7 @@ public class CanvasInfoManager : MonoBehaviour
     {
         AttackUnit.OnAbilityUsed -= HandleAbilityUsed;
         UnitMoveBrain.OnMovementActionsChanged -= HandleMovementActionsChanged;
+        StatusEffectManager.OnEffectsChanged -= HandleStatusEffectsChanged;
 
         if (abilityActions != null && abilityCallbacks != null)
         {
@@ -203,8 +205,6 @@ public class CanvasInfoManager : MonoBehaviour
 
     private void Update()
     {
-
-
         CheckAbilityHover();
         AnimateBackgroundPulse();
 
@@ -217,6 +217,7 @@ public class CanvasInfoManager : MonoBehaviour
             lastStealthState = false;
             cachedMovementOwner = null;
             cachedMovementBrain = null;
+            lastConditionSnapshot = "";
 
             if (activeUnit != null)
             {
@@ -233,6 +234,8 @@ public class CanvasInfoManager : MonoBehaviour
 
         CheckStealthDisplay();
         CheckWaterDisplay();
+
+        CheckConditionChanges();
 
         if (selectedAbility != null &&
             !selectedAbility.CanUseDuringCurrentTime())
@@ -568,7 +571,6 @@ public class CanvasInfoManager : MonoBehaviour
             };
         }
 
-
         string movementText = string.Empty;
 
         if (showMovementActions && activeUnit != null)
@@ -580,7 +582,6 @@ public class CanvasInfoManager : MonoBehaviour
                 int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
                 int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
 
-                // Hide movement counter whenever total is 0.
                 if (total > 0)
                 {
                     movementText =
@@ -592,11 +593,7 @@ public class CanvasInfoManager : MonoBehaviour
         textBuilder.AppendLine(
             $"<link=\"character_name\"><size=120%><color={teamColor}><b>{character.characterName}</b></color></size></link>{movementText}");
 
-        if (IsStunned(activeUnit))
-        {
-            textBuilder.AppendLine(
-                $"<color=#{ColorUtility.ToHtmlStringRGB(stunColor)}><b>({stunText})</b></color>");
-        }
+     
 
         if (IsStealthed(activeUnit))
         {
@@ -674,8 +671,9 @@ public class CanvasInfoManager : MonoBehaviour
                         activeUnit != null ? activeUnit.gameObject : null);
 
                     textBuilder.AppendLine(
-                        $"<link=\"damage_{i}\">Damage: {damage}</link> | Range: {range} | " +
-                        $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
+                 $"<link=\"damage_{i}\">Damage: {damage}</link> | " +
+                 $"<link=\"range_{i}\">Range: {range}</link> | " +
+                 $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
                 }
 
                 AppendSpecialAbilityInfo(ability, activeUnit);
@@ -709,11 +707,92 @@ public class CanvasInfoManager : MonoBehaviour
         if (!hasAvailableAbilities)
             textBuilder.Append("<b>No Available Abilities</b>\n");
 
-        AppendConditions(activeUnit);
-        AppendLobsterWaterStatus(activeUnit);
 
         UpdateInfoText();
         UpdateCharacterIcon();
+
+        lastConditionSnapshot = BuildConditionSnapshot(activeUnit);
+    }
+
+    // ---------------------------------------------------------
+    // CONDITION REFRESH
+    // ---------------------------------------------------------
+
+    private void HandleStatusEffectsChanged(AttackUnit changedUnit)
+    {
+        if (changedUnit == null ||
+            changedUnit != UIManager.CurrentSelection?.GetAttackUnit())
+            return;
+
+        bool conditionsTooltipWasOpen =
+            tooltipManager != null &&
+            tooltipManager.IsShowingConditionsTooltip();
+
+        CharacterSO character = changedUnit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
+
+        if (conditionsTooltipWasOpen)
+            RefreshOpenConditionsTooltip(changedUnit);
+    }
+
+    private void CheckConditionChanges()
+    {
+        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+
+        if (unit == null ||
+            unit != displayedAttackUnit ||
+            displayedCharacter == null)
+            return;
+
+        string currentSnapshot = BuildConditionSnapshot(unit);
+
+        if (currentSnapshot == lastConditionSnapshot)
+            return;
+
+        bool conditionsTooltipWasOpen =
+            tooltipManager != null &&
+            tooltipManager.IsShowingConditionsTooltip();
+
+        // Refresh the character UI when conditions are added, changed,
+        // or expire.
+        CharacterSO character = unit.GetCharacterData();
+
+        if (character != null)
+            RefreshCharacter(character);
+
+        // Also refresh the open tooltip so expired conditions disappear.
+        if (conditionsTooltipWasOpen)
+            RefreshOpenConditionsTooltip(unit);
+    }
+
+    private void RefreshOpenConditionsTooltip(AttackUnit unit)
+    {
+        if (unit == null || tooltipManager == null)
+            return;
+
+        List<StatusEffectManager.ActiveEffect> effects =
+            CollectStatusEffects(unit);
+
+        List<string> otherConditions =
+            CollectPullerConditions(unit);
+
+        tooltipManager.ShowConditionsTooltip(effects, otherConditions);
+        tooltipManager.SetTooltip1MovementFrozen(true);
+    }
+
+    private string BuildConditionSnapshot(AttackUnit unit)
+    {
+        if (unit == null)
+            return "";
+
+        List<string> conditions = CollectConditions(unit);
+
+        if (conditions == null || conditions.Count == 0)
+            return "";
+
+        return string.Join("\u001f", conditions);
     }
 
     // ---------------------------------------------------------
@@ -799,17 +878,12 @@ public class CanvasInfoManager : MonoBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(infoText.rectTransform);
     }
 
-    // Each ability writes its own extra lines (bounces, blast radius,
-    // penetration, ...). See AbilitySO.AppendTooltipLines.
     private void AppendSpecialAbilityInfo(AbilitySO ability, AttackUnit activeUnit)
     {
         if (ability != null)
             ability.AppendTooltipLines(textBuilder, activeUnit);
     }
 
-    // A "[Behaviour]" link under the ability. Hovering it lists the
-    // behaviour names in Tooltip 1 (like PERKS); hovering a name shows
-    // what it does and its numbers in Tooltip 2.
     private void AppendBehaviours(AbilitySO ability, AttackUnit activeUnit, int abilityIndex)
     {
         if (ability == null)
@@ -830,14 +904,21 @@ public class CanvasInfoManager : MonoBehaviour
             $"<link=\"behaviours_{abilityIndex}\"><color=#{color}><u><b>[Behaviour]</b></u></color></link>");
     }
 
-    // Conditions from the unit's own component plus its status effects.
+    // ---------------------------------------------------------
+    // CONDITION COLLECTION
+    // ---------------------------------------------------------
+
     private List<string> CollectConditions(AttackUnit unit)
     {
-        // Every component on the unit can add its own lines.
+        if (unit == null)
+            return null;
+
+        List<string> combined = new List<string>();
+        HashSet<string> uniqueConditions =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         IconditionsPuller[] pullers =
             unit.GetComponents<IconditionsPuller>();
-
-        List<string> conditions = null;
 
         for (int i = 0; i < pullers.Length; i++)
         {
@@ -846,22 +927,119 @@ public class CanvasInfoManager : MonoBehaviour
             if (lines == null)
                 continue;
 
-            if (conditions == null)
-                conditions = new List<string>();
+            for (int j = 0; j < lines.Count; j++)
+            {
+                string line = lines[j];
 
-            conditions.AddRange(lines);
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                if (uniqueConditions.Add(line))
+                    combined.Add(line);
+            }
         }
 
-        if (unit.StatusEffects == null)
-            return conditions;
+        if (unit.StatusEffects != null)
+        {
+            List<string> statusEffectLabels = new List<string>();
 
-        List<string> combined = conditions != null
-            ? new List<string>(conditions)
-            : new List<string>();
+            StatusEffectManager.AppendConditionLabels(
+                unit.gameObject,
+                statusEffectLabels);
 
-        StatusEffectManager.AppendConditionLabels(unit.gameObject, combined);
+            for (int i = 0; i < statusEffectLabels.Count; i++)
+            {
+                string line = statusEffectLabels[i];
+
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                if (uniqueConditions.Add(line))
+                    combined.Add(line);
+            }
+        }
 
         return combined;
+    }
+
+    private List<string> CollectPullerConditions(AttackUnit unit)
+    {
+        List<string> result = new List<string>();
+
+        if (unit == null)
+            return result;
+
+        HashSet<string> statusEffectLabels =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        List<string> generatedLabels = new List<string>();
+
+        StatusEffectManager.AppendConditionLabels(
+            unit.gameObject,
+            generatedLabels);
+
+        for (int i = 0; i < generatedLabels.Count; i++)
+        {
+            if (!string.IsNullOrWhiteSpace(generatedLabels[i]))
+                statusEffectLabels.Add(generatedLabels[i]);
+        }
+
+        HashSet<string> uniqueConditions =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        IconditionsPuller[] pullers =
+            unit.GetComponents<IconditionsPuller>();
+
+        for (int i = 0; i < pullers.Length; i++)
+        {
+            List<string> lines = pullers[i].GetConditions();
+
+            if (lines == null)
+                continue;
+
+            for (int j = 0; j < lines.Count; j++)
+            {
+                string line = lines[j];
+
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                if (statusEffectLabels.Contains(line))
+                    continue;
+
+                if (uniqueConditions.Add(line))
+                    result.Add(line);
+            }
+        }
+
+        return result;
+    }
+
+    private List<StatusEffectManager.ActiveEffect> CollectStatusEffects(AttackUnit unit)
+    {
+        List<StatusEffectManager.ActiveEffect> result =
+            new List<StatusEffectManager.ActiveEffect>();
+
+        if (unit == null || unit.StatusEffects == null)
+            return result;
+
+        IReadOnlyList<StatusEffectManager.ActiveEffect> effects =
+            unit.StatusEffects.GetActiveEffects();
+
+        if (effects == null)
+            return result;
+
+        for (int i = 0; i < effects.Count; i++)
+        {
+            StatusEffectManager.ActiveEffect entry = effects[i];
+
+            if (entry == null || entry.effect == null)
+                continue;
+
+            result.Add(entry);
+        }
+
+        return result;
     }
 
     private BossLobsterBrain GetLobsterBrain(AttackUnit unit)
@@ -895,20 +1073,55 @@ public class CanvasInfoManager : MonoBehaviour
     // PERKS LABEL
     // ---------------------------------------------------------
 
-    private void AppendPassiveNames(AttackUnit unit)
+private void AppendPassiveNames(AttackUnit unit)
+{
+    if (unit == null)
+        return;
+
+    bool hasPassives = false;
+    bool hasConditions = false;
+
+    if (showPassiveNames)
     {
-        if (!showPassiveNames || unit == null)
-            return;
-
         PassiveManager manager = GetPassiveManager(unit);
-        List<PassiveSO> passives = manager != null ? manager.GetPassives() : null;
+        List<PassiveSO> passives =
+            manager != null ? manager.GetPassives() : null;
 
-        if (passives == null || passives.Count == 0)
-            return;
-
-        // Plain text: no colour or underline.
-        textBuilder.AppendLine("<link=\"perks\"><b>PERKS</b></link>");
+        hasPassives = passives != null && passives.Count > 0;
     }
+
+    if (showConditions)
+    {
+        List<string> conditions = CollectConditions(unit);
+
+        if (conditions != null)
+        {
+            for (int i = 0; i < conditions.Count; i++)
+            {
+                if (!string.IsNullOrWhiteSpace(conditions[i]))
+                {
+                    hasConditions = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!hasPassives && !hasConditions)
+        return;
+
+    if (hasPassives)
+        textBuilder.Append("<link=\"perks\"><b>PERKS</b></link>");
+
+    if (hasPassives && hasConditions)
+        textBuilder.Append("  |  ");
+
+    if (hasConditions)
+        textBuilder.Append(
+            $"<link=\"conditions\"><b>{conditionsHeader.ToUpper()}</b></link>");
+
+    textBuilder.AppendLine();
+}
 
     private void AppendLobsterWaterStatus(AttackUnit unit)
     {
@@ -1008,6 +1221,10 @@ public class CanvasInfoManager : MonoBehaviour
                 StatusEffectManager.HidesUnit(unit));
     }
 
+    // ---------------------------------------------------------
+    // CONDITION LINK
+    // ---------------------------------------------------------
+
     private void AppendConditions(AttackUnit unit)
     {
         if (!showConditions || unit == null)
@@ -1022,14 +1239,11 @@ public class CanvasInfoManager : MonoBehaviour
 
         for (int i = 0; i < conditions.Count; i++)
         {
-            string condition = conditions[i];
-
-            if (string.IsNullOrEmpty(condition) ||
-                condition.IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
-                continue;
-
-            hasConditions = true;
-            break;
+            if (!string.IsNullOrWhiteSpace(conditions[i]))
+            {
+                hasConditions = true;
+                break;
+            }
         }
 
         if (!hasConditions)
@@ -1038,20 +1252,8 @@ public class CanvasInfoManager : MonoBehaviour
         string color = ColorUtility.ToHtmlStringRGB(conditionColor);
 
         textBuilder.AppendLine();
-        textBuilder.AppendLine($"<b>{conditionsHeader}</b>");
-
-        for (int i = 0; i < conditions.Count; i++)
-        {
-            string condition = conditions[i];
-
-            if (string.IsNullOrEmpty(condition) ||
-                condition.IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
-                continue;
-
-            textBuilder.AppendLine($"<color=#{color}>• {condition}</color>");
-        }
-
-        textBuilder.AppendLine();
+        textBuilder.AppendLine(
+            $"<link=\"conditions\"><color=#{color}><u><b>[Condition]</b></u></color></link>");
     }
 
     private string AddAbilityIndexToStatusLinks(string description, int index)
@@ -1099,8 +1301,6 @@ public class CanvasInfoManager : MonoBehaviour
             !infoText.gameObject.activeInHierarchy ||
             Mouse.current == null)
         {
-            // Only close what the info panel opened, so tooltips of
-            // other UI (the collected upgrade icons) stay open.
             if (lastLinkIndex != -1)
             {
                 lastLinkIndex = -1;
@@ -1117,8 +1317,6 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (linkIndex == -1)
         {
-            // Keep Tooltip 1 open ONLY when displaying the PERKS list
-            // and the mouse is physically over its background.
             if (tooltipManager != null &&
                 tooltipManager.IsPointerOverPerkListTooltip())
             {
@@ -1126,8 +1324,6 @@ public class CanvasInfoManager : MonoBehaviour
                 return;
             }
 
-            // Mouse has left the PERKS tooltip background.
-            // Hide it and allow normal hover behaviour again.
             if (lastLinkIndex != -1)
             {
                 lastLinkIndex = -1;
@@ -1145,7 +1341,6 @@ public class CanvasInfoManager : MonoBehaviour
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
-
         // MOVEMENT ACTION TOOLTIP
         if (linkId == "movement_action")
         {
@@ -1154,8 +1349,6 @@ public class CanvasInfoManager : MonoBehaviour
                 lastLinkIndex = linkIndex;
                 ClearAbilityHover();
 
-                // Close the PERKS / [Behaviour] list so the two
-                // tooltips do not overlap.
                 tooltipManager?.HideTooltip();
                 tooltipManager?.HideSecondTooltip();
 
@@ -1165,10 +1358,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-
-
-        // CHARACTER NAME - DAY/NIGHT TOOLTIP
-        // CHARACTER NAME - TEAM TOOLTIP
+        // CHARACTER NAME TOOLTIP
         if (linkId == "character_name")
         {
             if (linkIndex != lastLinkIndex)
@@ -1178,8 +1368,6 @@ public class CanvasInfoManager : MonoBehaviour
 
                 if (displayedAttackUnit != null)
                 {
-                    // Close the PERKS list first: it sits right under
-                    // the name and stayed open on top of this one.
                     tooltipManager?.HideTooltip();
                     tooltipManager?.HideSecondTooltip();
 
@@ -1195,7 +1383,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        // PERKS HEADER - SHOW PASSIVE NAMES IN TOOLTIP 1
+        // PERKS HEADER
         if (linkId == "perks")
         {
             if (linkIndex != lastLinkIndex)
@@ -1211,28 +1399,55 @@ public class CanvasInfoManager : MonoBehaviour
                     List<PassiveSO> passives =
                         manager != null ? manager.GetPassives() : null;
 
-                    // Make sure Tooltip 1 can position itself.
                     tooltipManager?.SetTooltip1MovementFrozen(false);
-
                     tooltipManager?.HideSecondTooltip();
-
-                    // Display and position Tooltip 1 first.
                     tooltipManager?.ShowPassivesTooltip(passives);
-
-                    // Freeze it only after it has been positioned.
                     tooltipManager?.SetTooltip1MovementFrozen(true);
                 }
             }
             else
             {
-                // Keep Tooltip 1 stationary while hovering PERKS.
                 tooltipManager?.SetTooltip1MovementFrozen(true);
             }
 
             return;
         }
 
-        // DAMAGE TOOLTIP - LABEL AND NUMBER
+        // CONDITIONS HEADER
+        if (linkId == "conditions")
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                if (displayedAttackUnit != null)
+                {
+                    List<StatusEffectManager.ActiveEffect> effects =
+                        CollectStatusEffects(displayedAttackUnit);
+
+                    List<string> otherConditions =
+                        CollectPullerConditions(displayedAttackUnit);
+
+                    tooltipManager?.SetTooltip1MovementFrozen(false);
+                    tooltipManager?.HideSecondTooltip();
+
+                    tooltipManager?.ShowConditionsTooltip(
+                        effects,
+                        otherConditions);
+
+                    tooltipManager?.SetTooltip1MovementFrozen(true);
+                }
+            }
+            else
+            {
+                tooltipManager?.SetTooltip1MovementFrozen(true);
+            }
+
+            return;
+        }
+
+        // DAMAGE TOOLTIP
         if (linkId.StartsWith("damage_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1263,7 +1478,39 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        // [BEHAVIOUR] - SHOW BEHAVIOUR NAMES IN TOOLTIP 1 (LIKE PERKS)
+        // RANGE / ATTACK TYPE TOOLTIP
+        if (linkId.StartsWith("range_"))
+        {
+            if (linkIndex != lastLinkIndex)
+            {
+                lastLinkIndex = linkIndex;
+                ClearAbilityHover();
+
+                if (int.TryParse(linkId.Substring(6), out int index) &&
+                    displayedCharacter != null)
+                {
+                    List<AbilitySO> abilities =
+                        displayedCharacter.GetAbilities();
+
+                    if (abilities != null &&
+                        index >= 0 &&
+                        index < abilities.Count &&
+                        abilities[index] != null)
+                    {
+                        tooltipManager?.SetTooltip1MovementFrozen(false);
+                        tooltipManager?.HideSecondTooltip();
+
+                        tooltipManager?.ShowSecondAttackTypeTooltip(
+                            abilities[index].GetAttackType());
+                    }
+                }
+            }
+
+            return;
+        }
+
+
+        // BEHAVIOUR LIST
         if (linkId.StartsWith("behaviours_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1280,11 +1527,7 @@ public class CanvasInfoManager : MonoBehaviour
                 {
                     tooltipManager?.SetTooltip1MovementFrozen(false);
                     tooltipManager?.HideSecondTooltip();
-
-                    // Display and position Tooltip 1 first.
                     tooltipManager?.ShowBehavioursTooltip(behaviours);
-
-                    // Freeze it so the mouse can move onto the names.
                     tooltipManager?.SetTooltip1MovementFrozen(true);
                 }
                 else
@@ -1300,7 +1543,7 @@ public class CanvasInfoManager : MonoBehaviour
             return;
         }
 
-        // STATUS TOOLTIP - CRIT LABEL AND NUMBER
+        // STATUS TOOLTIP
         if (linkId.StartsWith("status_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1633,6 +1876,7 @@ public class CanvasInfoManager : MonoBehaviour
     {
         tooltipManager?.HideSecondTooltip();
     }
+
     private void HideAllTooltips()
     {
         tooltipManager?.HideAllTooltips();
@@ -1692,6 +1936,7 @@ public class CanvasInfoManager : MonoBehaviour
         hasWaterState = false;
 
         lastStatusCheckedUnit = null;
+        lastConditionSnapshot = "";
 
         cachedLobsterUnit = null;
         cachedLobsterBrain = null;

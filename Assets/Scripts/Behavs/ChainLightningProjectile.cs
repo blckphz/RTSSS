@@ -28,10 +28,6 @@ public class ChainLightningProjectile : MonoBehaviour
     private float stunPercentage;
     private int stunDuration;
 
-    /*
-     * Number of charges the turret receives
-     * when the projectile reaches it.
-     */
     private int turretCharges;
 
     private int currentTargetIndex;
@@ -70,6 +66,7 @@ public class ChainLightningProjectile : MonoBehaviour
             null
         );
     }
+
 
     public void Initialize(
         GameObject user,
@@ -177,16 +174,12 @@ public class ChainLightningProjectile : MonoBehaviour
             return;
         }
 
-        // ========================================================
         // START POSITION
-        // ========================================================
 
         startPosition = transform.position;
 
 
-        // ========================================================
         // VISUAL TARGET POSITION
-        // ========================================================
 
         Transform visualTarget =
             FindTargetPoint(currentTarget);
@@ -197,18 +190,12 @@ public class ChainLightningProjectile : MonoBehaviour
         }
         else
         {
-            /*
-             * Fallback to the target root if the
-             * VisualTargetPoint does not exist.
-             */
             targetPosition =
                 currentTarget.transform.position;
         }
 
 
-        // ========================================================
         // TRAVEL TIME
-        // ========================================================
 
         float distance =
             Vector3.Distance(
@@ -245,9 +232,7 @@ public class ChainLightningProjectile : MonoBehaviour
                 continue;
 
             if (child.name == targetPointName)
-            {
                 return child;
-            }
         }
 
         return null;
@@ -276,26 +261,6 @@ public class ChainLightningProjectile : MonoBehaviour
 
         if (turret != null)
         {
-            /*
-             * The turret does not take damage.
-             *
-             * The turret does not get stunned.
-             *
-             * Instead, ALL remaining bounces are converted
-             * into charges.
-             *
-             * Example:
-             *
-             * maxJumps = 5
-             * turret is first target
-             * turretCharges = 5
-             *
-             * Result:
-             *
-             * Turret +5 charges
-             * Chain immediately ends.
-             */
-
             turret.AddChainLightningCharges(turretCharges);
 
             Destroy(gameObject);
@@ -308,8 +273,7 @@ public class ChainLightningProjectile : MonoBehaviour
         // NORMAL TARGET
         // ========================================================
 
-        // Play the launch SFX assigned to this ability's AbilitySO.
-        // AudioFXManager automatically adds randomized pitch.
+        // Play launch SFX assigned to the ability.
         if (ability != null)
         {
             AudioClip launchClip =
@@ -344,12 +308,12 @@ public class ChainLightningProjectile : MonoBehaviour
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
 
-        /*
-         * Player targets are allowed to be aimed at,
-         * but Chain Lightning does NOT damage them.
-         */
-        if (targetUnit != null && targetUnit.GetTeam() == Team.Player)
+        // Player targets cannot take Chain Lightning damage.
+        if (targetUnit != null &&
+            targetUnit.GetTeam() == Team.Player)
+        {
             return;
+        }
 
         HealthManager health =
             target.GetComponent<HealthManager>();
@@ -369,9 +333,6 @@ public class ChainLightningProjectile : MonoBehaviour
             );
         }
 
-        // Get the damage type from the original ability.
-        // If no ability was supplied by an older caller,
-        // treat the damage as Special.
         AbilitySO.DamageType damageType =
             ability != null
                 ? ability.GetDamageType()
@@ -383,8 +344,11 @@ public class ChainLightningProjectile : MonoBehaviour
             target
         );
 
-        // Send damage with its type so passive resistances can apply.
-        health.TakeDamage(finalDamage, damageType, user);
+        health.TakeDamage(
+            finalDamage,
+            damageType,
+            user
+        );
 
         if (isCritical)
         {
@@ -398,7 +362,7 @@ public class ChainLightningProjectile : MonoBehaviour
 
 
     // ============================================================
-    // STUN
+    // STUN - NEW STATUS EFFECT SYSTEM
     // ============================================================
 
     private void TryApplyStun(GameObject target)
@@ -418,9 +382,7 @@ public class ChainLightningProjectile : MonoBehaviour
         if (targetUnit == null)
             return;
 
-        /*
-         * Player targets cannot be stunned.
-         */
+        // Player targets cannot be stunned.
         if (targetUnit.GetTeam() == Team.Player)
             return;
 
@@ -429,12 +391,22 @@ public class ChainLightningProjectile : MonoBehaviour
 
         float roll = Random.Range(0f, 100f);
 
-        if (roll > stunPercentage)
+        if (roll >= stunPercentage)
             return;
 
-        ConditionManager.ApplyStun(
-            target,
-            stunDuration
-        );
+        bool applied =
+            StatusEffectManager.ApplyStun(
+                target,
+                stunDuration
+            );
+
+        if (applied)
+        {
+            Debug.Log(
+                $"[ChainLightning] {target.name} was stunned " +
+                $"for {stunDuration} turns!",
+                target
+            );
+        }
     }
 }

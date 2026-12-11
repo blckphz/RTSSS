@@ -16,6 +16,7 @@ MonoBehaviour:
   abilityIcon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
   description: 
   damageType: 0
+  attackType: 0
   launchSFX: {fileID: 8300000, guid: fd4d763e45592c647823a51d3ffe2885, type: 3}
   abilitySlot: 1
   timeRestriction: 0
@@ -38,7 +39,7 @@ MonoBehaviour:
   maxJumps: 3
   jumpDelay: 0
   maxJumpDistance: 4
-  stunPercentage: 97.5
+  stunPercentage: 84.1
   stunDuration: 1
   projectilePrefab: {fileID: 1253008432403029687, guid: 450c971267a451f40bb389db9cf5bd0e, type: 3}
   projectileSpeed: 12

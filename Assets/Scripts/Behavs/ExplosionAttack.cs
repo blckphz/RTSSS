@@ -717,10 +717,10 @@ public class ExplosionAttack : MonoBehaviour
 
                     if (Random.value < stunChance)
                     {
-                        ConditionManager.ApplyStun(
-                            target,
-                            stunDuration
-                        );
+                        StatusEffectManager.ApplyStun(
+    target,
+    stunDuration
+);
 
                         RunStats.Add(RunStats.BombStuns);
 

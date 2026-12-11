@@ -260,6 +260,11 @@ public class RadiusAttack : AbilitySO
 
             explosionAttack.SetExplosionRadius(explosionRadius);
             explosionAttack.SetExplosionDamage(damage);
+
+            // Pass the ability before Initialize.
+            // Initialize may trigger the explosion immediately.
+            explosionAttack.SetSourceAbility(this);
+
             explosionAttack.Initialize(userRoot);
 
             return true;
@@ -320,7 +325,25 @@ public class RadiusAttack : AbilitySO
                 health.TakeDamage(
                     damage,
                     AbilitySO.DamageType.Special,
-                    userRoot);
+                    userRoot
+                );
+
+                // Charged turret melee defense.
+                if (GetAttackType() == AbilitySO.AttackType.Melee)
+                {
+                    turretbehav turret =
+                        unitRoot.GetComponent<turretbehav>();
+
+                    if (turret == null)
+                        turret = unitRoot.GetComponentInParent<turretbehav>();
+
+                    if (turret == null)
+                        turret = unitRoot.GetComponentInChildren<turretbehav>(true);
+
+                    if (turret != null)
+                        turret.TryStunAttacker(userRoot);
+                }
+
                 hitSomething = true;
             }
         }

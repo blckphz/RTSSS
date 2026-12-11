@@ -1,4 +1,5 @@
 ﻿
+using System;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -60,21 +61,27 @@ public class tooltipManager : MonoBehaviour
     private bool isShowing;
     private bool isShowing2;
 
-    // Prevents Tooltip 1 from following the mouse while
-    // the pointer moves from PERKS into Tooltip 1.
     private bool freezeTooltip1Movement;
-
-    // True only while Tooltip 1 displays the passive-name list.
-    // The passive list does not need the extra dynamic Y offset.
     private bool isShowingPassiveList;
+    private bool isShowingConditionsTooltip;
 
     private float currentDynamicYOffset;
     private float currentDynamicYOffset2;
 
     private List<PassiveSO> displayedPassives = new List<PassiveSO>();
-
-    // Shown by ShowBehavioursTooltip: an ability's behaviour names.
     private List<AbilityBehaviour> displayedBehaviours = new List<AbilityBehaviour>();
+
+    // Ability currently associated with the Range link.
+    private AbilitySO displayedAbility;
+
+    private class ConditionTooltipEntry
+    {
+        public string displayName;
+        public string description;
+    }
+
+    private readonly List<ConditionTooltipEntry> displayedConditions =
+        new List<ConditionTooltipEntry>();
 
     private int lastPassiveLinkIndex = -1;
 
@@ -137,7 +144,6 @@ public class tooltipManager : MonoBehaviour
             CheckPassiveLinks();
         }
 
-        // Tooltip 2 always follows the mouse independently.
         if (isShowing2)
         {
             FollowMouse2();
@@ -161,6 +167,33 @@ public class tooltipManager : MonoBehaviour
     }
 
     // ---------------------------------------------------------
+    // DISPLAYED ABILITY
+    // ---------------------------------------------------------
+
+    public void SetDisplayedAbility(AbilitySO ability)
+    {
+        displayedAbility = ability;
+        lastPassiveLinkIndex = -1;
+
+        if (debugMode)
+        {
+            Debug.Log(
+                "[Tooltip] Displayed ability set to: " +
+                (ability != null ? ability.name : "None"),
+                this);
+        }
+    }
+
+    // ---------------------------------------------------------
+    // TOOLTIP STATE
+    // ---------------------------------------------------------
+
+    public bool IsShowingConditionsTooltip()
+    {
+        return isShowing && isShowingConditionsTooltip;
+    }
+
+    // ---------------------------------------------------------
     // TOOLTIP 1 MOVEMENT CONTROL
     // ---------------------------------------------------------
 
@@ -173,14 +206,13 @@ public class tooltipManager : MonoBehaviour
     }
 
     // ---------------------------------------------------------
-    // TOOLTIP 1: PASSIVE LIST LINK DETECTION
+    // TOOLTIP 1: LINK DETECTION
     // ---------------------------------------------------------
 
     private void CheckPassiveLinks()
     {
         if (!isShowing ||
             tooltipText == null ||
-            displayedPassives == null ||
             Mouse.current == null)
             return;
 
@@ -200,7 +232,77 @@ public class tooltipManager : MonoBehaviour
         string linkId =
             tooltipText.textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // A behaviour name: show what it does and its numbers.
+        // ATTACK TYPE: Range.
+        if (linkId == "attackType")
+        {
+            if (linkIndex == lastPassiveLinkIndex)
+                return;
+
+            lastPassiveLinkIndex = linkIndex;
+
+            if (displayedAbility != null)
+            {
+                ShowSecondAttackTypeTooltip(
+                    displayedAbility.GetAttackType());
+            }
+            else
+            {
+                ShowSecondTooltip("Unknown attack type.");
+            }
+
+            return;
+        }
+
+        // CONDITION NAME.
+        if (linkId.StartsWith("condition"))
+        {
+            if (linkIndex == lastPassiveLinkIndex)
+                return;
+
+            lastPassiveLinkIndex = linkIndex;
+
+            if (int.TryParse(
+                    linkId.Substring("condition".Length),
+                    out int conditionIndex) &&
+                conditionIndex >= 0 &&
+                conditionIndex < displayedConditions.Count)
+            {
+                ConditionTooltipEntry entry =
+                    displayedConditions[conditionIndex];
+
+                if (entry != null)
+                {
+                    StringBuilder builder = new StringBuilder();
+
+                    builder.AppendLine($"<b>{entry.displayName}</b>");
+
+                    if (!string.IsNullOrEmpty(entry.description))
+                    {
+                        builder.AppendLine();
+                        builder.AppendLine(entry.description);
+                    }
+                    else
+                    {
+                        builder.AppendLine();
+                        builder.Append("No description available.");
+                    }
+
+                    ShowSecondTooltip(builder.ToString());
+                }
+                else
+                {
+                    HideSecondTooltip();
+                }
+            }
+            else
+            {
+                HideSecondTooltip();
+            }
+
+            return;
+        }
+
+        // BEHAVIOUR NAME.
         if (linkId.StartsWith("behaviour"))
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -226,6 +328,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
+        // PASSIVE NAME.
         if (!linkId.StartsWith("passive"))
         {
             lastPassiveLinkIndex = -1;
@@ -292,13 +395,8 @@ public class tooltipManager : MonoBehaviour
     // POINTER DETECTION
     // ---------------------------------------------------------
 
-    // ---------------------------------------------------------
-    // POINTER DETECTION - PERK LIST ONLY
-    // ---------------------------------------------------------
-
     public bool IsPointerOverPerkListTooltip()
     {
-        // Never freeze for status, damage, artifact, or other tooltips.
         if (!isShowing ||
             !isShowingPassiveList ||
             tooltipObject == null ||
@@ -311,11 +409,9 @@ public class tooltipManager : MonoBehaviour
         Vector2 mousePosition = Mouse.current.position.ReadValue();
         Camera eventCamera = GetEventCamera();
 
-        // Check the first visible background.
         bool overBackground1 =
             IsPointerInsideBackground(tooltipBackground, mousePosition, eventCamera);
 
-        // Check the second visible background too, if assigned.
         bool overBackground2 =
             IsPointerInsideBackground(tooltipBackground2, mousePosition, eventCamera);
 
@@ -338,6 +434,7 @@ public class tooltipManager : MonoBehaviour
             mousePosition,
             eventCamera);
     }
+
     private Camera GetEventCamera()
     {
         if (canvas == null)
@@ -365,8 +462,7 @@ public class tooltipManager : MonoBehaviour
             string.IsNullOrEmpty(statusId))
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
         ShowTooltipObject();
@@ -424,8 +520,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null || unit == null)
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
         ShowTooltipObject();
@@ -463,8 +558,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null)
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
         ShowTooltipObject();
@@ -492,13 +586,11 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
 
         if (debugMode)
-            Debug.Log(
-                $"[Tooltip 1] Damage type: {damageType}",
-                this);
+            Debug.Log($"[Tooltip 1] Damage type: {damageType}", this);
     }
 
     // ---------------------------------------------------------
-    // TOOLTIP 1: PASSIVE NAMES ONLY
+    // TOOLTIP 1: PASSIVE NAMES
     // ---------------------------------------------------------
 
     public void ShowPassivesTooltip(List<PassiveSO> passives)
@@ -506,7 +598,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null)
             return;
 
-        // Identify this as the passive-list tooltip.
+        ResetTooltip1ListState();
         isShowingPassiveList = true;
 
         ShowTooltipObject();
@@ -515,10 +607,6 @@ public class tooltipManager : MonoBehaviour
         displayedPassives = passives != null
             ? new List<PassiveSO>(passives)
             : new List<PassiveSO>();
-
-        displayedBehaviours.Clear();
-
-        lastPassiveLinkIndex = -1;
 
         StringBuilder builder = new StringBuilder();
 
@@ -533,8 +621,6 @@ public class tooltipManager : MonoBehaviour
 
             hasPassives = true;
 
-            // No heading, colour tags or underline.
-            // The link ID is internal and has no visible formatting.
             builder.AppendLine(
                 $"<link=\"passive{i}\">{passive.GetPassiveName()}</link>");
         }
@@ -549,9 +635,6 @@ public class tooltipManager : MonoBehaviour
 
     // ---------------------------------------------------------
     // TOOLTIP 1: BEHAVIOUR NAMES
-    //
-    // Works like the passive list: hovering a name shows what it
-    // does and its numbers in Tooltip 2.
     // ---------------------------------------------------------
 
     public void ShowBehavioursTooltip(List<AbilityBehaviour> behaviours)
@@ -559,19 +642,15 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null)
             return;
 
-        // Same freeze-and-hover handling as the passive list.
+        ResetTooltip1ListState();
         isShowingPassiveList = true;
 
         ShowTooltipObject();
         HideSecondTooltip();
 
-        displayedPassives.Clear();
-
         displayedBehaviours = behaviours != null
             ? new List<AbilityBehaviour>(behaviours)
             : new List<AbilityBehaviour>();
-
-        lastPassiveLinkIndex = -1;
 
         StringBuilder builder = new StringBuilder();
 
@@ -594,14 +673,128 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // Kept for compatibility with other scripts.
+    // ---------------------------------------------------------
+    // TOOLTIP 1: CONDITIONS
+    // ---------------------------------------------------------
+
+    public void ShowConditionsTooltip(
+        List<StatusEffectManager.ActiveEffect> effects,
+        List<string> otherConditions)
+    {
+        if (tooltipText == null)
+            return;
+
+        ResetTooltip1ListState();
+
+        isShowingPassiveList = true;
+        isShowingConditionsTooltip = true;
+
+        ShowTooltipObject();
+        HideSecondTooltip();
+
+        displayedPassives.Clear();
+        displayedBehaviours.Clear();
+        displayedConditions.Clear();
+
+        lastPassiveLinkIndex = -1;
+
+        HashSet<string> addedConditions =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (effects != null)
+        {
+            for (int i = 0; i < effects.Count; i++)
+            {
+                StatusEffectManager.ActiveEffect activeEffect = effects[i];
+
+                if (activeEffect == null || activeEffect.effect == null)
+                    continue;
+
+                string effectName = activeEffect.effect.GetEffectName();
+
+                if (string.IsNullOrWhiteSpace(effectName))
+                    continue;
+
+                string stackText = activeEffect.stacks > 1
+                    ? $" x{activeEffect.stacks}"
+                    : "";
+
+                int remainingTurns = Mathf.Max(0, activeEffect.remainingTurns);
+
+                string durationText =
+                    $" ({remainingTurns} " +
+                    (remainingTurns == 1 ? "turn)" : "turns)");
+
+                string displayName =
+                    effectName + stackText + durationText;
+
+                if (!addedConditions.Add(displayName))
+                    continue;
+
+                displayedConditions.Add(new ConditionTooltipEntry
+                {
+                    displayName = displayName,
+                    description = activeEffect.effect.GetDescription()
+                });
+            }
+        }
+
+        if (otherConditions != null)
+        {
+            for (int i = 0; i < otherConditions.Count; i++)
+            {
+                string condition = otherConditions[i];
+
+                if (string.IsNullOrWhiteSpace(condition))
+                    continue;
+
+                if (!addedConditions.Add(condition))
+                    continue;
+
+                displayedConditions.Add(new ConditionTooltipEntry
+                {
+                    displayName = condition,
+                    description = ""
+                });
+            }
+        }
+
+        StringBuilder builder = new StringBuilder();
+
+        for (int i = 0; i < displayedConditions.Count; i++)
+        {
+            ConditionTooltipEntry entry = displayedConditions[i];
+
+            if (entry == null)
+                continue;
+
+            builder.AppendLine(
+                $"<link=\"condition{i}\">{entry.displayName}</link>");
+        }
+
+        if (builder.Length == 0)
+            builder.Append("No active conditions.");
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+
+        if (debugMode)
+            Debug.Log(
+                $"[Tooltip 1] Showing {displayedConditions.Count} conditions.",
+                this);
+    }
+
+    // ---------------------------------------------------------
+    // TOOLTIP 1: SINGLE PASSIVE
+    // ---------------------------------------------------------
+
     public void ShowSinglePassiveTooltip(PassiveSO passive)
     {
         if (passive == null)
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
 
@@ -621,8 +814,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null)
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
         ShowTooltipObject();
@@ -632,9 +824,6 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // Name, numbers and run stats of an upgrade, such as tiles
-    // jumped or HP healed (see UpgradeSO.BuildTooltip). Used by the
-    // collected upgrade icons in the top-left corner.
     public void ShowUpgradeTooltip(
         UpgradeSO upgrade,
         bool includeDescription = false)
@@ -642,8 +831,7 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText == null || upgrade == null)
             return;
 
-        displayedPassives.Clear();
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
         SetTooltip1MovementFrozen(false);
         HideSecondTooltip();
         ShowTooltipObject();
@@ -651,6 +839,18 @@ public class tooltipManager : MonoBehaviour
         tooltipText.text = upgrade.BuildTooltip(includeDescription);
 
         PrepareTooltip();
+    }
+
+    private void ResetTooltip1ListState()
+    {
+        displayedPassives.Clear();
+        displayedBehaviours.Clear();
+        displayedConditions.Clear();
+
+        lastPassiveLinkIndex = -1;
+
+        isShowingPassiveList = false;
+        isShowingConditionsTooltip = false;
     }
 
     // ---------------------------------------------------------
@@ -746,6 +946,29 @@ public class tooltipManager : MonoBehaviour
 
             default:
                 text = "<b>DAMAGE</b>\nUnknown damage type.";
+                break;
+        }
+
+        ShowSecondTooltip(text);
+    }
+
+    public void ShowSecondAttackTypeTooltip(
+        AbilitySO.AttackType attackType)
+    {
+        string text;
+
+        switch (attackType)
+        {
+            case AbilitySO.AttackType.Melee:
+                text = "Melee";
+                break;
+
+            case AbilitySO.AttackType.Ranged:
+                text = "Ranged";
+                break;
+
+            default:
+                text = "Unknown attack type.";
                 break;
         }
 
@@ -940,16 +1163,14 @@ public class tooltipManager : MonoBehaviour
     {
         if (!isShowing)
         {
-            isShowingPassiveList = false;
+            ResetTooltip1ListState();
             SetTooltip1MovementFrozen(false);
             return;
         }
 
         isShowing = false;
 
-        displayedPassives.Clear();
-        lastPassiveLinkIndex = -1;
-        isShowingPassiveList = false;
+        ResetTooltip1ListState();
 
         SetTooltip1MovementFrozen(false);
 
@@ -993,7 +1214,8 @@ public class tooltipManager : MonoBehaviour
     {
         isShowing = false;
         freezeTooltip1Movement = false;
-        isShowingPassiveList = false;
+
+        ResetTooltip1ListState();
 
         if (canvasGroup != null)
             canvasGroup.alpha = 0f;
@@ -1025,8 +1247,6 @@ public class tooltipManager : MonoBehaviour
 
     private void FollowMouse()
     {
-        // Passive-list Tooltip 1 ignores the dynamic Y offset.
-        // Other Tooltip 1 types retain their original behaviour.
         float yOffset = isShowingPassiveList
             ? 0f
             : currentDynamicYOffset;

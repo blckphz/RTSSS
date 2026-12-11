@@ -321,10 +321,8 @@ public class RoundManager : MonoBehaviour
             if (combatManager.IsEnemyLocked(enemy))
                 continue;
 
-            if (ConditionManager.IsStunned(enemy))
+            if (StatusEffectManager.PreventsActing(enemy))
             {
-                ConditionManager.ConsumeStunTurn(enemy);
-
                 if (delayBetweenUnits > 0f)
                     yield return unitDelay;
 

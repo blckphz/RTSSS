@@ -26,6 +26,16 @@ public class turretbehav : MonoBehaviour,
     [SerializeField]
     private bool chainLightningUnlocked = false;
 
+    [Header("Charged Melee Defense")]
+    [SerializeField, Range(0f, 100f)]
+    private float meleeStunChance = 25f;
+
+    [SerializeField, Min(1)]
+    private int meleeStunDuration = 1;
+
+    [SerializeField]
+    private StatusEffectSO meleeStunEffect;
+
     // ============================================================
     // START
     // ============================================================
@@ -101,10 +111,6 @@ public class turretbehav : MonoBehaviour,
 
     // ============================================================
     // STAT BONUSES
-    //
-    // While charged, the turret deals more damage and its projectiles
-    // pierce more targets. Abilities get this through the normal stat
-    // lookup, so they do not need to know what a turret is.
     // ============================================================
 
     public float GetStatBonus(string stat, AbilitySO ability)
@@ -119,6 +125,102 @@ public class turretbehav : MonoBehaviour,
             return chargedMaxTargetsBonus;
 
         return 0f;
+    }
+
+    // ============================================================
+    // CHARGED MELEE DEFENSE
+    // ============================================================
+
+    public void TryStunAttacker(GameObject attacker)
+    {
+        // The turret must currently have Chain Lightning charges.
+        if (!IsChainLightningCharged())
+            return;
+
+        if (attacker == null || meleeStunEffect == null)
+            return;
+
+        // Find the attacker's AttackUnit.
+        AttackUnit attackerUnit =
+            attacker.GetComponent<AttackUnit>();
+
+        if (attackerUnit == null)
+        {
+            attackerUnit =
+                attacker.GetComponentInParent<AttackUnit>();
+        }
+
+        if (attackerUnit == null)
+        {
+            attackerUnit =
+                attacker.GetComponentInChildren<AttackUnit>(true);
+        }
+
+        if (attackerUnit == null || attackerUnit.IsDead())
+            return;
+
+        // Find this turret's AttackUnit.
+        AttackUnit turretUnit =
+            GetComponent<AttackUnit>();
+
+        if (turretUnit == null)
+        {
+            turretUnit =
+                GetComponentInParent<AttackUnit>();
+        }
+
+        if (turretUnit == null)
+        {
+            turretUnit =
+                GetComponentInChildren<AttackUnit>(true);
+        }
+
+        if (turretUnit == null || turretUnit.IsDead())
+            return;
+
+        HealthManager turretHealth =
+            turretUnit.GetHealthManager();
+
+        HealthManager attackerHealth =
+            attackerUnit.GetHealthManager();
+
+        if (turretHealth == null || attackerHealth == null)
+            return;
+
+        // Never stun friendly attackers.
+        if (turretHealth.GetTeam() == attackerHealth.GetTeam())
+            return;
+
+        // Roll the configured percentage chance.
+        float chance = Mathf.Clamp(
+            meleeStunChance,
+            0f,
+            100f
+        );
+
+        if (Random.Range(0f, 100f) >= chance)
+            return;
+
+        int duration = Mathf.Max(1, meleeStunDuration);
+
+        bool applied = StatusEffectManager.Apply(
+            attackerUnit.gameObject,
+            meleeStunEffect,
+            duration,
+            gameObject
+        );
+
+        if (applied)
+        {
+            Debug.Log(
+                gameObject.name +
+                " stunned " +
+                attackerUnit.name +
+                " for " +
+                duration +
+                " turn(s)!"
+            );
+        }
     }
 
     // ============================================================
