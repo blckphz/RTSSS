@@ -15,21 +15,28 @@ MonoBehaviour:
   abilityName: bone throw
   abilityIcon: {fileID: 21300000, guid: 8dd6775ae6ba1bc468bd929de4bb1950, type: 3}
   description: 
+  damageType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 0
-  timeRestriction: 1
+  timeRestriction: 2
   NeedEnemy: 0
   damage: 10
   cooldown: 5
+  criticalChance: 15
+  criticalDamageBonus: 50
   canAttackWithThisAfterMove: 0
   usesPerTurn: 1
   useDuration: 0.25
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
   targetType: 3
+  groundtype: 0
   range: 7
-  minDistance: 3
+  minDistance: 4
   rangeShape: 2
   arrowPrefab: {fileID: 3485395872008448894, guid: 4762bc949bebf974aa457acf9109384d, type: 3}
-  arrowSpeed: 12
-  maxTargets: 99
+  arrowSpeed: 14
+  maxTargets: 1
   abilitySpawnPointName: AbilitySpawnPoint
   targetPointName: VisualTargetPoint

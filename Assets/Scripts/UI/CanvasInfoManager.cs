@@ -702,7 +702,7 @@ public class CanvasInfoManager : MonoBehaviour
                         : $"Next: {cooldown}";
                 }
 
-                textBuilder.AppendLine($"Cooldown: {cooldownText} | Uses: {usesText}\n");
+                textBuilder.AppendLine($"CD: {cooldownText} | Charges: {usesText}\n");
             }
         }
 

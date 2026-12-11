@@ -22,10 +22,10 @@ MonoBehaviour:
   NeedEnemy: 0
   damage: 30
   cooldown: 4
-  criticalChance: 100
-  criticalDamageBonus: 300
+  criticalChance: 10
+  criticalDamageBonus: 50
   canAttackWithThisAfterMove: 1
-  usesPerTurn: 4
+  usesPerTurn: 1
   useDuration: 3
   enableScreenShake: 1
   screenShakeIntensity: 1.5

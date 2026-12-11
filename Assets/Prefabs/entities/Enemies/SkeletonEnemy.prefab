@@ -771,6 +771,8 @@ MonoBehaviour:
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
   enableDamageSound: 1
+  damageSoundClip: {fileID: 8300000, guid: 82a57f2c41aee9f439dbd4b41e589ee1, type: 3}
+  damageSoundVolume: 1
   enableHealSound: 1
   damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}
   damageNumberParent: {fileID: 0}
@@ -780,6 +782,7 @@ MonoBehaviour:
   healNumberOffset: {x: 0, y: 1, z: 0}
   queueDamageFlashes: 1
   minimumFlashInterval: 0.03
+  logDamage: 0
 --- !u!114 &7430056509106207593
 MonoBehaviour:
   m_ObjectHideFlags: 0
