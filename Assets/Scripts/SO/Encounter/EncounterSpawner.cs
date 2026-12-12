@@ -32,8 +32,6 @@ public class EncounterSpawner : MonoBehaviour
     private readonly List<Vector2Int> spawnedBushPositions =
         new List<Vector2Int>();
 
-    // Obstacles and bushes of the current encounter, so they can be
-    // removed again when the next encounter starts.
     private readonly List<GameObject> spawnedProps =
         new List<GameObject>();
 
@@ -104,12 +102,105 @@ public class EncounterSpawner : MonoBehaviour
         ResetWaves();
         spawnedBushPositions.Clear();
 
+        // Spawn the protected object first so its tile is reserved.
+        SpawnProtectedObject(encounter);
+
         SpawnBosses(encounter, false, initialParticleSpawn);
         SpawnObstacles(encounter);
         SpawnBushes(encounter);
 
-        // Initial wave enemies can act during Round 1.
         SpawnWave(encounter, false, initialParticleSpawn);
+    }
+
+    // =========================================================
+    // PROTECTED OBJECT / BEACON
+    // =========================================================
+
+    private void SpawnProtectedObject(EncounterDefinition encounter)
+    {
+        if (encounter == null ||
+            encounter.victoryCondition != VictoryCondition.ProtectObject)
+            return;
+
+        if (encounter.protectedObjectPrefab == null)
+        {
+            Debug.LogError(
+                "ProtectObject encounter has no protectedObjectPrefab assigned.",
+                this
+            );
+            return;
+        }
+
+        if (gridManager == null)
+            return;
+
+        // Always spawn the protected object at the centre of the grid.
+        Vector2Int position = Vector2Int.zero;
+
+        GameObject beacon = Instantiate(
+            encounter.protectedObjectPrefab
+        );
+
+        if (beacon == null)
+            return;
+
+        beacon.name = string.IsNullOrWhiteSpace(
+            encounter.protectedObjectName
+        )
+            ? "ProtectedObject"
+            : encounter.protectedObjectName;
+
+        BeaconBehav beaconBehaviour =
+            beacon.GetComponent<BeaconBehav>();
+
+        if (beaconBehaviour == null)
+            beaconBehaviour = beacon.AddComponent<BeaconBehav>();
+
+        HealthManager healthManager =
+            beacon.GetComponent<HealthManager>();
+
+        if (healthManager == null)
+        {
+            Debug.LogError(
+                "Protected object prefab needs a HealthManager component.",
+                beacon
+            );
+
+            Destroy(beacon);
+            return;
+        }
+
+        UnitTilePin tilePin =
+            beacon.GetComponent<UnitTilePin>();
+
+        if (tilePin == null)
+            tilePin = beacon.AddComponent<UnitTilePin>();
+
+        tilePin.SetTile(position);
+
+        beacon.transform.position =
+            gridManager.GridToWorldPosition(position);
+
+        bool placed = gridManager.PlaceUnit(beacon, position);
+
+        if (!placed)
+        {
+            Debug.LogError(
+                $"Could not place protected object at {position}. " +
+                "The tile may already be occupied or outside the grid.",
+                this
+            );
+
+            Destroy(beacon);
+            return;
+        }
+
+        spawnedProps.Add(beacon);
+
+        Debug.Log(
+            $"Protected object spawned at grid position {position}.",
+            beacon
+        );
     }
 
     // =========================================================
@@ -175,7 +266,6 @@ public class EncounterSpawner : MonoBehaviour
 
         int spawnedCount = 0;
 
-        // Boss fights keep the old, even spread.
         float weight = HasBoss(encounter) ? 0f : centreWeight;
 
         for (int i = 0; i < encounter.enemies.Count; i++)
@@ -234,10 +324,7 @@ public class EncounterSpawner : MonoBehaviour
     }
 
     // =========================================================
-    // CLEAR OBSTACLES AND BUSHES
-    //
-    // Called by the EncounterManager before a new encounter is
-    // set up. Units are removed there; this removes the rest.
+    // CLEAR OBSTACLES, BUSHES AND BEACON
     // =========================================================
 
     public void ClearSpawnedProps()
@@ -326,21 +413,17 @@ public class EncounterSpawner : MonoBehaviour
         obstacle.transform.position =
             gridManager.GridToWorldPosition(position);
 
-        // Legacy BushBehav prefabs are also treated as walkable.
         BushBehav bush = obstacle.GetComponent<BushBehav>();
 
         if (bush != null)
             tilePin.SetWalkable(true);
 
-        // Walkable obstacles reserve their tile but do not occupy
-        // the blocking unit grid.
         if (tilePin.IsWalkable)
         {
             gridManager.RegisterWalkableObstacle(position);
             return;
         }
 
-        // Non-walkable obstacles block movement and spawning.
         bool placed = gridManager.PlaceUnit(obstacle, position);
 
         if (!placed)
@@ -377,14 +460,12 @@ public class EncounterSpawner : MonoBehaviour
         if (tilePin == null)
             tilePin = bush.AddComponent<UnitTilePin>();
 
-        // Bushes are always walkable.
         tilePin.SetWalkable(true);
         tilePin.SetTile(position);
 
         bush.transform.position =
             gridManager.GridToWorldPosition(position);
 
-        // Reserve the tile for spawning, but allow movement onto it.
         gridManager.RegisterWalkableObstacle(position);
 
         spawnedBushPositions.Add(position);
@@ -573,14 +654,11 @@ public class EncounterSpawner : MonoBehaviour
         if (unitData == null)
             unitData = unit.AddComponent<UnitData>();
 
-        // The entry's character wins. With none on the entry, the
-        // unit keeps the character that is on its prefab.
         if (character != null)
             unitData.Initialize(character);
         else
             character = unitData.GetCharacter();
 
-        // INITIALIZE PASSIVES
         InitializeUnitPassives(unit, character);
 
         EncounterUnit encounterUnit =
@@ -605,11 +683,8 @@ public class EncounterSpawner : MonoBehaviour
             return false;
         }
 
-        // Spawn particles only after the enemy was successfully placed.
         if (spawnParticles)
-        {
             SpawnEnemyParticle(unit.transform.position);
-        }
 
         if (lockForCurrentRound && combatManager != null)
         {

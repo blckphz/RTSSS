@@ -1684,16 +1684,23 @@ public class GridManager : MonoBehaviour
     // GET RANDOM FREE CELL
     // =========================================================
 
+    // =========================================================
+    // GET RANDOM FREE CELL
+    // =========================================================
+
     public bool TryGetRandomFreeCell(
         out Vector2Int position)
     {
-        return TryGetCentreWeightedFreeCell(out position, 0f);
+        return TryGetCentreWeightedFreeCell(
+            out position,
+            0f
+        );
     }
 
-    // Like TryGetRandomFreeCell, but tiles near the middle of the
-    // grid are picked more often. centreWeight 0 = every free tile
-    // equally likely; 2 = the centre tile is 3x as likely as the
-    // free tile furthest from it, with everything in between scaled.
+    // =========================================================
+    // CENTRE / EDGE WEIGHTED FREE CELL
+    // =========================================================
+
     public bool TryGetCentreWeightedFreeCell(
         out Vector2Int position,
         float centreWeight)
@@ -1705,6 +1712,7 @@ public class GridManager : MonoBehaviour
 
         int minX = GetMinX();
         int maxX = GetMaxX();
+
         int minY = GetMinY();
         int maxY = GetMaxY();
 
@@ -1737,28 +1745,124 @@ public class GridManager : MonoBehaviour
         if (freeCells.Count == 0)
             return false;
 
-        if (centreWeight <= 0f || freeCells.Count == 1)
+        if (freeCells.Count == 1 || Mathf.Approximately(centreWeight, 0f))
         {
-            int randomIndex =
-                UnityEngine.Random.Range(
-                    0,
-                    freeCells.Count
-                );
-
-            position = freeCells[randomIndex];
+            position = freeCells[
+                UnityEngine.Random.Range(0, freeCells.Count)
+            ];
 
             return true;
         }
 
-        position = PickCentreWeightedCell(
-            freeCells,
-            new Vector2(
-                (minX + maxX) * 0.5f,
-                (minY + maxY) * 0.5f),
-            centreWeight);
+        Vector2 centre = new Vector2(
+            (minX + maxX) * 0.5f,
+            (minY + maxY) * 0.5f
+        );
+
+        // Find the maximum possible distance from the centre
+        // using the actual grid shape, not just free cells.
+        float maxDistance = 0f;
+
+        for (int x = minX; x <= maxX; x++)
+        {
+            for (int y = minY; y <= maxY; y++)
+            {
+                Vector2Int cell =
+                    new Vector2Int(x, y);
+
+                if (!IsInsideGrid(cell))
+                    continue;
+
+                float distance = Vector2.Distance(
+                    cell,
+                    centre
+                );
+
+                maxDistance = Mathf.Max(
+                    maxDistance,
+                    distance
+                );
+            }
+        }
+
+        if (maxDistance <= 0f)
+        {
+            position = freeCells[
+                UnityEngine.Random.Range(0, freeCells.Count)
+            ];
+
+            return true;
+        }
+
+        float totalWeight = 0f;
+
+        float[] weights = new float[freeCells.Count];
+
+        // Clamp the preference to the Inspector range.
+        float preference = Mathf.Clamp(
+            centreWeight,
+            -2f,
+            2f
+        );
+
+        float strength = Mathf.Abs(preference);
+
+        for (int i = 0; i < freeCells.Count; i++)
+        {
+            Vector2Int cell = freeCells[i];
+
+            // 0 = dead centre.
+            // 1 = furthest possible edge.
+            float distance = Vector2.Distance(
+                cell,
+                centre
+            );
+
+            float edgeness = Mathf.Clamp01(
+                distance / maxDistance
+            );
+
+            // Positive preference:
+            // Centre gets the highest weight.
+            //
+            // Negative preference:
+            // Edges get the highest weight.
+
+            float preferenceFactor = preference >= 0f
+                ? 1f - edgeness
+                : edgeness;
+
+            // Gradual linear probability distribution.
+            // At strength 2, preferred positions have
+            // up to 3x the weight of the opposite positions.
+            float weight =
+                1f + strength * preferenceFactor;
+
+            weights[i] = weight;
+
+            totalWeight += weight;
+        }
+
+        // Random weighted selection.
+        float roll =
+            UnityEngine.Random.value * totalWeight;
+
+        for (int i = 0; i < freeCells.Count; i++)
+        {
+            roll -= weights[i];
+
+            if (roll <= 0f)
+            {
+                position = freeCells[i];
+                return true;
+            }
+        }
+
+        position = freeCells[freeCells.Count - 1];
 
         return true;
     }
+
 
     private static Vector2Int PickCentreWeightedCell(
         List<Vector2Int> cells,

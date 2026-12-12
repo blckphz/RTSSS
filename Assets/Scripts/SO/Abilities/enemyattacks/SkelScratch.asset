@@ -16,6 +16,7 @@ MonoBehaviour:
   abilityIcon: {fileID: 0}
   description: 
   damageType: 0
+  attackType: 0
   launchSFX: {fileID: 0}
   abilitySlot: 0
   timeRestriction: 0
@@ -34,12 +35,12 @@ MonoBehaviour:
   groundtype: 0
   range: 1
   minDistance: 0
-  rangeShape: 0
+  rangeShape: 2
   explosionPrefab: {fileID: 0}
-  explosionRadius: 1
+  explosionRadius: 0
   useAbilityDamage: 1
   explosionDamage: 10
-  attackStartPrefab: {fileID: 0}
+  attackStartPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
   attackStartOffset: {x: 0, y: 0, z: 0}
   attackStartDuration: 2
   rotationOffset: 90

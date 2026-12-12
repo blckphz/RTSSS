@@ -220,19 +220,42 @@ public class BoardViewController : MonoBehaviour
     // HOLOGRAM ROTATION
     // ============================================================
 
+
     private void SetEnemyHologramRotationState(bool rotating)
     {
         HologramManager hologramManager =
             FindFirstObjectByType<HologramManager>();
 
         if (hologramManager == null)
+        {
+            Debug.LogWarning(
+                "[Board Rotation] HologramManager NOT FOUND!",
+                this
+            );
+
             return;
+        }
 
         if (rotating)
+        {
+            Debug.Log(
+                "[Board Rotation] STARTED - Disabling hologram and path line.",
+                this
+            );
+
             hologramManager.OnBoardRotationStarted();
+        }
         else
+        {
+            Debug.Log(
+                "[Board Rotation] FINISHED - Restoring hologram and recalculating path.",
+                this
+            );
+
             hologramManager.OnBoardRotationFinished();
+        }
     }
+
 
     // ============================================================
     // CAPTURE SELECTION
@@ -247,10 +270,7 @@ public class BoardViewController : MonoBehaviour
         HoverInfoTrigger selection = UIManager.CurrentSelection;
 
         if (selection == null)
-        {
-
             return;
-        }
 
         AttackUnit attackUnit = selection.GetAttackUnit();
 
@@ -332,6 +352,7 @@ public class BoardViewController : MonoBehaviour
     {
         isRotating = true;
 
+        // Hide hologram and path line BEFORE rotation begins.
         SetEnemyHologramRotationState(true);
 
         CalculateGridCenter();
@@ -432,6 +453,7 @@ public class BoardViewController : MonoBehaviour
         restoreUnitRangeAfterRotation = false;
         selectedUnitBeforeRotation = null;
 
+        // Re-enable hologram and recalculate its destination.
         SetEnemyHologramRotationState(false);
     }
 

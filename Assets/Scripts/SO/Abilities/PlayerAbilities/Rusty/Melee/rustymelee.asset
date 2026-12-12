@@ -16,7 +16,8 @@ MonoBehaviour:
   abilityIcon: {fileID: 0}
   description: 
   damageType: 0
-  launchSFX: {fileID: 0}
+  attackType: 0
+  launchSFX: {fileID: 8300000, guid: 81cb8df7794585c4a84783df0d31ec20, type: 3}
   abilitySlot: 0
   timeRestriction: 0
   NeedEnemy: 0

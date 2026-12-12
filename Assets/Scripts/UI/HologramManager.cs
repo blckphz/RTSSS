@@ -9,12 +9,15 @@ public class HologramManager : MonoBehaviour
     [Header("Hologram")]
     [SerializeField] private GameObject hologramPrefab;
     [SerializeField]
-    private Vector3 hologramOffset = new Vector3(0f, 0.05f, 0f);
+    private Vector3 hologramOffset =
+        new Vector3(0f, 0.05f, 0f);
 
     [Header("Hologram Pool")]
     [SerializeField, Min(1)] private int poolSize = 1;
 
-    private readonly List<GameObject> hologramPool = new List<GameObject>();
+    private readonly List<GameObject> hologramPool =
+        new List<GameObject>();
+
     private readonly List<SpriteRenderer> hologramSpriteRenderers =
         new List<SpriteRenderer>();
 
@@ -62,9 +65,6 @@ public class HologramManager : MonoBehaviour
     private bool wasRetreating;
     private bool isBoardRotating;
 
-    // Prevents RefreshHologram from showing the hologram after a bomb
-    // has spawned. This is released when a new unit is selected or
-    // ShowAfterBomb() is called.
     private bool hiddenForBomb;
 
     // ============================================================
@@ -143,43 +143,178 @@ public class HologramManager : MonoBehaviour
     // BOARD ROTATION
     // ============================================================
 
+
     public void OnBoardRotationStarted()
     {
+        Debug.Log(
+            "[Hologram Debug] =====================================",
+            this
+        );
+
+        Debug.Log(
+            "[Hologram Debug] BOARD ROTATION STARTED",
+            this
+        );
+
         isBoardRotating = true;
 
+        // Stop hologram animation effects.
         StopEffectsCoroutine();
-        HideHologram();
 
-        if (debugRetreatHologram)
+        Debug.Log(
+            "[Hologram Debug] Effects coroutine stopped.",
+            this
+        );
+
+        // Mark hologram as hidden.
+        isShowing = false;
+
+        // Disable every hologram in the pool.
+        int disabledCount = 0;
+
+        for (int i = 0; i < hologramPool.Count; i++)
         {
+            if (hologramPool[i] != null)
+            {
+                hologramPool[i].SetActive(false);
+                disabledCount++;
+
+                Debug.Log(
+                    "[Hologram Debug] Disabled hologram: " +
+                    hologramPool[i].name,
+                    hologramPool[i]
+                );
+            }
+        }
+
+        Debug.Log(
+            "[Hologram Debug] Total holograms disabled: " +
+            disabledCount,
+            this
+        );
+
+        // Disable and clear path line.
+        if (pathLineRenderer != null)
+        {
+            pathLineRenderer.positionCount = 0;
+            pathLineRenderer.enabled = false;
+
             Debug.Log(
-                "[Hologram] Board rotation started.",
+                "[Hologram Debug] Path LineRenderer DISABLED and CLEARED.",
+                pathLineRenderer
+            );
+        }
+        else
+        {
+            Debug.LogWarning(
+                "[Hologram Debug] Path LineRenderer is NULL!",
                 this
             );
         }
+
+        Debug.Log(
+            "[Hologram Debug] Rotation protection active. " +
+            "Hologram and path line must remain hidden.",
+            this
+        );
+
+        Debug.Log(
+            "[Hologram Debug] =====================================",
+            this
+        );
     }
+
+
 
     public void OnBoardRotationFinished()
     {
+        Debug.Log(
+            "[Hologram Debug] BOARD ROTATION FINISHED.",
+            this
+        );
+
         isBoardRotating = false;
 
-        if (!showHologram || hiddenForBomb)
+        if (!showHologram)
+        {
+            Debug.Log(
+                "[Hologram Debug] Restoration skipped: Hologram visibility disabled.",
+                this
+            );
+
             return;
+        }
+
+        if (hiddenForBomb)
+        {
+            Debug.Log(
+                "[Hologram Debug] Restoration skipped: Hidden for bomb.",
+                this
+            );
+
+            return;
+        }
 
         if (selectedEnemy == null || selectedMoveBrain == null)
+        {
+            Debug.LogWarning(
+                "[Hologram Debug] Restoration skipped: No selected enemy or movement brain.",
+                this
+            );
+
             return;
+        }
 
         if (selectedEnemy.IsDead())
         {
+            Debug.LogWarning(
+                "[Hologram Debug] Restoration skipped: Selected enemy is dead.",
+                this
+            );
+
             ClearSelection();
             return;
         }
 
+        Debug.Log(
+            "[Hologram Debug] Recalculating hologram destination...",
+            selectedEnemy
+        );
+
+        // Recalculate destination using the rotated board.
         RefreshHologram();
 
+        Debug.Log(
+            "[Hologram Debug] Refresh complete. IsShowing: " +
+            isShowing,
+            this
+        );
+
         if (isShowing)
+        {
             StartEffectsCoroutine();
+
+            Debug.Log(
+                "[Hologram Debug] Hologram restored successfully. " +
+                "Path line recalculated.",
+                this
+            );
+        }
+        else
+        {
+            Debug.LogWarning(
+                "[Hologram Debug] Hologram was not restored. " +
+                "No valid predicted destination was found.",
+                this
+            );
+        }
+
+        Debug.Log(
+            "[Hologram Debug] =====================================",
+            this
+        );
     }
+
 
     // ============================================================
     // LINE RENDERER
@@ -268,7 +403,8 @@ public class HologramManager : MonoBehaviour
             hologramSpriteRenderer = hologramSpriteRenderers[0];
 
             if (hologramInstance != null)
-                hologramBaseScale = hologramInstance.transform.localScale;
+                hologramBaseScale =
+                    hologramInstance.transform.localScale;
         }
     }
 
@@ -298,7 +434,8 @@ public class HologramManager : MonoBehaviour
             if (!hologram.activeSelf)
             {
                 hologramInstance = hologram;
-                hologramSpriteRenderer = hologramSpriteRenderers[i];
+                hologramSpriteRenderer =
+                    hologramSpriteRenderers[i];
 
                 hologramBaseScale =
                     hologramInstance.transform.localScale;
@@ -344,10 +481,8 @@ public class HologramManager : MonoBehaviour
             return;
         }
 
-        // A new selection allows the hologram to appear again.
         hiddenForBomb = false;
 
-        // No team restrictions.
         selectedEnemy = unit;
 
         selectedMoveBrain =
@@ -395,15 +530,7 @@ public class HologramManager : MonoBehaviour
 
     public void RefreshHologram()
     {
-        // Important: do not allow another refresh to show the hologram
-        // while it is suppressed by a bomb.
-        if (hiddenForBomb)
-        {
-            HideHologram();
-            return;
-        }
-
-        if (isBoardRotating || !showHologram)
+        if (isBoardRotating || hiddenForBomb || !showHologram)
         {
             HideHologram();
             return;
@@ -563,7 +690,10 @@ public class HologramManager : MonoBehaviour
         GridManager gridManager,
         Vector2Int tile)
     {
-        if (hiddenForBomb || isBoardRotating || gridManager == null)
+        if (isBoardRotating || hiddenForBomb || !showHologram)
+            return;
+
+        if (gridManager == null)
             return;
 
         EnsureHologramInstance();
@@ -595,10 +725,13 @@ public class HologramManager : MonoBehaviour
 
     private void UpdatePathLine(Vector3 destination)
     {
-        if (isBoardRotating || hiddenForBomb)
+        if (isBoardRotating || hiddenForBomb || !showHologram)
         {
             if (pathLineRenderer != null)
+            {
+                pathLineRenderer.positionCount = 0;
                 pathLineRenderer.enabled = false;
+            }
 
             return;
         }
@@ -635,7 +768,7 @@ public class HologramManager : MonoBehaviour
     {
         StopEffectsCoroutine();
 
-        if (isBoardRotating || hiddenForBomb)
+        if (isBoardRotating || hiddenForBomb || !showHologram)
             return;
 
         if (!pulseHologram && transparencySpeed <= 0f)
@@ -663,6 +796,7 @@ public class HologramManager : MonoBehaviour
             isShowing &&
             !isBoardRotating &&
             !hiddenForBomb &&
+            showHologram &&
             hologramInstance != null
         )
         {
@@ -769,14 +903,12 @@ public class HologramManager : MonoBehaviour
         ClearSelection();
     }
 
-    // Call this when a bomb spawns.
     public void HideForBomb()
     {
         hiddenForBomb = true;
         HideHologram();
     }
 
-    // Call this when you want to allow the hologram to show again.
     public void ShowAfterBomb()
     {
         hiddenForBomb = false;
@@ -834,7 +966,7 @@ public class HologramManager : MonoBehaviour
 
     public void Refresh()
     {
-        if (isBoardRotating || hiddenForBomb)
+        if (isBoardRotating || hiddenForBomb || !showHologram)
             return;
 
         RefreshHologram();

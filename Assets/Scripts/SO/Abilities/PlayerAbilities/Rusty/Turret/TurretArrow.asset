@@ -38,6 +38,6 @@ MonoBehaviour:
   rangeShape: 2
   arrowPrefab: {fileID: 5105035218923594911, guid: 4319cfdfbd1f7994a96ff26b93c7d066, type: 3}
   arrowSpeed: 30
-  maxTargets: 1
+  maxTargets: 2
   abilitySpawnPointName: AbilitySpawnPoint
   targetPointName: VisualTargetPoint

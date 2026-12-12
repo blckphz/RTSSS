@@ -659,7 +659,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::turretbehav
   chainLightningCharges: 0
-  chargedDamageBonus: 10
+  chargedDamageBonus: 5
   chargedMaxTargetsBonus: 1
   chargeParticles: {fileID: 2333792866361693120}
   chainLightningUnlocked: 0

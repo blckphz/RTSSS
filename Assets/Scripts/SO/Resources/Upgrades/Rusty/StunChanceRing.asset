@@ -22,9 +22,9 @@ MonoBehaviour:
     onlyTheseCharacters: []
     abilitySlot: 0
     stat: stun_chance_percent
-    amount: 100
+    amount: 0.2
   - appliesTo: 0
     onlyTheseCharacters: []
     abilitySlot: 0
     stat: bomb_stun_bonus_chance
-    amount: 1
+    amount: 0.2

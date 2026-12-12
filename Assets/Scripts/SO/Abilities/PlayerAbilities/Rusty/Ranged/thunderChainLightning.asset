@@ -22,7 +22,7 @@ MonoBehaviour:
   timeRestriction: 0
   NeedEnemy: 0
   damage: 15
-  cooldown: 4
+  cooldown: 2
   criticalChance: 12
   criticalDamageBonus: 50
   canAttackWithThisAfterMove: 1

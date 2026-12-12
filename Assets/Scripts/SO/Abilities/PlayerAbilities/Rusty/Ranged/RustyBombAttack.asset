@@ -16,12 +16,13 @@ MonoBehaviour:
   abilityIcon: {fileID: 0}
   description: 
   damageType: 0
+  attackType: 0
   launchSFX: {fileID: 8300000, guid: ac499c4e9236c4746ba3bf2a53b72712, type: 3}
   abilitySlot: 2
   timeRestriction: 0
   NeedEnemy: 0
   damage: 30
-  cooldown: 4
+  cooldown: 3
   criticalChance: 10
   criticalDamageBonus: 50
   canAttackWithThisAfterMove: 1

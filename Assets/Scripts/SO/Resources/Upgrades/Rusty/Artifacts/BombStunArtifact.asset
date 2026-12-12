@@ -17,5 +17,5 @@ MonoBehaviour:
   Description: 
   Icon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
   rarity: 2
-  stunChance: 0.429
+  stunChance: 0.226
   stunDuration: 1

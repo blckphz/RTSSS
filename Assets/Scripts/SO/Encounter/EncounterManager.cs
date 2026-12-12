@@ -475,10 +475,12 @@ public class EncounterManager : MonoBehaviour
             return;
         }
 
-        if (condition == VictoryCondition.DefeatAllEnemies &&
-            !HasLivingEnemies())
+        // DefeatAllEnemies and ProtectObject both require
+        // all living enemies to be defeated.
+        if (condition == VictoryCondition.DefeatAllEnemies ||
+            condition == VictoryCondition.ProtectObject)
         {
-            EncounterVictory();
+            CheckVictoryConditions();
         }
     }
 
@@ -504,8 +506,8 @@ public class EncounterManager : MonoBehaviour
             UsesSurvival())
             return;
 
-        if (CurrentVictoryCondition ==
-            VictoryCondition.DefeatAllEnemies)
+        if (CurrentVictoryCondition == VictoryCondition.DefeatAllEnemies ||
+            CurrentVictoryCondition == VictoryCondition.ProtectObject)
         {
             CheckVictoryConditions();
         }
@@ -531,6 +533,7 @@ public class EncounterManager : MonoBehaviour
         switch (CurrentVictoryCondition)
         {
             case VictoryCondition.DefeatAllEnemies:
+            case VictoryCondition.ProtectObject:
 
                 if (!HasLivingEnemies())
                 {
@@ -681,7 +684,8 @@ public class EncounterManager : MonoBehaviour
 
         VictoryCondition condition = CurrentVictoryCondition;
 
-        if (condition == VictoryCondition.DefeatAllEnemies &&
+        if ((condition == VictoryCondition.DefeatAllEnemies ||
+             condition == VictoryCondition.ProtectObject) &&
             HasLivingEnemies())
             return;
 

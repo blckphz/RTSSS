@@ -19,7 +19,7 @@ MonoBehaviour:
   team: 0
   isPlayerCharacter: 1
   maxHealth: 100
-  moveRange: 4
+  moveRange: 5
   canwalkdiagonally: 0
   unitType: 0
   enemyFootprintSize: 1

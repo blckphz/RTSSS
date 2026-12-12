@@ -260,7 +260,7 @@ public class UnitMoveBrainManager : MonoBehaviour
                 bfsQueueCache.Enqueue(next);
 
                 if (!IsFlyingUnit(movingUnit) ||
-    CanLandAt(movingUnit, next))
+                    CanLandAt(movingUnit, next))
                 {
                     results.Add(next);
                 }
@@ -328,6 +328,7 @@ public class UnitMoveBrainManager : MonoBehaviour
                 bfsQueueCache.Enqueue(next);
             }
         }
+
         foreach (KeyValuePair<Vector2Int, int> entry in distanceCache)
         {
             if (entry.Value <= 0 || entry.Value > moveRange)
@@ -463,6 +464,20 @@ public class UnitMoveBrainManager : MonoBehaviour
     }
 
     // ============================================================
+    // MAIN PLAYER IDENTIFICATION
+    // ============================================================
+
+    private bool IsMainPlayer(AttackUnit unit)
+    {
+        if (unit == null)
+            return false;
+
+        return unit.GetComponent<PlayerSpriteAimController>() != null
+            || unit.GetComponentInParent<PlayerSpriteAimController>() != null
+            || unit.GetComponentInChildren<PlayerSpriteAimController>() != null;
+    }
+
+    // ============================================================
     // TARGET SELECTION
     // ============================================================
 
@@ -482,13 +497,86 @@ public class UnitMoveBrainManager : MonoBehaviour
             FindObjectsInactive.Exclude,
             FindObjectsSortMode.None);
 
-        AttackUnit bestTarget = null;
-        float bestScore = float.MaxValue;
-
         Vector2Int myPosition =
             gridManager.WorldToGridPosition(currentUnit.transform.position);
 
         Team myTeam = currentUnit.GetTeam();
+
+        AttackUnit mainPlayer = null;
+        int mainPlayerDistance = int.MaxValue;
+
+        // First pass: find the main player, if this unit can see them.
+        for (int i = 0; i < targets.Length; i++)
+        {
+            AttackUnit other = targets[i];
+
+            if (other == null ||
+                other == currentUnit ||
+                other.IsDead() ||
+                other.GetTeam() == myTeam)
+            {
+                continue;
+            }
+
+            if (!IsMainPlayer(other))
+                continue;
+
+            if (Stealth.IsHiddenFrom(currentUnit, other))
+                continue;
+
+            Vector2Int playerPosition =
+                gridManager.WorldToGridPosition(other.transform.position);
+
+            mainPlayerDistance = GetDistanceBetweenFootprints(
+                myPosition,
+                currentUnit.gameObject,
+                playerPosition,
+                other.gameObject,
+                canWalkDiagonally);
+
+            mainPlayer = other;
+            break;
+        }
+
+        // Second pass: if another visible enemy is exactly as far away
+        // as the main player, the main player wins the tie.
+        if (mainPlayer != null)
+        {
+            for (int i = 0; i < targets.Length; i++)
+            {
+                AttackUnit other = targets[i];
+
+                if (other == null ||
+                    other == currentUnit ||
+                    other == mainPlayer ||
+                    other.IsDead() ||
+                    other.GetTeam() == myTeam)
+                {
+                    continue;
+                }
+
+                if (Stealth.IsHiddenFrom(currentUnit, other))
+                    continue;
+
+                Vector2Int enemyPosition =
+                    gridManager.WorldToGridPosition(other.transform.position);
+
+                int distance = GetDistanceBetweenFootprints(
+                    myPosition,
+                    currentUnit.gameObject,
+                    enemyPosition,
+                    other.gameObject,
+                    canWalkDiagonally);
+
+                if (distance == mainPlayerDistance)
+                    return mainPlayer;
+            }
+        }
+
+        // No equal-distance tie with the main player.
+        // Preserve the original target scoring.
+        AttackUnit bestTarget = null;
+        float bestScore = float.MaxValue;
 
         for (int i = 0; i < targets.Length; i++)
         {
@@ -502,7 +590,6 @@ public class UnitMoveBrainManager : MonoBehaviour
                 continue;
             }
 
-            // Do not walk toward units this one cannot see.
             if (Stealth.IsHiddenFrom(currentUnit, other))
                 continue;
 

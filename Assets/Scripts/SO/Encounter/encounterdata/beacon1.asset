@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 30fe61f87735d1b41bb599b4993ad9e4, type: 3}
+  m_Name: beacon1
+  m_EditorClassIdentifier: Assembly-CSharp::EncounterDefinition
+  encounterName: New Encounter
+  description: 
+  mapNodeIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
+  biomeGameObjectName: GrassLevel
+  dayNight: 0
+  music: {fileID: 0}
+  BackgroundFX: []
+  width: 13
+  height: 13
+  shape: 2
+  minRadius: 0
+  maxRadius: 7
+  centreWeight: -1.38
+  useTide: 0
+  victoryCondition: 3
+  targetEnemyId: 
+  roundsToSurvive: 7
+  protectedObjectPrefab: {fileID: 3591143168962346718, guid: a7fdd434da9ff224eb15f3d5fa9f66ec, type: 3}
+  protectedObjectName: altar
+  protectedObjectPosition: {x: 5, y: 5}
+  obstacles: []
+  bushes: []
+  enemies:
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+    amount: 1
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+    amount: 1
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+    amount: 1
+  - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
+    character: {fileID: 11400000, guid: 881839767ceea2245b698f4f867dba66, type: 2}
+    enemyId: penis
+    amount: 1
+  bosses: []

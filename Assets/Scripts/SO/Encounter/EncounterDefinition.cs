@@ -11,7 +11,8 @@ public enum VictoryCondition
 {
     DefeatAllEnemies,
     SurviveRounds,
-    DefeatSpecificEnemy
+    DefeatSpecificEnemy,
+    ProtectObject
 }
 
 // ============================================================
@@ -52,6 +53,12 @@ public class EncounterDefinition : ScriptableObject
     [Header("Music")]
     public AudioClip music;
 
+    public AudioClip[] BackgroundFX;
+
+    // ========================================================
+    // GRID
+    // ========================================================
+
     [Header("Grid")]
     [Min(1)]
     public int width = 11;
@@ -69,7 +76,22 @@ public class EncounterDefinition : ScriptableObject
     public int maxRadius = 5;
 
     // ========================================================
-    // TIDE SETTINGS
+    // ENEMY SPAWN DISTRIBUTION
+    // ========================================================
+
+    [Header("Enemy Spawn Distribution")]
+    [Tooltip(
+        "Controls enemy spawn preference based on distance " +
+        "from the grid centre. " +
+        "Positive = centre preference. " +
+        "Negative = edge preference. " +
+        "Zero = uniform random."
+    )]
+    [Range(-2f, 2f)]
+    public float centreWeight = 0.5f;
+
+    // ========================================================
+    // TIDE
     // ========================================================
 
     [Header("Tide Settings")]
@@ -84,24 +106,63 @@ public class EncounterDefinition : ScriptableObject
     public VictoryCondition victoryCondition =
         VictoryCondition.DefeatAllEnemies;
 
+    // ========================================================
+    // SPECIFIC TARGET
+    // ========================================================
+
     [Header("Specific Target")]
     public string targetEnemyId;
+
+    // ========================================================
+    // SURVIVAL
+    // ========================================================
 
     [Header("Survival")]
     [Min(1)]
     public int roundsToSurvive = 5;
 
+    // ========================================================
+    // PROTECT OBJECT
+    // ========================================================
+
+    [Header("Protect Object")]
+    [Tooltip("Prefab of the object the player must protect.")]
+    public GameObject protectedObjectPrefab;
+
+    [Tooltip("Display name of the protected object.")]
+    public string protectedObjectName = "Protected Object";
+
+    [Tooltip("Grid position where the protected object spawns.")]
+    public Vector2Int protectedObjectPosition =
+        new Vector2Int(5, 5);
+
+    // ========================================================
+    // OBSTACLES
+    // ========================================================
+
     [Header("Obstacle Spawn")]
     public List<ObstacleSpawnData> obstacles =
         new List<ObstacleSpawnData>();
+
+    // ========================================================
+    // BUSHES
+    // ========================================================
 
     [Header("Bush Spawn")]
     public List<ObstacleSpawnData> bushes =
         new List<ObstacleSpawnData>();
 
+    // ========================================================
+    // ENEMIES
+    // ========================================================
+
     [Header("Enemy Spawn")]
     public List<EnemySpawnData> enemies =
         new List<EnemySpawnData>();
+
+    // ========================================================
+    // BOSSES
+    // ========================================================
 
     [Header("Boss Spawn")]
     public List<EnemySpawnData> bosses =
@@ -137,11 +198,15 @@ public class EnemySpawnData
     [Tooltip(
         "Sets the name and passives. " +
         "Health, team and abilities come from the prefab. " +
-        "Empty = use the character that is on the prefab.")]
+        "Empty = use the character that is on the prefab."
+    )]
     public CharacterSO character;
 
     [Header("Encounter ID")]
-    [Tooltip("Only needed for Defeat Specific Enemy: must match Target Enemy Id.")]
+    [Tooltip(
+        "Only needed for Defeat Specific Enemy: " +
+        "must match Target Enemy Id."
+    )]
     public string enemyId;
 
     [Header("Amount")]
