@@ -132,9 +132,7 @@ public class EncounterDefinition : ScriptableObject
     [Tooltip("Display name of the protected object.")]
     public string protectedObjectName = "Protected Object";
 
-    [Tooltip("Grid position where the protected object spawns.")]
-    public Vector2Int protectedObjectPosition =
-        new Vector2Int(5, 5);
+  
 
     // ========================================================
     // OBSTACLES

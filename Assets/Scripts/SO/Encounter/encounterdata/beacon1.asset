@@ -19,8 +19,8 @@ MonoBehaviour:
   dayNight: 0
   music: {fileID: 0}
   BackgroundFX: []
-  width: 13
-  height: 13
+  width: 15
+  height: 15
   shape: 2
   minRadius: 0
   maxRadius: 7
@@ -31,7 +31,6 @@ MonoBehaviour:
   roundsToSurvive: 7
   protectedObjectPrefab: {fileID: 3591143168962346718, guid: a7fdd434da9ff224eb15f3d5fa9f66ec, type: 3}
   protectedObjectName: altar
-  protectedObjectPosition: {x: 5, y: 5}
   obstacles: []
   bushes: []
   enemies:

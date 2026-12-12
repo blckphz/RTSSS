@@ -394,6 +394,8 @@ public class EncounterManager : MonoBehaviour
             return;
         }
 
+        // Spawn a new enemy wave for survival encounters,
+        // including ProtectObject encounters.
         if (UsesSurvival())
             SpawnNextRoundEnemies();
 
@@ -475,10 +477,9 @@ public class EncounterManager : MonoBehaviour
             return;
         }
 
-        // DefeatAllEnemies and ProtectObject both require
-        // all living enemies to be defeated.
-        if (condition == VictoryCondition.DefeatAllEnemies ||
-            condition == VictoryCondition.ProtectObject)
+        // Normal DefeatAllEnemies encounters end when enemies are gone.
+        // Survival and ProtectObject encounters do not end on enemy death.
+        if (condition == VictoryCondition.DefeatAllEnemies)
         {
             CheckVictoryConditions();
         }
@@ -506,8 +507,8 @@ public class EncounterManager : MonoBehaviour
             UsesSurvival())
             return;
 
-        if (CurrentVictoryCondition == VictoryCondition.DefeatAllEnemies ||
-            CurrentVictoryCondition == VictoryCondition.ProtectObject)
+        if (CurrentVictoryCondition ==
+            VictoryCondition.DefeatAllEnemies)
         {
             CheckVictoryConditions();
         }
@@ -533,7 +534,6 @@ public class EncounterManager : MonoBehaviour
         switch (CurrentVictoryCondition)
         {
             case VictoryCondition.DefeatAllEnemies:
-            case VictoryCondition.ProtectObject:
 
                 if (!HasLivingEnemies())
                 {
@@ -562,6 +562,7 @@ public class EncounterManager : MonoBehaviour
         if (!encounterRunning || roundManager == null)
             return;
 
+        // Both SurviveRounds and ProtectObject use round-based victory.
         if (UsesSurvival())
         {
             if (roundManager.GetCurrentRound() >= RoundsToSurvive)
@@ -684,12 +685,11 @@ public class EncounterManager : MonoBehaviour
 
         VictoryCondition condition = CurrentVictoryCondition;
 
-        if ((condition == VictoryCondition.DefeatAllEnemies ||
-             condition == VictoryCondition.ProtectObject) &&
+        if (condition == VictoryCondition.DefeatAllEnemies &&
             HasLivingEnemies())
             return;
 
-        if (condition == VictoryCondition.SurviveRounds &&
+        if (UsesSurvival() &&
             (roundManager == null ||
              roundManager.GetCurrentRound() < RoundsToSurvive))
             return;
@@ -751,6 +751,7 @@ public class EncounterManager : MonoBehaviour
         switch (currentEncounter.victoryCondition)
         {
             case VictoryCondition.SurviveRounds:
+            case VictoryCondition.ProtectObject:
 
                 if (currentEncounter.roundsToSurvive > 0)
                     return true;
@@ -850,10 +851,11 @@ public class EncounterManager : MonoBehaviour
     // HELPERS
     // ========================================================
 
+    // ProtectObject now behaves as a survival encounter.
     private bool UsesSurvival()
     {
-        return CurrentVictoryCondition ==
-               VictoryCondition.SurviveRounds;
+        return CurrentVictoryCondition == VictoryCondition.SurviveRounds ||
+               CurrentVictoryCondition == VictoryCondition.ProtectObject;
     }
 
     private void SetEncounterState(EncounterState state)

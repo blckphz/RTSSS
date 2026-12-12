@@ -40,7 +40,7 @@ MonoBehaviour:
   explosionRadius: 0
   useAbilityDamage: 1
   explosionDamage: 10
-  attackStartPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
+  attackStartPrefab: {fileID: 0}
   attackStartOffset: {x: 0, y: 0, z: 0}
   attackStartDuration: 2
   rotationOffset: 90
