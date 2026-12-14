@@ -14,14 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CharacterSO
   characterName: King Claw
   icon: {fileID: 0}
+  BackSprite: {fileID: 0}
   prefabToSpawn: {fileID: 4030345030637247355, guid: 53e32e8f07cc7c841aaeb6de4d94e88d, type: 3}
   team: 2
   isPlayerCharacter: 0
-  maxHealth: 200
+  maxHealth: 250
   moveRange: 3
   canwalkdiagonally: 1
+  unitType: 0
   enemyFootprintSize: 3
   abilities:
   - {fileID: 11400000, guid: 65df33496ba4da24d8f146e3fe131e3e, type: 2}
+  passives: []
   RangedAttacker: 0
   upgrades: []

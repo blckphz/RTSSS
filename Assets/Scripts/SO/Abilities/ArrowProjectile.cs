@@ -15,6 +15,9 @@ public class ArrowProjectile : MonoBehaviour
     [Header("Piercing")]
     [SerializeField] private float collisionRadius = 0.15f;
 
+    [Header("Lifetime")]
+    [SerializeField] private float lifetime = 5f;
+
     [Header("Target Hitbox")]
     [SerializeField] private string attackHitboxName = "AttackHitbox";
 
@@ -29,6 +32,8 @@ public class ArrowProjectile : MonoBehaviour
 
     private int targetsHit;
 
+    private float lifetimeTimer;
+
     private bool initialized;
 
     private readonly HashSet<GameObject> hitTargets =
@@ -38,6 +43,15 @@ public class ArrowProjectile : MonoBehaviour
     {
         if (!initialized)
             return;
+
+        // Lifetime countdown
+        lifetimeTimer -= Time.deltaTime;
+
+        if (lifetimeTimer <= 0f)
+        {
+            Destroy(gameObject);
+            return;
+        }
 
         Move();
         CheckForTargets();
@@ -70,6 +84,9 @@ public class ArrowProjectile : MonoBehaviour
 
         targetsHit = 0;
         hitTargets.Clear();
+
+        // Reset projectile lifetime
+        lifetimeTimer = lifetime;
 
         initialized = true;
 
@@ -264,7 +281,6 @@ public class ArrowProjectile : MonoBehaviour
     // DEAL DAMAGE
     // ============================================================
 
-
     private void DealDamage(GameObject target)
     {
         if (target == null)
@@ -281,10 +297,9 @@ public class ArrowProjectile : MonoBehaviour
             ? ability.GetDamageType()
             : AbilitySO.DamageType.Special;
 
-        // Send typed damage so the target's passive resistance applies.
+        // Send typed damage so target resistance applies.
         health.TakeDamage(damage, damageType, owner);
     }
-
 
     // ============================================================
     // DEBUG

@@ -15,6 +15,13 @@ public enum VictoryCondition
     ProtectObject
 }
 
+public enum Difficulty
+{
+    Easy,
+    Medium,
+    Hard
+}
+
 // ============================================================
 // DAY / NIGHT
 // ============================================================
@@ -43,6 +50,9 @@ public class EncounterDefinition : ScriptableObject
 
     [Header("Map Node")]
     public Sprite mapNodeIcon;
+
+    [Header("Difficultiy")]
+    public Difficulty difficulty;
 
     [Header("Biome")]
     public string biomeGameObjectName;
@@ -87,7 +97,7 @@ public class EncounterDefinition : ScriptableObject
         "Negative = edge preference. " +
         "Zero = uniform random."
     )]
-    [Range(-2f, 2f)]
+    [Range(-3f, 3f)]
     public float centreWeight = 0.5f;
 
     // ========================================================

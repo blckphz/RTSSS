@@ -54,9 +54,20 @@ public class LevelMapManager : MonoBehaviour
     [SerializeField] private EncounterDefinition bossEncounter;
 
     [Header("Encounter Selection")]
-    [Range(0f, 1f)]
-    [SerializeField] private float eliteChance = 0.2f;
     [SerializeField] private bool allowEncounterRepeats = true;
+
+    [Header("Difficulty Progression")]
+    [Tooltip("Number of rows containing Easy encounters.")]
+    [Min(0)]
+    [SerializeField] private int easyRows = 2;
+
+    [Tooltip("Number of rows containing Medium encounters.")]
+    [Min(0)]
+    [SerializeField] private int mediumRows = 3;
+
+    [Tooltip("Number of rows containing Hard encounters.")]
+    [Min(0)]
+    [SerializeField] private int hardRows = 2;
 
     [Header("Map Settings")]
     [SerializeField] private int rows = 8;
@@ -101,7 +112,6 @@ public class LevelMapManager : MonoBehaviour
     private LevelNode currentNode;
     private bool mapGenerated;
 
-    // The final node was just won; the run ends once its reward is picked.
     private bool runCompletePending;
 
     private void Start()
@@ -112,9 +122,6 @@ public class LevelMapManager : MonoBehaviour
             session.NewRunPending &&
             !session.IsLoadingSavedRun)
         {
-            // Upgrades for a new run are reset by GameStateManager.Awake,
-            // before any Start runs, so it cannot wipe units that
-            // registered in the meantime.
             GenerateMap();
             return;
         }
@@ -132,7 +139,9 @@ public class LevelMapManager : MonoBehaviour
         EncounterManager.OnEncounterVictory -= HandleEncounterVictory;
     }
 
+    // ========================================================
     // LOAD OR GENERATE
+    // ========================================================
 
     private void LoadMapOrGenerate()
     {
@@ -140,7 +149,9 @@ public class LevelMapManager : MonoBehaviour
             GenerateMap();
     }
 
+    // ========================================================
     // MAP GENERATION
+    // ========================================================
 
     [ContextMenu("Regenerate Map")]
     public void GenerateMap()
@@ -164,10 +175,6 @@ public class LevelMapManager : MonoBehaviour
         if (session != null)
             session.NewRunMapGenerated();
 
-        // While the starting upgrade is still being chosen, the first
-        // save is left to GameStateManager. Saving here would write a
-        // run without its starting upgrade, and Continue would never
-        // offer that choice again.
         if (session == null || !session.StartingUpgradePending)
             SaveMap();
     }
@@ -181,6 +188,10 @@ public class LevelMapManager : MonoBehaviour
         rows = Mathf.Max(2, rows);
         minNodesPerRow = Mathf.Max(1, minNodesPerRow);
         maxNodesPerRow = Mathf.Max(minNodesPerRow, maxNodesPerRow);
+
+        easyRows = Mathf.Max(0, easyRows);
+        mediumRows = Mathf.Max(0, mediumRows);
+        hardRows = Mathf.Max(0, hardRows);
 
         lineWidth = Mathf.Max(0.001f, lineWidth);
         lineEndPadding = Mathf.Max(0f, lineEndPadding);
@@ -282,7 +293,9 @@ public class LevelMapManager : MonoBehaviour
         return node;
     }
 
+    // ========================================================
     // NODE POSITIONING
+    // ========================================================
 
     private Vector2 GetValidNodePosition(
         Vector2 baseOrigin,
@@ -341,7 +354,9 @@ public class LevelMapManager : MonoBehaviour
         return true;
     }
 
+    // ========================================================
     // NODE ICON
+    // ========================================================
 
     private void SetNodeIconSprite(
         GameObject iconObject,
@@ -367,28 +382,87 @@ public class LevelMapManager : MonoBehaviour
             image.sprite = sprite;
     }
 
-    // ENCOUNTER SELECTION
+    // ========================================================
+    // DIFFICULTY PROGRESSION
+    // ========================================================
+
+    private Difficulty GetDifficultyForRow(int row)
+    {
+        int easyEnd = 1 + easyRows;
+        int mediumEnd = easyEnd + mediumRows;
+
+        if (row < easyEnd)
+            return Difficulty.Easy;
+
+        if (row < mediumEnd)
+            return Difficulty.Medium;
+
+        return Difficulty.Hard;
+    }
+
+    private List<EncounterDefinition> GetEncounterPool(
+        Difficulty difficulty)
+    {
+        List<EncounterDefinition> pool =
+            new List<EncounterDefinition>();
+
+        // Search normal encounters.
+        if (normalEncounters != null)
+        {
+            foreach (EncounterDefinition encounter in normalEncounters)
+            {
+                if (encounter != null &&
+                    encounter.difficulty == difficulty)
+                {
+                    pool.Add(encounter);
+                }
+            }
+        }
+
+        // Search elite encounters too.
+        if (eliteEncounters != null)
+        {
+            foreach (EncounterDefinition encounter in eliteEncounters)
+            {
+                if (encounter != null &&
+                    encounter.difficulty == difficulty)
+                {
+                    pool.Add(encounter);
+                }
+            }
+        }
+
+        return pool;
+    }
 
     private EncounterDefinition GetEncounterForNode(int row)
     {
+        // First row always uses the starting encounter.
         if (row == 0)
             return startEncounter;
 
+        // Last row always uses the boss encounter.
         if (row == rows - 1)
             return bossEncounter;
 
-        if (Random.value < eliteChance &&
-            eliteEncounters != null &&
-            eliteEncounters.Count > 0)
-            return GetRandomEncounter(eliteEncounters);
+        Difficulty difficulty = GetDifficultyForRow(row);
 
-        if (normalEncounters != null && normalEncounters.Count > 0)
-            return GetRandomEncounter(normalEncounters);
+        List<EncounterDefinition> pool =
+            GetEncounterPool(difficulty);
 
-        if (eliteEncounters != null && eliteEncounters.Count > 0)
-            return GetRandomEncounter(eliteEncounters);
+        // Fallback if no encounters exist for this difficulty.
+        if (pool == null || pool.Count == 0)
+        {
+            Debug.LogWarning(
+                "No encounters found for difficulty: " +
+                difficulty +
+                ". Check your EncounterDefinition assets."
+            );
 
-        return null;
+            return null;
+        }
+
+        return GetRandomEncounter(pool);
     }
 
     private EncounterDefinition GetRandomEncounter(
@@ -400,7 +474,8 @@ public class LevelMapManager : MonoBehaviour
         if (allowEncounterRepeats)
             return pool[Random.Range(0, pool.Count)];
 
-        List<EncounterDefinition> unused = new List<EncounterDefinition>();
+        List<EncounterDefinition> unused =
+            new List<EncounterDefinition>();
 
         foreach (EncounterDefinition candidate in pool)
         {
@@ -469,7 +544,9 @@ public class LevelMapManager : MonoBehaviour
         return null;
     }
 
+    // ========================================================
     // SQUAD SAVE / LOAD
+    // ========================================================
 
     private string GetSelectedSquadId()
     {
@@ -498,22 +575,18 @@ public class LevelMapManager : MonoBehaviour
         }
     }
 
+    // ========================================================
     // SAVE MAP
+    // ========================================================
 
     public void SaveMap()
     {
         if (GameSaverScript.Instance == null)
             return;
 
-        // Nothing to save yet. Writing now would replace a good save
-        // with an empty map.
         if (!mapGenerated)
             return;
 
-        // A dead hero's run is over. This covers a win and a death in
-        // the same moment (for example one explosion killing both the
-        // last enemy and the hero), which would otherwise bring back
-        // the save that the game over just deleted.
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
         if (playerData != null &&
@@ -569,7 +642,8 @@ public class LevelMapManager : MonoBehaviour
             saveData.nodes.Add(savedNode);
         }
 
-        GameSaveData previousSave = GameSaverScript.Instance.LoadGame();
+        GameSaveData previousSave =
+            GameSaverScript.Instance.LoadGame();
 
         if (UpdateManager.Instance != null)
         {
@@ -587,7 +661,6 @@ public class LevelMapManager : MonoBehaviour
             saveData.purchasedUpgradeIds = new List<string>();
 
         saveData.playerHealth = GetPlayerHealthForSave(previousSave);
-
         saveData.runStats = RunStats.ToSaveList();
 
         GameSaverScript.Instance.SaveGame(saveData);
@@ -597,7 +670,6 @@ public class LevelMapManager : MonoBehaviour
     {
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
-        // The hero has been on the field this run: its health is known.
         if (playerData != null &&
             playerData.IsInitialized() &&
             playerData.IsAlive())
@@ -605,15 +677,15 @@ public class LevelMapManager : MonoBehaviour
             return playerData.GetHealth();
         }
 
-        // The hero has not been spawned since the run was loaded:
-        // keep what the save already says.
         if (previousSave != null && previousSave.HasPlayerHealth())
             return previousSave.playerHealth;
 
         return GameSaveData.UnknownHealth;
     }
 
+    // ========================================================
     // LOAD MAP
+    // ========================================================
 
     public bool LoadMap()
     {
@@ -706,7 +778,6 @@ public class LevelMapManager : MonoBehaviour
 
         RunStats.LoadFromSave(data.runStats);
 
-        // The hero spawns with the health it had when the run was saved.
         if (PlayerDataManager.Instance != null)
         {
             PlayerDataManager.Instance.RestoreFromSave(
@@ -720,7 +791,9 @@ public class LevelMapManager : MonoBehaviour
         return true;
     }
 
+    // ========================================================
     // PATH GENERATION
+    // ========================================================
 
     private void GeneratePaths()
     {
@@ -846,7 +919,9 @@ public class LevelMapManager : MonoBehaviour
         return false;
     }
 
+    // ========================================================
     // LINE DRAWING
+    // ========================================================
 
     private void DrawLines2D()
     {
@@ -960,7 +1035,9 @@ public class LevelMapManager : MonoBehaviour
         return image;
     }
 
+    // ========================================================
     // START NODE
+    // ========================================================
 
     private void UnlockStartNode()
     {
@@ -977,7 +1054,9 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(node);
     }
 
+    // ========================================================
     // NODE SELECTION
+    // ========================================================
 
     public void SetCurrentNode(IconBehav icon)
     {
@@ -1054,7 +1133,9 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(selectedNode);
     }
 
+    // ========================================================
     // VICTORY AND REWARDS
+    // ========================================================
 
     private void HandleEncounterVictory(
         EncounterDefinition completedEncounter)
@@ -1066,16 +1147,12 @@ public class LevelMapManager : MonoBehaviour
             currentNode.Encounter == bossEncounter ||
             completedEncounter == bossEncounter;
 
-        // The last row has no nodes after it: winning it ends the run.
         bool isFinalNode = currentNode.Row >= mapNodes.Count - 1;
 
         CompleteCurrentNode();
 
         runCompletePending = isFinalNode;
 
-        // A finished run must not be continuable. Delete the save now
-        // rather than after the reward, so quitting on the reward
-        // screen cannot leave a save with nothing left to play.
         if (isFinalNode && GameSaverScript.Instance != null)
             GameSaverScript.Instance.DeleteSave();
 
@@ -1090,8 +1167,6 @@ public class LevelMapManager : MonoBehaviour
 
         if (upgradeChoiceUI == null)
         {
-            // No reward screen: carry on instead of leaving the
-            // Continue button disabled forever.
             OnRewardSelected();
             return;
         }
@@ -1161,7 +1236,9 @@ public class LevelMapManager : MonoBehaviour
         SaveMap();
     }
 
+    // ========================================================
     // MAP VISIBILITY
+    // ========================================================
 
     public void HideMap()
     {
@@ -1205,7 +1282,9 @@ public class LevelMapManager : MonoBehaviour
             ShowMap();
     }
 
+    // ========================================================
     // FIND NODE
+    // ========================================================
 
     private LevelNode FindNode(Transform target)
     {
@@ -1224,7 +1303,9 @@ public class LevelMapManager : MonoBehaviour
         return null;
     }
 
+    // ========================================================
     // UPDATE ICON
+    // ========================================================
 
     private void UpdateIconState(LevelNode node)
     {
@@ -1261,7 +1342,9 @@ public class LevelMapManager : MonoBehaviour
             image.sprite = node.Encounter.mapNodeIcon;
     }
 
+    // ========================================================
     // CLOSEST NODE
+    // ========================================================
 
     private LevelNode GetClosestNode(
         LevelNode target,
@@ -1291,7 +1374,9 @@ public class LevelMapManager : MonoBehaviour
         return closest;
     }
 
+    // ========================================================
     // CLEAR MAP
+    // ========================================================
 
     private void ClearMap()
     {
@@ -1317,7 +1402,9 @@ public class LevelMapManager : MonoBehaviour
         mapGenerated = false;
     }
 
+    // ========================================================
     // GETTERS
+    // ========================================================
 
     public List<List<LevelNode>> GetMapNodes()
     {

@@ -12,9 +12,7 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "FrontAttack", menuName = "Combat/Abilities/FrontAttack")]
 public class FrontAttack : AbilitySO
 {
-    [Header("Front Attack Effect")]
-    [SerializeField] private GameObject hitEffectPrefab;
-    [SerializeField] private Vector3 hitEffectOffset;
+
 
     [Header("Attack Start Effect")]
     [SerializeField] private GameObject attackStartPrefab;

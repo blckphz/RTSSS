@@ -965,4 +965,39 @@ public class ChainLightning : AbilitySO
             .AddStat("Bounce Detection",
                 detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles"));
     }
+
+    // ============================================================
+    // SHARED HIT EFFECT
+    // ============================================================
+
+    public void PlayAbilityHitEffect(
+        GameObject target,
+        Quaternion rotation)
+    {
+        if (hitEffectPrefab == null || target == null)
+            return;
+
+        GameObject effect = Instantiate(
+            hitEffectPrefab,
+            target.transform.position + hitEffectOffset,
+            rotation
+        );
+
+        if (effect == null)
+            return;
+
+        ParticleSystem[] particles =
+            effect.GetComponentsInChildren<ParticleSystem>(true);
+
+        foreach (ParticleSystem particle in particles)
+        {
+            particle.Stop(
+                true,
+                ParticleSystemStopBehavior.StopEmittingAndClear
+            );
+
+            particle.Play(true);
+        }
+    }
+
 }

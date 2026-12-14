@@ -16,6 +16,12 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     public string characterName;
     public Sprite icon;
     public Sprite BackSprite;
+    public AudioClip spawnSound;
+
+    [Header("Character Songs")]
+    [TextArea(2, 4)]
+    public string[] Songs;
+
 
     [Header("Prefab")]
     public GameObject prefabToSpawn;
@@ -85,4 +91,28 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
 
         return null;
     }
+
+
+
+    public string GetRandomSong()
+    {
+        if (Songs == null || Songs.Length == 0)
+            return null;
+
+        List<string> validSongs = new List<string>();
+
+        foreach (string song in Songs)
+        {
+            if (!string.IsNullOrWhiteSpace(song))
+                validSongs.Add(song);
+        }
+
+        if (validSongs.Count == 0)
+            return null;
+
+        int randomIndex = UnityEngine.Random.Range(0, validSongs.Count);
+
+        return validSongs[randomIndex];
+    }
+
 }

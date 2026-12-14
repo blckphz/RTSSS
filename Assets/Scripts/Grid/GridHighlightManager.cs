@@ -97,6 +97,12 @@ public class GridHighlightManager : MonoBehaviour
     private readonly List<Transform> tempTargetTransformList =
         new List<Transform>(16);
 
+    private readonly HashSet<Vector2Int> dragPreviewCells =
+    new HashSet<Vector2Int>();
+
+    private bool dragPreviewIsHeal;
+
+
     private Vector2Int placementPosition;
     private bool hasPlacementPosition;
 
@@ -226,6 +232,7 @@ public class GridHighlightManager : MonoBehaviour
         suppressMovementHighlight = false;
 
         ResetShotgunDirection();
+        ClearDragAbilityPreview();
     }
 
     // ============================================================
@@ -342,6 +349,18 @@ public class GridHighlightManager : MonoBehaviour
             visual.ShowPlacement();
             return;
         }
+
+        // CARD DRAG ABILITY PREVIEW
+        if (dragPreviewCells.Contains(position))
+        {
+            if (dragPreviewIsHeal)
+                visual.ShowHeal();
+            else
+                visual.ShowAbility();
+
+            return;
+        }
+
 
         // BOMB PREVIEW MUST BE CHECKED BEFORE ABILITY CELLS.
         // This ensures explosion tiles show the ripple even when
@@ -1412,7 +1431,7 @@ public class GridHighlightManager : MonoBehaviour
         ClearPlacementTile();
         ClearMovementRange();
         ClearAbilityRange();
-
+        ClearDragAbilityPreview();
         ClearAllTargetHovers();
         ClearAllTargetPulse();
 
@@ -1486,4 +1505,82 @@ public class GridHighlightManager : MonoBehaviour
 
         RefreshGrid();
     }
+
+    // ============================================================
+    // CARD DRAG ABILITY PREVIEW
+    // ============================================================
+
+    public void ShowDragAbilityPreview(
+        AbilitySO ability,
+        GameObject previewUser,
+        Vector2Int origin)
+    {
+        if (ability == null ||
+            previewUser == null ||
+            gridManager == null)
+        {
+            ClearDragAbilityPreview();
+            return;
+        }
+
+        // Calculate range from the ghost's hovered grid position.
+        // The real unit is never moved or modified.
+        List<Vector2Int> newTiles =
+            ability.GetRangeTiles(gridManager, previewUser);
+
+        if (newTiles == null)
+        {
+            ClearDragAbilityPreview();
+            return;
+        }
+
+        tempCellList.Clear();
+        tempCellList.AddRange(dragPreviewCells);
+
+        dragPreviewCells.Clear();
+
+        for (int i = 0; i < newTiles.Count; i++)
+        {
+            Vector2Int position = newTiles[i];
+
+            if (gridManager.IsInsideGrid(position))
+                dragPreviewCells.Add(position);
+        }
+
+        dragPreviewIsHeal = ability.IsHealing;
+
+        for (int i = 0; i < tempCellList.Count; i++)
+            RefreshTile(tempCellList[i]);
+
+        RefreshCells(dragPreviewCells);
+
+        tempCellList.Clear();
+    }
+
+    public void ClearDragAbilityPreview()
+    {
+        if (dragPreviewCells.Count == 0)
+        {
+            dragPreviewIsHeal = false;
+            return;
+        }
+
+        tempCellList.Clear();
+        tempCellList.AddRange(dragPreviewCells);
+
+        dragPreviewCells.Clear();
+
+        for (int i = 0; i < tempCellList.Count; i++)
+            RefreshTile(tempCellList[i]);
+
+        tempCellList.Clear();
+
+        dragPreviewIsHeal = false;
+    }
+
+    public bool IsDragPreviewCell(Vector2Int position)
+    {
+        return dragPreviewCells.Contains(position);
+    }
+
 }

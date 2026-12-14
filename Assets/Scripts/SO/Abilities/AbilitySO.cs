@@ -18,8 +18,8 @@ public abstract class AbilitySO : ScriptableObject
 
     public enum AttackType
     {
-       Melee,
-       Ranged
+        Melee,
+        Ranged
     }
 
     public enum Grounded
@@ -71,6 +71,12 @@ public abstract class AbilitySO : ScriptableObject
 
     [Tooltip("Played once when the ability is used. Leave empty for no sound.")]
     public AudioClip launchSFX;
+
+    [Header("Attack Effect")]
+    [SerializeField] public GameObject hitEffectPrefab;
+    [SerializeField] public Vector3 hitEffectOffset;
+
+
 
     [Header("Ability Slot")]
     [Tooltip(
@@ -1068,4 +1074,40 @@ public abstract class AbilitySO : ScriptableObject
 
         return CanHitTile(gridManager, user, targetTile);
     }
+
+    // ============================================================
+    // SHARED HIT EFFECT
+    // ============================================================
+
+    public void PlayAbilityHitEffect(
+        GameObject target,
+        Quaternion rotation
+    )
+    {
+        if (hitEffectPrefab == null || target == null)
+            return;
+
+        GameObject effect = Instantiate(
+            hitEffectPrefab,
+            target.transform.position + hitEffectOffset,
+            rotation
+        );
+
+        if (effect == null)
+            return;
+
+        ParticleSystem[] particles =
+            effect.GetComponentsInChildren<ParticleSystem>(true);
+
+        foreach (ParticleSystem particle in particles)
+        {
+            particle.Stop(
+                true,
+                ParticleSystemStopBehavior.StopEmittingAndClear
+            );
+
+            particle.Play(true);
+        }
+    }
+
 }

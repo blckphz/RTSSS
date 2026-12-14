@@ -48,7 +48,6 @@ public class RoundManager : MonoBehaviour
     private readonly List<AbilityLogEntry> roundAbilityLogs =
         new List<AbilityLogEntry>();
 
-    // Reused lists for the round start / round end callbacks.
     private readonly List<IRoundStartListener> roundStartListeners =
         new List<IRoundStartListener>();
 
@@ -138,7 +137,6 @@ public class RoundManager : MonoBehaviour
             return;
         }
 
-        // Immediately suppress and clear movement range.
         if (gridHighlightManager != null)
         {
             gridHighlightManager.DisableMovementRangeImmediately(
@@ -156,8 +154,6 @@ public class RoundManager : MonoBehaviour
 
         Debug.Log("[RoundManager] Round started. Preparing units.");
 
-        // Do not re-enable movement highlights here.
-        // They remain suppressed until the player/ally phase begins.
         CombatUtility.SetPlayerInputLocked(false);
 
         if (lineWalkPreview != null)
@@ -188,7 +184,6 @@ public class RoundManager : MonoBehaviour
         if (canvasInfoManager != null)
             canvasInfoManager.RefreshCurrentSelection();
 
-        // Restore movement highlighting for the new player turn.
         if (gridHighlightManager != null)
         {
             gridHighlightManager.EnableMovementRangeHighlights(
@@ -314,6 +309,11 @@ public class RoundManager : MonoBehaviour
                 continue;
             }
 
+            // Only objects tagged "Enemy" can take enemy turns.
+            // Barrels and other environmental objects are skipped.
+            if (!enemy.CompareTag("Enemy"))
+                continue;
+
             // Units that never take a turn (eggs, totems, ...).
             if (enemy.GetComponent<ISkipsEnemyTurn>() != null)
                 continue;
@@ -329,18 +329,6 @@ public class RoundManager : MonoBehaviour
                 continue;
             }
 
-            // A status effect that stops the unit from acting costs it
-            // this turn. The effect counts down at the end of the round.
-            if (StatusEffectManager.PreventsActing(enemy))
-            {
-                if (delayBetweenUnits > 0f)
-                    yield return unitDelay;
-
-                continue;
-            }
-
-            // A unit can replace the standard "move, then attack" turn
-            // with its own behaviour (a boss phase, a fleeing enemy).
             ICustomEnemyTurn customTurn =
                 enemy.GetComponent<ICustomEnemyTurn>();
 
@@ -351,6 +339,7 @@ public class RoundManager : MonoBehaviour
             if (!usesCustomTurn && !HasAnyAbility(enemy))
                 continue;
 
+            // Camera only moves to valid, tagged enemies.
             if (canvasJuiceManager != null)
                 canvasJuiceManager.MoveCameraToUnit(
                     enemy.transform);
@@ -428,7 +417,6 @@ public class RoundManager : MonoBehaviour
 
     private void EnablePlayerTurnInteraction()
     {
-
         CombatUtility.SetPlayerInputLocked(false);
 
         if (gridHighlightManager != null)
@@ -565,11 +553,6 @@ public class RoundManager : MonoBehaviour
 
     // ==================================================
     // ROUND CALLBACKS
-    //
-    // Any component on a unit that implements IRoundStartListener or
-    // IRoundEndListener is called here: passives, status effects,
-    // turret charges, boss rules. RoundManager does not need to know
-    // which unit types exist.
     // ==================================================
 
     private void NotifyRoundStart(AttackUnit unit)

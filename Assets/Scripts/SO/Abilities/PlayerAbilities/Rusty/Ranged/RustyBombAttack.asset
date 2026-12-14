@@ -34,7 +34,7 @@ MonoBehaviour:
   targetType: 0
   groundtype: 0
   range: 4
-  minDistance: 2
+  minDistance: 1
   rangeShape: 1
   bombProjectilePrefab: {fileID: 6696783540544688903, guid: 80f73fe7f148d51469ff390a05d7ef9d, type: 3}
   projectileSpeed: 8

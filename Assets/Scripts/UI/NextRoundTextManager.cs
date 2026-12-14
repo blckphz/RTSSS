@@ -1,104 +1,108 @@
-﻿using System.Collections;
+﻿
+using System.Collections;
 using TMPro;
 using UnityEngine;
 
 public class NextRoundTextManager : MonoBehaviour
 {
     [Header("UI References")]
-    [SerializeField]
-    private CanvasGroup canvasGroup;
-
-    [SerializeField]
-    private RectTransform animationTarget;
-
-    [SerializeField]
-    private TMP_Text turnText;
-
+    [SerializeField] private CanvasGroup canvasGroup;
+    [SerializeField] private RectTransform animationTarget;
+    [SerializeField] private TMP_Text turnText;
 
     [Header("Cinematic Bars")]
-    [SerializeField]
-    private RectTransform topBar;
-
-    [SerializeField]
-    private RectTransform bottomBar;
-
+    [SerializeField] private RectTransform topBar;
+    [SerializeField] private RectTransform bottomBar;
 
     [Header("Text")]
-    [SerializeField]
-    private string enemyTurnText = "ENEMY TURN";
-
-    [SerializeField]
-    private string playerTurnText = "PLAYER TURN";
-
+    [SerializeField] private string enemyTurnText = "ENEMY TURN";
+    [SerializeField] private string playerTurnText = "PLAYER TURN";
 
     [Header("Text Colors")]
-    [SerializeField]
-    private Color playerTurnColor = Color.white;
-
-    [SerializeField]
-    private Color enemyTurnColor = Color.red;
-
+    [SerializeField] private Color playerTurnColor = Color.white;
+    [SerializeField] private Color enemyTurnColor = Color.red;
 
     [Header("Round Start Audio")]
-    [SerializeField]
-    private AudioSource roundAudioSource;
-
-    [SerializeField]
-    private AudioClip enemyRoundStartClip;
+    [SerializeField] private AudioSource roundAudioSource;
+    [SerializeField] private AudioClip enemyRoundStartClip;
 
     [SerializeField, Range(0f, 1f)]
     private float enemyRoundStartVolume = 0.8f;
 
-    [SerializeField]
-    private AudioClip playerRoundStartClip;
+    [SerializeField] private AudioClip playerRoundStartClip;
 
     [SerializeField, Range(0f, 1f)]
     private float playerRoundStartVolume = 0.8f;
 
-
     [Header("Timing")]
-    [SerializeField]
-    private float fadeInDuration = 0.18f;
-
-    [SerializeField]
-    private float visibleDuration = 0.25f;
-
-    [SerializeField]
-    private float fadeOutDuration = 0.22f;
-
+    [SerializeField] private float fadeInDuration = 0.18f;
+    [SerializeField] private float visibleDuration = 0.25f;
+    [SerializeField] private float fadeOutDuration = 0.22f;
 
     [Header("Movement")]
-    [SerializeField]
-    private Vector2 startOffset = new Vector2(0f, -40f);
-
-    [SerializeField]
-    private Vector2 endOffset = new Vector2(0f, 40f);
-
+    [SerializeField] private Vector2 startOffset = new Vector2(0f, -40f);
+    [SerializeField] private Vector2 endOffset = new Vector2(0f, 40f);
 
     [Header("Scale")]
-    [SerializeField]
-    private float startScale = 0.85f;
-
-    [SerializeField]
-    private float endScale = 0.95f;
-
+    [SerializeField] private float startScale = 0.85f;
+    [SerializeField] private float endScale = 0.95f;
 
     [Header("Tilt")]
-    [SerializeField]
-    private float tiltAngle = 2f;
+    [SerializeField] private float tiltAngle = 2f;
 
+    // ============================================================
+    // TEXT IDLE WAVE
+    // ============================================================
+
+    [Header("Idle Text Wave")]
+    [SerializeField] private bool enableIdleWave = true;
+
+    [SerializeField] private float waveAmplitude = 3f;
+    [SerializeField] private float waveSpeed = 3f;
+    [SerializeField] private float waveFrequency = 0.65f;
+
+    [Header("Idle Text Rotation")]
+    [SerializeField] private bool enableIdleRotation = true;
+    [SerializeField] private float idleRotationAmount = 1.2f;
+    [SerializeField] private float idleRotationSpeed = 2f;
+
+    private bool idleWaveActive;
+
+    // ============================================================
+    // BACKGROUND JUICE
+    // ============================================================
+
+    [Header("Background Juice")]
+    [SerializeField] private RectTransform backgroundTarget;
+    [SerializeField] private CanvasGroup backgroundCanvasGroup;
+
+    [SerializeField] private bool enableBackgroundJuice = true;
+
+    [SerializeField] private float backgroundStartScale = 0.85f;
+    [SerializeField] private float backgroundOvershootScale = 1.06f;
+    [SerializeField] private float backgroundSettleScale = 1f;
+
+    [SerializeField] private float backgroundFadeDuration = 0.22f;
+
+    [SerializeField] private float backgroundExitScale = 0.96f;
+
+    [Header("Background Idle Pulse")]
+    [SerializeField] private bool enableBackgroundPulse = true;
+    [SerializeField] private float backgroundPulseAmount = 0.008f;
+    [SerializeField] private float backgroundPulseSpeed = 2f;
+
+    private bool backgroundPulseActive;
+
+    // ============================================================
+    // CINEMATIC BAR SETTINGS
+    // ============================================================
 
     [Header("Cinematic Bar Settings")]
-    [SerializeField]
-    private float barMoveDistance = 120f;
+    [SerializeField] private float barMoveDistance = 120f;
+    [SerializeField] private float barMoveDuration = 0.25f;
 
-    [SerializeField]
-    private float barMoveDuration = 0.25f;
-
-    [SerializeField]
-    [Range(0f, 0.3f)]
+    [SerializeField, Range(0f, 0.3f)]
     private float barOvershootAmount = 0.08f;
-
 
     // ============================================================
     // INTERNAL
@@ -110,18 +114,19 @@ public class NextRoundTextManager : MonoBehaviour
     private Vector3 originalPosition;
     private Vector3 originalScale;
 
+    private Vector3 originalBackgroundScale;
+    private Vector3 originalBackgroundPosition;
+
     private Vector3 originalTopBarPosition;
     private Vector3 originalBottomBarPosition;
 
     private RoundManager roundManager;
-
 
     // ============================================================
     // PUBLIC STATE
     // ============================================================
 
     public bool IsAnimating { get; private set; }
-
 
     // ============================================================
     // UNITY
@@ -130,26 +135,16 @@ public class NextRoundTextManager : MonoBehaviour
     private void Awake()
     {
         if (canvasGroup == null)
-        {
             canvasGroup = GetComponent<CanvasGroup>();
-        }
 
         if (animationTarget == null)
-        {
             animationTarget = GetComponent<RectTransform>();
-        }
 
         if (roundAudioSource == null)
-        {
-            roundAudioSource =
-                GetComponent<AudioSource>();
-        }
+            roundAudioSource = GetComponent<AudioSource>();
 
         if (roundAudioSource == null)
-        {
-            roundAudioSource =
-                gameObject.AddComponent<AudioSource>();
-        }
+            roundAudioSource = gameObject.AddComponent<AudioSource>();
 
         roundAudioSource.playOnAwake = false;
 
@@ -157,43 +152,35 @@ public class NextRoundTextManager : MonoBehaviour
 
         if (animationTarget != null)
         {
-            originalPosition =
-                animationTarget.localPosition;
+            originalPosition = animationTarget.localPosition;
+            originalScale = animationTarget.localScale;
+        }
 
-            originalScale =
-                animationTarget.localScale;
+        if (backgroundTarget != null)
+        {
+            originalBackgroundScale = backgroundTarget.localScale;
+            originalBackgroundPosition = backgroundTarget.localPosition;
         }
 
         if (topBar != null)
-        {
-            originalTopBarPosition =
-                topBar.localPosition;
-        }
+            originalTopBarPosition = topBar.localPosition;
 
         if (bottomBar != null)
-        {
-            originalBottomBarPosition =
-                bottomBar.localPosition;
-        }
+            originalBottomBarPosition = bottomBar.localPosition;
 
         if (turnText != null)
         {
-            turnText.text =
-                enemyTurnText;
-
-            turnText.color =
-                enemyTurnColor;
+            turnText.text = enemyTurnText;
+            turnText.color = enemyTurnColor;
         }
 
         HideImmediate();
 
-        roundManager =
-            FindFirstObjectByType<RoundManager>();
+        roundManager = FindFirstObjectByType<RoundManager>();
 
         if (roundManager != null)
         {
-            roundManager.OnEnemyTurnStarted +=
-                ShowEnemyTurn;
+            roundManager.OnEnemyTurnStarted += ShowEnemyTurn;
         }
         else
         {
@@ -203,16 +190,20 @@ public class NextRoundTextManager : MonoBehaviour
         }
     }
 
-
     private void OnDestroy()
     {
         if (roundManager != null)
-        {
-            roundManager.OnEnemyTurnStarted -=
-                ShowEnemyTurn;
-        }
+            roundManager.OnEnemyTurnStarted -= ShowEnemyTurn;
     }
 
+    private void Update()
+    {
+        if (idleWaveActive)
+            AnimateIdleText();
+
+        if (backgroundPulseActive)
+            AnimateBackgroundPulse();
+    }
 
     // ============================================================
     // ENEMY TURN
@@ -229,7 +220,6 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-
     // ============================================================
     // PLAYER TURN
     // ============================================================
@@ -245,20 +235,14 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-
     // ============================================================
-    // ROUND START AUDIO
+    // AUDIO
     // ============================================================
 
     private void PlayEnemyRoundStartSound()
     {
-        if (
-            enemyRoundStartClip == null ||
-            roundAudioSource == null
-        )
-        {
+        if (enemyRoundStartClip == null || roundAudioSource == null)
             return;
-        }
 
         roundAudioSource.PlayOneShot(
             enemyRoundStartClip,
@@ -266,23 +250,16 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-
     private void PlayPlayerRoundStartSound()
     {
-        if (
-            playerRoundStartClip == null ||
-            roundAudioSource == null
-        )
-        {
+        if (playerRoundStartClip == null || roundAudioSource == null)
             return;
-        }
 
         roundAudioSource.PlayOneShot(
             playerRoundStartClip,
             playerRoundStartVolume
         );
     }
-
 
     // ============================================================
     // GENERIC BANNER CONTROLLER
@@ -295,6 +272,9 @@ public class NextRoundTextManager : MonoBehaviour
     )
     {
         IsAnimating = true;
+
+        idleWaveActive = false;
+        backgroundPulseActive = false;
 
         if (animationCoroutine != null)
         {
@@ -310,24 +290,21 @@ public class NextRoundTextManager : MonoBehaviour
 
         if (showCinematicBars)
         {
-            barCoroutine =
-                StartCoroutine(
-                    MoveCinematicBars(true)
-                );
+            barCoroutine = StartCoroutine(
+                MoveCinematicBars(true)
+            );
         }
 
-        animationCoroutine =
-            StartCoroutine(
-                TurnBannerAnimation(
-                    textToDisplay,
-                    bannerColor
-                )
-            );
+        animationCoroutine = StartCoroutine(
+            TurnBannerAnimation(
+                textToDisplay,
+                bannerColor
+            )
+        );
     }
 
-
     // ============================================================
-    // TURN BANNER ANIMATION
+    // MAIN BANNER ANIMATION
     // ============================================================
 
     private IEnumerator TurnBannerAnimation(
@@ -337,11 +314,8 @@ public class NextRoundTextManager : MonoBehaviour
     {
         if (turnText != null)
         {
-            turnText.text =
-                textToDisplay;
-
-            turnText.color =
-                bannerColor;
+            turnText.text = textToDisplay;
+            turnText.color = bannerColor;
         }
 
         if (canvasGroup != null)
@@ -351,58 +325,45 @@ public class NextRoundTextManager : MonoBehaviour
             canvasGroup.blocksRaycasts = false;
         }
 
-
-        // ========================================================
         // RANDOM TILT
-        // ========================================================
 
-        float tiltDirection =
-            Random.value < 0.5f
-                ? -1f
-                : 1f;
+        float tiltDirection = Random.value < 0.5f ? -1f : 1f;
 
-        float startTilt =
-            tiltAngle *
-            tiltDirection;
+        float startTilt = tiltAngle * tiltDirection;
+        float endTilt = -startTilt;
 
-        float endTilt =
-            -startTilt;
-
-
-        // ========================================================
         // START POSITION
-        // ========================================================
 
-        Vector3 startPosition =
-            originalPosition +
-            new Vector3(
-                startOffset.x,
-                startOffset.y,
-                0f
-            );
+        Vector3 startPosition = originalPosition +
+            new Vector3(startOffset.x, startOffset.y, 0f);
 
-
-        // ========================================================
-        // INITIAL STATE
-        // ========================================================
+        // INITIAL TEXT STATE
 
         if (animationTarget != null)
         {
-            animationTarget.localPosition =
-                startPosition;
+            animationTarget.localPosition = startPosition;
+            animationTarget.localScale = originalScale * startScale;
 
-            animationTarget.localScale =
-                originalScale *
-                startScale;
-
-            animationTarget.localRotation =
-                Quaternion.Euler(
-                    0f,
-                    0f,
-                    startTilt
-                );
+            animationTarget.localRotation = Quaternion.Euler(
+                0f, 0f, startTilt
+            );
         }
 
+        // INITIAL BACKGROUND STATE
+
+        if (enableBackgroundJuice && backgroundTarget != null)
+        {
+            backgroundTarget.localScale =
+                originalBackgroundScale * backgroundStartScale;
+
+            backgroundTarget.localPosition =
+                originalBackgroundPosition;
+        }
+
+        if (enableBackgroundJuice && backgroundCanvasGroup != null)
+        {
+            backgroundCanvasGroup.alpha = 0f;
+        }
 
         // ========================================================
         // FADE IN
@@ -412,83 +373,118 @@ public class NextRoundTextManager : MonoBehaviour
 
         while (elapsed < fadeInDuration)
         {
-            elapsed +=
-                Time.unscaledDeltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                fadeInDuration <= 0f
-                    ? 1f
-                    : Mathf.Clamp01(
-                        elapsed /
-                        fadeInDuration
-                    );
+            float t = fadeInDuration <= 0f
+                ? 1f
+                : Mathf.Clamp01(elapsed / fadeInDuration);
 
-            float smoothT =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    t
-                );
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+            // TEXT FADE
 
             if (canvasGroup != null)
-            {
-                canvasGroup.alpha =
-                    smoothT;
-            }
+                canvasGroup.alpha = smoothT;
+
+            // TEXT MOVEMENT
 
             if (animationTarget != null)
             {
-                animationTarget.localPosition =
-                    Vector3.Lerp(
-                        startPosition,
-                        originalPosition,
-                        smoothT
+                animationTarget.localPosition = Vector3.Lerp(
+                    startPosition,
+                    originalPosition,
+                    smoothT
+                );
+
+                animationTarget.localScale = Vector3.Lerp(
+                    originalScale * startScale,
+                    originalScale,
+                    smoothT
+                );
+
+                animationTarget.localRotation = Quaternion.Euler(
+                    0f,
+                    0f,
+                    Mathf.Lerp(startTilt, 0f, smoothT)
+                );
+            }
+
+            // BACKGROUND JUICE
+
+            if (enableBackgroundJuice && backgroundTarget != null)
+            {
+                float backgroundScale;
+
+                if (t < 0.7f)
+                {
+                    float punchT = t / 0.7f;
+                    punchT = Mathf.SmoothStep(0f, 1f, punchT);
+
+                    backgroundScale = Mathf.Lerp(
+                        backgroundStartScale,
+                        backgroundOvershootScale,
+                        punchT
+                    );
+                }
+                else
+                {
+                    float settleT = (t - 0.7f) / 0.3f;
+                    settleT = Mathf.SmoothStep(0f, 1f, settleT);
+
+                    backgroundScale = Mathf.Lerp(
+                        backgroundOvershootScale,
+                        backgroundSettleScale,
+                        settleT
+                    );
+                }
+
+                backgroundTarget.localScale =
+                    originalBackgroundScale * backgroundScale;
+            }
+
+            if (enableBackgroundJuice && backgroundCanvasGroup != null)
+            {
+                float bgFade = backgroundFadeDuration <= 0f
+                    ? 1f
+                    : Mathf.Clamp01(
+                        elapsed / backgroundFadeDuration
                     );
 
-                animationTarget.localScale =
-                    Vector3.Lerp(
-                        originalScale * startScale,
-                        originalScale,
-                        smoothT
-                    );
-
-                animationTarget.localRotation =
-                    Quaternion.Euler(
-                        0f,
-                        0f,
-                        Mathf.Lerp(
-                            startTilt,
-                            0f,
-                            smoothT
-                        )
-                    );
+                backgroundCanvasGroup.alpha =
+                    Mathf.SmoothStep(0f, 1f, bgFade);
             }
 
             yield return null;
         }
 
-
         // ========================================================
-        // RESET TO PERFECT CENTER
+        // RESET TO CENTER
         // ========================================================
 
         if (canvasGroup != null)
-        {
             canvasGroup.alpha = 1f;
-        }
 
         if (animationTarget != null)
         {
-            animationTarget.localPosition =
-                originalPosition;
-
-            animationTarget.localScale =
-                originalScale;
-
-            animationTarget.localRotation =
-                Quaternion.identity;
+            animationTarget.localPosition = originalPosition;
+            animationTarget.localScale = originalScale;
+            animationTarget.localRotation = Quaternion.identity;
         }
 
+        if (backgroundTarget != null && enableBackgroundJuice)
+        {
+            backgroundTarget.localScale =
+                originalBackgroundScale * backgroundSettleScale;
+        }
+
+        if (backgroundCanvasGroup != null && enableBackgroundJuice)
+            backgroundCanvasGroup.alpha = 1f;
+
+        // START IDLE ANIMATIONS
+
+        idleWaveActive = enableIdleWave;
+        backgroundPulseActive =
+            enableBackgroundJuice && enableBackgroundPulse;
 
         // ========================================================
         // VISIBLE
@@ -496,88 +492,86 @@ public class NextRoundTextManager : MonoBehaviour
 
         if (visibleDuration > 0f)
         {
-            yield return
-                new WaitForSecondsRealtime(
-                    visibleDuration
-                );
+            yield return new WaitForSecondsRealtime(
+                visibleDuration
+            );
         }
-
 
         // ========================================================
         // FADE OUT
         // ========================================================
 
+        idleWaveActive = false;
+        backgroundPulseActive = false;
+
         elapsed = 0f;
 
-        Vector3 endPosition =
-            originalPosition +
-            new Vector3(
-                endOffset.x,
-                endOffset.y,
-                0f
-            );
+        Vector3 endPosition = originalPosition +
+            new Vector3(endOffset.x, endOffset.y, 0f);
+
+        Vector3 backgroundEndScale =
+            originalBackgroundScale * backgroundExitScale;
 
         while (elapsed < fadeOutDuration)
         {
-            elapsed +=
-                Time.unscaledDeltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                fadeOutDuration <= 0f
-                    ? 1f
-                    : Mathf.Clamp01(
-                        elapsed /
-                        fadeOutDuration
-                    );
+            float t = fadeOutDuration <= 0f
+                ? 1f
+                : Mathf.Clamp01(elapsed / fadeOutDuration);
 
-            float smoothT =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    t
-                );
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
             if (canvasGroup != null)
             {
-                canvasGroup.alpha =
-                    Mathf.Lerp(
-                        1f,
-                        0f,
-                        smoothT
-                    );
+                canvasGroup.alpha = Mathf.Lerp(
+                    1f,
+                    0f,
+                    smoothT
+                );
             }
 
             if (animationTarget != null)
             {
-                animationTarget.localPosition =
-                    Vector3.Lerp(
-                        originalPosition,
-                        endPosition,
-                        smoothT
-                    );
+                animationTarget.localPosition = Vector3.Lerp(
+                    originalPosition,
+                    endPosition,
+                    smoothT
+                );
 
-                animationTarget.localScale =
-                    Vector3.Lerp(
-                        originalScale,
-                        originalScale * endScale,
-                        smoothT
-                    );
+                animationTarget.localScale = Vector3.Lerp(
+                    originalScale,
+                    originalScale * endScale,
+                    smoothT
+                );
 
-                animationTarget.localRotation =
-                    Quaternion.Euler(
-                        0f,
-                        0f,
-                        Mathf.Lerp(
-                            0f,
-                            endTilt,
-                            smoothT
-                        )
-                    );
+                animationTarget.localRotation = Quaternion.Euler(
+                    0f,
+                    0f,
+                    Mathf.Lerp(0f, endTilt, smoothT)
+                );
+            }
+
+            if (enableBackgroundJuice && backgroundTarget != null)
+            {
+                backgroundTarget.localScale = Vector3.Lerp(
+                    originalBackgroundScale * backgroundSettleScale,
+                    backgroundEndScale,
+                    smoothT
+                );
+            }
+
+            if (enableBackgroundJuice && backgroundCanvasGroup != null)
+            {
+                backgroundCanvasGroup.alpha = Mathf.Lerp(
+                    1f,
+                    0f,
+                    smoothT
+                );
             }
 
             yield return null;
         }
-
 
         // ========================================================
         // COMPLETE
@@ -589,6 +583,79 @@ public class NextRoundTextManager : MonoBehaviour
         animationCoroutine = null;
     }
 
+    // ============================================================
+    // IDLE TEXT WAVE
+    // ============================================================
+
+    private void AnimateIdleText()
+    {
+        if (turnText == null)
+            return;
+
+        turnText.ForceMeshUpdate();
+
+        TMP_TextInfo textInfo = turnText.textInfo;
+
+        float time = Time.unscaledTime * waveSpeed;
+
+        for (int i = 0; i < textInfo.characterCount; i++)
+        {
+            TMP_CharacterInfo charInfo =
+                textInfo.characterInfo[i];
+
+            if (!charInfo.isVisible)
+                continue;
+
+            int materialIndex = charInfo.materialReferenceIndex;
+            int vertexIndex = charInfo.vertexIndex;
+
+            Vector3[] vertices =
+                textInfo.meshInfo[materialIndex].vertices;
+
+            float wave = enableIdleWave
+                ? Mathf.Sin(time + i * waveFrequency) * waveAmplitude
+                : 0f;
+
+            Vector3 offset = new Vector3(0f, wave, 0f);
+
+            for (int j = 0; j < 4; j++)
+            {
+                vertices[vertexIndex + j] += offset;
+            }
+        }
+
+        turnText.UpdateVertexData(
+            TMP_VertexDataUpdateFlags.Vertices
+        );
+
+        if (enableIdleRotation && animationTarget != null)
+        {
+            float rotation = Mathf.Sin(
+                Time.unscaledTime * idleRotationSpeed
+            ) * idleRotationAmount;
+
+            animationTarget.localRotation =
+                Quaternion.Euler(0f, 0f, rotation);
+        }
+    }
+
+    // ============================================================
+    // BACKGROUND IDLE PULSE
+    // ============================================================
+
+    private void AnimateBackgroundPulse()
+    {
+        if (backgroundTarget == null)
+            return;
+
+        float pulse = Mathf.Sin(
+            Time.unscaledTime * backgroundPulseSpeed
+        ) * backgroundPulseAmount;
+
+        backgroundTarget.localScale =
+            originalBackgroundScale *
+            (backgroundSettleScale + pulse);
+    }
 
     // ============================================================
     // CINEMATIC BARS
@@ -596,117 +663,76 @@ public class NextRoundTextManager : MonoBehaviour
 
     private IEnumerator MoveCinematicBars(bool show)
     {
-        Vector3 topStart =
-            topBar != null
-                ? topBar.localPosition
-                : Vector3.zero;
+        Vector3 topStart = topBar != null
+            ? topBar.localPosition
+            : Vector3.zero;
 
-        Vector3 bottomStart =
-            bottomBar != null
-                ? bottomBar.localPosition
-                : Vector3.zero;
+        Vector3 bottomStart = bottomBar != null
+            ? bottomBar.localPosition
+            : Vector3.zero;
 
         Vector3 normalTopTarget =
             originalTopBarPosition +
-            Vector3.down *
-            barMoveDistance;
+            Vector3.down * barMoveDistance;
 
         Vector3 normalBottomTarget =
             originalBottomBarPosition +
-            Vector3.up *
-            barMoveDistance;
+            Vector3.up * barMoveDistance;
 
         Vector3 overshootTopTarget =
             originalTopBarPosition +
             Vector3.down *
-            (
-                barMoveDistance *
-                (1f + barOvershootAmount)
-            );
+            (barMoveDistance * (1f + barOvershootAmount));
 
         Vector3 overshootBottomTarget =
             originalBottomBarPosition +
             Vector3.up *
-            (
-                barMoveDistance *
-                (1f + barOvershootAmount)
-            );
+            (barMoveDistance * (1f + barOvershootAmount));
 
         float elapsed = 0f;
 
-        float halfDuration =
-            barMoveDuration * 0.7f;
+        float halfDuration = barMoveDuration * 0.7f;
+        float remainingDuration = barMoveDuration * 0.3f;
 
-        float remainingDuration =
-            barMoveDuration * 0.3f;
-
-
-        // ========================================================
         // PHASE 1
-        // ========================================================
 
-        while (
-            elapsed < halfDuration &&
-            halfDuration > 0f
-        )
+        while (elapsed < halfDuration && halfDuration > 0f)
         {
-            elapsed +=
-                Time.unscaledDeltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                Mathf.Clamp01(
-                    elapsed /
-                    halfDuration
-                );
-
-            float smoothT =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    t
-                );
+            float t = Mathf.Clamp01(elapsed / halfDuration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
             if (topBar != null)
             {
-                topBar.localPosition =
-                    Vector3.Lerp(
-                        topStart,
-                        show
-                            ? overshootTopTarget
-                            : originalTopBarPosition,
-                        smoothT
-                    );
+                topBar.localPosition = Vector3.Lerp(
+                    topStart,
+                    show ? overshootTopTarget : originalTopBarPosition,
+                    smoothT
+                );
             }
 
             if (bottomBar != null)
             {
-                bottomBar.localPosition =
-                    Vector3.Lerp(
-                        bottomStart,
-                        show
-                            ? overshootBottomTarget
-                            : originalBottomBarPosition,
-                        smoothT
-                    );
+                bottomBar.localPosition = Vector3.Lerp(
+                    bottomStart,
+                    show ? overshootBottomTarget : originalBottomBarPosition,
+                    smoothT
+                );
             }
 
             yield return null;
         }
 
-
-        // ========================================================
         // PHASE 2
-        // ========================================================
 
-        Vector3 currentTopOvershoot =
-            topBar != null
-                ? topBar.localPosition
-                : normalTopTarget;
+        Vector3 currentTopOvershoot = topBar != null
+            ? topBar.localPosition
+            : normalTopTarget;
 
-        Vector3 currentBottomOvershoot =
-            bottomBar != null
-                ? bottomBar.localPosition
-                : normalBottomTarget;
+        Vector3 currentBottomOvershoot = bottomBar != null
+            ? bottomBar.localPosition
+            : normalBottomTarget;
 
         elapsed = 0f;
 
@@ -715,44 +741,27 @@ public class NextRoundTextManager : MonoBehaviour
             remainingDuration > 0f
         )
         {
-            elapsed +=
-                Time.unscaledDeltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                Mathf.Clamp01(
-                    elapsed /
-                    remainingDuration
-                );
-
-            float smoothT =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    t
-                );
+            float t = Mathf.Clamp01(elapsed / remainingDuration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
             if (topBar != null)
             {
-                topBar.localPosition =
-                    Vector3.Lerp(
-                        currentTopOvershoot,
-                        show
-                            ? normalTopTarget
-                            : originalTopBarPosition,
-                        smoothT
-                    );
+                topBar.localPosition = Vector3.Lerp(
+                    currentTopOvershoot,
+                    show ? normalTopTarget : originalTopBarPosition,
+                    smoothT
+                );
             }
 
             if (bottomBar != null)
             {
-                bottomBar.localPosition =
-                    Vector3.Lerp(
-                        currentBottomOvershoot,
-                        show
-                            ? normalBottomTarget
-                            : originalBottomBarPosition,
-                        smoothT
-                    );
+                bottomBar.localPosition = Vector3.Lerp(
+                    currentBottomOvershoot,
+                    show ? normalBottomTarget : originalBottomBarPosition,
+                    smoothT
+                );
             }
 
             yield return null;
@@ -761,22 +770,17 @@ public class NextRoundTextManager : MonoBehaviour
         if (topBar != null)
         {
             topBar.localPosition =
-                show
-                    ? normalTopTarget
-                    : originalTopBarPosition;
+                show ? normalTopTarget : originalTopBarPosition;
         }
 
         if (bottomBar != null)
         {
             bottomBar.localPosition =
-                show
-                    ? normalBottomTarget
-                    : originalBottomBarPosition;
+                show ? normalBottomTarget : originalBottomBarPosition;
         }
 
         barCoroutine = null;
     }
-
 
     // ============================================================
     // HIDE CINEMATIC BARS
@@ -795,83 +799,57 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-
-    // ============================================================
-    // HIDE CINEMATIC BARS COROUTINE
-    // ============================================================
-
     private IEnumerator HideCinematicBarsCoroutine()
     {
-        Vector3 topStart =
-            topBar != null
-                ? topBar.localPosition
-                : Vector3.zero;
+        Vector3 topStart = topBar != null
+            ? topBar.localPosition
+            : Vector3.zero;
 
-        Vector3 bottomStart =
-            bottomBar != null
-                ? bottomBar.localPosition
-                : Vector3.zero;
+        Vector3 bottomStart = bottomBar != null
+            ? bottomBar.localPosition
+            : Vector3.zero;
 
         float elapsed = 0f;
 
         while (elapsed < barMoveDuration)
         {
-            elapsed +=
-                Time.unscaledDeltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
-            float t =
-                barMoveDuration <= 0f
-                    ? 1f
-                    : Mathf.Clamp01(
-                        elapsed /
-                        barMoveDuration
-                    );
+            float t = barMoveDuration <= 0f
+                ? 1f
+                : Mathf.Clamp01(elapsed / barMoveDuration);
 
-            float smoothT =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    t
-                );
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
             if (topBar != null)
             {
-                topBar.localPosition =
-                    Vector3.Lerp(
-                        topStart,
-                        originalTopBarPosition,
-                        smoothT
-                    );
+                topBar.localPosition = Vector3.Lerp(
+                    topStart,
+                    originalTopBarPosition,
+                    smoothT
+                );
             }
 
             if (bottomBar != null)
             {
-                bottomBar.localPosition =
-                    Vector3.Lerp(
-                        bottomStart,
-                        originalBottomBarPosition,
-                        smoothT
-                    );
+                bottomBar.localPosition = Vector3.Lerp(
+                    bottomStart,
+                    originalBottomBarPosition,
+                    smoothT
+                );
             }
 
             yield return null;
         }
 
         if (topBar != null)
-        {
-            topBar.localPosition =
-                originalTopBarPosition;
-        }
+            topBar.localPosition = originalTopBarPosition;
 
         if (bottomBar != null)
-        {
-            bottomBar.localPosition =
-                originalBottomBarPosition;
-        }
+            bottomBar.localPosition = originalBottomBarPosition;
 
         barCoroutine = null;
     }
-
 
     // ============================================================
     // HIDE TEXT ONLY
@@ -879,6 +857,9 @@ public class NextRoundTextManager : MonoBehaviour
 
     private void HideTextImmediate()
     {
+        idleWaveActive = false;
+        backgroundPulseActive = false;
+
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 0f;
@@ -888,17 +869,20 @@ public class NextRoundTextManager : MonoBehaviour
 
         if (animationTarget != null)
         {
-            animationTarget.localPosition =
-                originalPosition;
-
-            animationTarget.localScale =
-                originalScale;
-
-            animationTarget.localRotation =
-                Quaternion.identity;
+            animationTarget.localPosition = originalPosition;
+            animationTarget.localScale = originalScale;
+            animationTarget.localRotation = Quaternion.identity;
         }
-    }
 
+        if (backgroundTarget != null)
+        {
+            backgroundTarget.localScale = originalBackgroundScale;
+            backgroundTarget.localPosition = originalBackgroundPosition;
+        }
+
+        if (backgroundCanvasGroup != null)
+            backgroundCanvasGroup.alpha = 0f;
+    }
 
     // ============================================================
     // HIDE EVERYTHING
@@ -909,18 +893,11 @@ public class NextRoundTextManager : MonoBehaviour
         HideTextImmediate();
 
         if (topBar != null)
-        {
-            topBar.localPosition =
-                originalTopBarPosition;
-        }
+            topBar.localPosition = originalTopBarPosition;
 
         if (bottomBar != null)
-        {
-            bottomBar.localPosition =
-                originalBottomBarPosition;
-        }
+            bottomBar.localPosition = originalBottomBarPosition;
     }
-
 
     // ============================================================
     // HIDE CINEMATIC + RETURN CAMERA
@@ -934,12 +911,10 @@ public class NextRoundTextManager : MonoBehaviour
             barCoroutine = null;
         }
 
-        barCoroutine =
-            StartCoroutine(
-                MoveCameraThenHideCinematicBarsSequence()
-            );
+        barCoroutine = StartCoroutine(
+            MoveCameraThenHideCinematicBarsSequence()
+        );
     }
-
 
     private IEnumerator MoveCameraThenHideCinematicBarsSequence()
     {
@@ -949,8 +924,7 @@ public class NextRoundTextManager : MonoBehaviour
                 .MoveCameraToNormalPosition();
         }
 
-        yield return
-            new WaitForSecondsRealtime(0.25f);
+        yield return new WaitForSecondsRealtime(0.25f);
 
         yield return StartCoroutine(
             HideCinematicBarsCoroutine()

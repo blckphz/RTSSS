@@ -1,4 +1,5 @@
 ﻿
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -22,6 +23,10 @@ public class CardUI :
     [Header("Drag")]
     [SerializeField] private float draggedScale = 1.1f;
 
+    [Header("Ability Preview Cycle")]
+    [SerializeField, Min(0.1f)]
+    private float abilityPreviewSwitchInterval = 1.5f;
+
     [Header("Hover")]
     [SerializeField] private float hoverScale = 1.15f;
 
@@ -33,12 +38,23 @@ public class CardUI :
     private Canvas canvas;
 
     private GameObject ghostObject;
+    private AbilitySO dragPreviewAbility;
+
+    private readonly List<AbilitySO> dragPreviewAbilities =
+        new List<AbilitySO>();
+
+    private int dragPreviewAbilityIndex;
+    private float abilityPreviewTimer;
 
     private Vector2 originalAnchoredPosition;
     private Transform originalParent;
     private Vector3 originalScale;
 
     private Vector2Int currentGridPosition;
+
+    // Tile hover sound tracking
+    private Vector2Int lastHoveredGridPosition;
+    private bool hasLastHoveredGridPosition;
 
     private bool dragging;
     private bool hovering;
@@ -60,6 +76,29 @@ public class CardUI :
             Debug.LogError("[CardUI] No Image component found.", this);
 
         originalScale = transform.localScale;
+    }
+
+    private void Update()
+    {
+        UpdateAbilityPreviewCycle();
+    }
+
+    private void OnDisable()
+    {
+        dragging = false;
+        validPlacement = false;
+
+        ResetAbilityPreviewCycle();
+
+        hasLastHoveredGridPosition = false;
+
+        if (highlightManager != null)
+        {
+            highlightManager.ClearDragAbilityPreview();
+            highlightManager.ClearPlacementTile();
+        }
+
+        DestroyGhost();
     }
 
     // =====================================================
@@ -147,7 +186,6 @@ public class CardUI :
 
         transform.localScale = originalScale * hoverScale;
 
-        // PLAY CARD HOVER SOUND
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCardHover();
     }
@@ -174,7 +212,8 @@ public class CardUI :
         dragging = true;
         validPlacement = false;
 
-        // PLAY CARD DRAG START SOUND
+        hasLastHoveredGridPosition = false;
+
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCardDragStart();
 
@@ -187,6 +226,8 @@ public class CardUI :
 
         if (cardImage != null)
             cardImage.enabled = false;
+
+        FindDragPreviewAbilities();
 
         CreateGhost();
 
@@ -211,7 +252,6 @@ public class CardUI :
     // END DRAG
     // =====================================================
 
-
     public void OnEndDrag(PointerEventData eventData)
     {
         if (!dragging)
@@ -219,40 +259,32 @@ public class CardUI :
 
         dragging = false;
 
-        if (highlightManager != null)
-            highlightManager.ClearPlacementTile();
+        ClearDragPreview();
+        ResetAbilityPreviewCycle();
+
+        hasLastHoveredGridPosition = false;
 
         bool successfullyPlaced = false;
 
         if (validPlacement)
-        {
             successfullyPlaced = PlaceCard();
-        }
         else
-        {
             ReturnCardToHand();
-        }
-
-        // PLAY SUCCESS OR CANCEL SOUND
 
         if (AudioFXManager.Instance != null)
         {
             if (successfullyPlaced)
-            {
                 AudioFXManager.Instance.PlayCardPlacement();
-            }
             else
-            {
                 AudioFXManager.Instance.PlayCardDragCancel();
-            }
         }
 
         if (cardManager != null)
             cardManager.OnCardDragEnded(!successfullyPlaced);
 
         validPlacement = false;
+        dragPreviewAbility = null;
     }
-
 
     // =====================================================
     // CAN START DRAG
@@ -332,6 +364,112 @@ public class CardUI :
         {
             rect.position = canvasRect.TransformPoint(localPosition);
         }
+    }
+
+    // =====================================================
+    // FIND ALL ABILITIES FOR DRAG PREVIEW
+    // =====================================================
+
+    private void FindDragPreviewAbilities()
+    {
+        ResetAbilityPreviewCycle();
+
+        if (character == null)
+            return;
+
+        var abilities = character.GetAbilities();
+
+        if (abilities == null || abilities.Count == 0)
+            return;
+
+        for (int i = 0; i < abilities.Count; i++)
+        {
+            if (abilities[i] != null)
+                dragPreviewAbilities.Add(abilities[i]);
+        }
+
+        if (dragPreviewAbilities.Count == 0)
+            return;
+
+        dragPreviewAbilityIndex = 0;
+        dragPreviewAbility = dragPreviewAbilities[0];
+    }
+
+    // =====================================================
+    // ABILITY PREVIEW CYCLE
+    // =====================================================
+
+    private void UpdateAbilityPreviewCycle()
+    {
+        if (!dragging ||
+            !validPlacement ||
+            dragPreviewAbilities.Count <= 1)
+        {
+            return;
+        }
+
+        abilityPreviewTimer += Time.deltaTime;
+
+        if (abilityPreviewTimer < abilityPreviewSwitchInterval)
+            return;
+
+        abilityPreviewTimer = 0f;
+
+        dragPreviewAbilityIndex++;
+
+        if (dragPreviewAbilityIndex >= dragPreviewAbilities.Count)
+            dragPreviewAbilityIndex = 0;
+
+        dragPreviewAbility =
+            dragPreviewAbilities[dragPreviewAbilityIndex];
+
+        UpdateDragAbilityPreview();
+    }
+
+    private void ResetAbilityPreviewCycle()
+    {
+        abilityPreviewTimer = 0f;
+        dragPreviewAbilityIndex = 0;
+
+        dragPreviewAbilities.Clear();
+        dragPreviewAbility = null;
+    }
+
+    // =====================================================
+    // UPDATE DRAG ABILITY PREVIEW
+    // =====================================================
+
+    private void UpdateDragAbilityPreview()
+    {
+        if (!dragging ||
+            !validPlacement ||
+            ghostObject == null ||
+            dragPreviewAbility == null ||
+            highlightManager == null)
+        {
+            ClearDragPreview();
+            return;
+        }
+
+        AttackUnit ghostAttackUnit =
+            ghostObject.GetComponent<AttackUnit>();
+
+        if (ghostAttackUnit != null)
+            ghostAttackUnit.SetLogicalGridPosition(currentGridPosition);
+
+        highlightManager.ShowDragAbilityPreview(
+            dragPreviewAbility,
+            ghostObject,
+            currentGridPosition
+        );
+    }
+
+    private void ClearDragPreview()
+    {
+        abilityPreviewTimer = 0f;
+
+        if (highlightManager != null)
+            highlightManager.ClearDragAbilityPreview();
     }
 
     // =====================================================
@@ -486,6 +624,26 @@ public class CardUI :
 
         validPlacement =
             !gridManager.IsCellOccupied(currentGridPosition);
+
+        if (validPlacement)
+        {
+            // Play sound only when entering a different valid tile.
+            if (!hasLastHoveredGridPosition ||
+                currentGridPosition != lastHoveredGridPosition)
+            {
+                if (AudioFXManager.Instance != null)
+                    AudioFXManager.Instance.PlayCardTileHover();
+
+                lastHoveredGridPosition = currentGridPosition;
+                hasLastHoveredGridPosition = true;
+            }
+
+            UpdateDragAbilityPreview();
+        }
+        else
+        {
+            ClearDragPreview();
+        }
     }
 
     // =====================================================
@@ -496,8 +654,13 @@ public class CardUI :
     {
         validPlacement = false;
 
+        abilityPreviewTimer = 0f;
+
         if (highlightManager != null)
+        {
             highlightManager.ClearPlacementTile();
+            highlightManager.ClearDragAbilityPreview();
+        }
     }
 
     // =====================================================
@@ -568,8 +731,6 @@ public class CardUI :
 
         placedObject.name = character.characterName;
 
-        // CHARACTER SPRITE
-
         SpriteRenderer placedSprite =
             placedObject.GetComponent<SpriteRenderer>();
 
@@ -587,8 +748,6 @@ public class CardUI :
             placedSprite.color = Color.white;
         }
 
-        // UNIT DATA
-
         UnitData unitData =
             placedObject.GetComponent<UnitData>();
 
@@ -597,11 +756,7 @@ public class CardUI :
 
         unitData.Initialize(character);
 
-        // INITIALIZE PASSIVES
-
         InitializeUnitPassives(placedObject);
-
-        // HEALTH
 
         HealthManager healthManager =
             placedObject.GetComponent<HealthManager>();
@@ -619,8 +774,6 @@ public class CardUI :
             return false;
         }
 
-        // ATTACK
-
         AttackUnit attackUnit =
             placedObject.GetComponent<AttackUnit>();
 
@@ -637,12 +790,8 @@ public class CardUI :
             return false;
         }
 
-        // INITIALIZE COMPONENTS
-
         healthManager.Initialize(character);
         attackUnit.Initialize(character);
-
-        // REGISTER PLAYER AND APPLY PURCHASED UPGRADES
 
         if (character.isPlayerCharacter || character.team == Team.Player)
         {
@@ -659,8 +808,6 @@ public class CardUI :
                 );
             }
         }
-
-        // GRID PLACEMENT
 
         bool placed = gridManager.PlaceUnit(
             placedObject,
@@ -680,8 +827,6 @@ public class CardUI :
             return false;
         }
 
-        // PLAY CARD PLACEMENT PARTICLES
-
         if (cardManager != null)
         {
             cardManager.PlayCardPlacementParticle(
@@ -691,15 +836,11 @@ public class CardUI :
 
         attackUnit.SetLogicalGridPosition(currentGridPosition);
 
-        // RING UPGRADE TARGET REGISTRATION
-
         UpgradeableCombatUnit upgradeableCombatUnit =
             placedObject.GetComponent<UpgradeableCombatUnit>();
 
         if (upgradeableCombatUnit != null)
             upgradeableCombatUnit.RegisterAsRingUpgradeTarget();
-
-        // ENABLE NEXT ROUND BUTTON
 
         NextRoundButtonManager nextRoundButton =
             FindFirstObjectByType<NextRoundButtonManager>();
@@ -709,11 +850,7 @@ public class CardUI :
         else
             Debug.LogWarning("[CardUI] NextRoundButtonManager not found.");
 
-        // NOTIFY TUTORIAL AND OTHER SYSTEMS
-
         OnUnitPlaced?.Invoke(placedObject);
-
-        // REMOVE CARD FROM HAND
 
         if (cardManager != null)
             cardManager.RemoveCard(this);
@@ -723,7 +860,6 @@ public class CardUI :
         return true;
     }
 
-    // Raised after a card's unit was placed on the board.
     public static event System.Action<GameObject> OnUnitPlaced;
 
     // =====================================================
@@ -767,6 +903,8 @@ public class CardUI :
 
     private void DestroyGhost()
     {
+        ClearDragPreview();
+
         if (ghostObject == null)
             return;
 

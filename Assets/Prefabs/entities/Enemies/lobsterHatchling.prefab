@@ -24,7 +24,7 @@ GameObject:
   - component: {fileID: 6841705203237287260}
   m_Layer: 0
   m_Name: lobsterHatchling
-  m_TagString: Untagged
+  m_TagString: Enemy
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -125,7 +125,9 @@ MonoBehaviour:
   maxHealth: 60
   health: 0
   healthBarFill: {fileID: 7085421123321185656}
+  overhealBarFill: {fileID: 0}
   healthText: {fileID: 5329553763034446125}
+  healthBarContainer: {fileID: 0}
   healthTextPopScale: 1.25
   healthTextPopDuration: 0.12
   healthBarShakeAmount: 0.5
@@ -137,6 +139,8 @@ MonoBehaviour:
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
   enableDamageSound: 1
+  damageSoundClip: {fileID: 0}
+  damageSoundVolume: 1
   enableHealSound: 1
   damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}
   damageNumberParent: {fileID: 0}
@@ -146,6 +150,7 @@ MonoBehaviour:
   healNumberOffset: {x: 0, y: 1, z: 0}
   queueDamageFlashes: 1
   minimumFlashInterval: 0.03
+  logDamage: 0
 --- !u!114 &4484435171941202352
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -167,11 +172,13 @@ MonoBehaviour:
   dayNightManager: {fileID: 0}
   useDirectionalEnemyAttackAnimation: 1
   attackAnimatorLayerName: attackLayer
+  playerLocked: 0
   dayNightType: 2
   dayDamageBonus: 0
   nightDamageBonus: 0
   dayMoveRangeBonus: 0
   nightMoveRangeBonus: 0
+  countsTowardVictory: 1
   logicalGridPosition: {x: 0, y: 0}
 --- !u!114 &5159795324240478462
 MonoBehaviour:
@@ -304,6 +311,7 @@ MonoBehaviour:
   defaultKnockbackDistance: 1
   knockbackStepDuration: 0.08
   knockbackArcHeight: 0.5
+  knockbackDirectionCount: 16
   attackRange: 1
   preferLowHealthEnemies: 1
   preferCloserEnemies: 1
@@ -337,6 +345,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   gridManager: {fileID: 0}
+  isWalkable: 0
   fixedRotation: {x: 0, y: 0, z: 0}
   lockRotationEveryFrame: 1
   unitId: 
@@ -353,6 +362,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitData
   character: {fileID: 11400000, guid: 167a59118c67cd44b9c74b9e75b2182e, type: 2}
+  isBoss: 0
 --- !u!95 &1269518615673274930
 Animator:
   serializedVersion: 7
@@ -416,6 +426,9 @@ MonoBehaviour:
   useStunVisual: 1
   smoothStunVisual: 1
   visualFadeSpeed: 8
+  useRemovalShake: 1
+  shakeDuration: 0.18
+  shakeStrength: 0.06
 --- !u!1 &3729341794556881190
 GameObject:
   m_ObjectHideFlags: 0

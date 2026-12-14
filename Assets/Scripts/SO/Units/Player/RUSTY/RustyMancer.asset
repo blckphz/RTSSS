@@ -15,6 +15,11 @@ MonoBehaviour:
   characterName: Rustymancer
   icon: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
   BackSprite: {fileID: 0}
+  spawnSound: {fileID: 0}
+  Songs:
+  - She came down from Birmingham, one cold december day ...
+  - John Henrys papa woke him up one midnight ...
+  - I want a robot man, to call my own ...
   prefabToSpawn: {fileID: 2305230657848179651, guid: 9fea782588f72b74b9b9cc4baf5c27d7, type: 3}
   team: 0
   isPlayerCharacter: 1

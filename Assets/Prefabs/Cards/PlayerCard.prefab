@@ -28,7 +28,7 @@ RectTransform:
   m_GameObject: {fileID: 5853589224178643367}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.2578084, y: 1.2578084, z: 1.2578084}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -89,8 +89,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   cardImage: {fileID: 45513783224907062}
-  character: {fileID: 11400000, guid: ad18bbb26e16b984498d916f39746623, type: 2}
-  unitPrefab: {fileID: 2305230657848179651, guid: 9fea782588f72b74b9b9cc4baf5c27d7, type: 3}
   ghostPrefab: {fileID: 4695207982502505608, guid: bb94fd758f7815a409abbd5c629fce9a, type: 3}
   draggedScale: 1.1
-  enableDebugLogs: 0
+  abilityPreviewSwitchInterval: 1.5
+  hoverScale: 1.15

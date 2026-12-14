@@ -31,7 +31,7 @@ MonoBehaviour:
   enableScreenShake: 1
   screenShakeIntensity: 1.5
   screenShakeDuration: 0.15
-  targetType: 3
+  targetType: 0
   groundtype: 0
   range: 5
   minDistance: 0

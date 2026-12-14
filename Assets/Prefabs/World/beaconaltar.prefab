@@ -421,7 +421,7 @@ GameObject:
   - component: {fileID: 8329900109184469998}
   - component: {fileID: 8182144436267599749}
   m_Layer: 0
-  m_Name: altar
+  m_Name: beaconaltar
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -535,7 +535,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 958c6e53865aa8040930da3ffd13a872, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HealthManager
-  team: 3
+  team: 1
   isPlayerCharacter: 0
   maxHealth: 30
   health: 1
