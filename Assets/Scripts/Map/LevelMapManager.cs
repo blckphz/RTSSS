@@ -51,6 +51,10 @@ public class LevelMapManager : MonoBehaviour
     [Header("Default Node Icon")]
     [SerializeField] private Sprite defaultNodeIcon;
 
+    [Header("Boss Icon Size")]
+    [SerializeField, Min(0.1f)]
+    private float bossIconScale = 1.2f;
+
     [Header("Encounters")]
     [SerializeField] private EncounterDefinition startEncounter;
     [SerializeField] private List<EncounterDefinition> normalEncounters = new List<EncounterDefinition>();
@@ -269,6 +273,13 @@ public class LevelMapManager : MonoBehaviour
             return null;
 
         icon.name = GetNodeName(row, column, encounter);
+
+        // Make boss icons larger.
+        if (encounter != null && encounter == bossEncounter)
+        {
+            icon.transform.localScale =
+                icon.transform.localScale * bossIconScale;
+        }
 
         SetNodeIconSprite(icon, encounter);
 
