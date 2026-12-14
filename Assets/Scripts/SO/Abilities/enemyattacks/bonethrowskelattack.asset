@@ -16,9 +16,12 @@ MonoBehaviour:
   abilityIcon: {fileID: 21300000, guid: 8dd6775ae6ba1bc468bd929de4bb1950, type: 3}
   description: 
   damageType: 0
+  attackType: 0
   launchSFX: {fileID: 0}
+  hitEffectPrefab: {fileID: 0}
+  hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 0
-  timeRestriction: 2
+  timeRestriction: 0
   NeedEnemy: 0
   damage: 10
   cooldown: 5

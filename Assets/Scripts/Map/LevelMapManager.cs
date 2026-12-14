@@ -33,6 +33,10 @@ public class LevelNode
 
 public class LevelMapManager : MonoBehaviour
 {
+
+    [Header("Map Music")]
+    [SerializeField] private musicManager musicManager;
+
     [Header("Map Parents")]
     [SerializeField] private Transform iconParent;
     [SerializeField] private Transform lineParent;
@@ -365,21 +369,35 @@ public class LevelMapManager : MonoBehaviour
         if (iconObject == null)
             return;
 
-        Image image = iconObject.GetComponent<Image>();
+        // Find the child named MapIconImage.
+        Transform iconTransform = iconObject.transform.Find("MapIconImage");
 
-        if (image == null)
-            image = iconObject.GetComponentInChildren<Image>();
-
-        if (image == null)
+        if (iconTransform == null)
+        {
+            Debug.LogWarning(
+                "MapIconImage child not found on: " + iconObject.name
+            );
             return;
+        }
 
+        // Get the Image component from that child.
+        Image image = iconTransform.GetComponent<Image>();
+
+        if (image == null)
+        {
+            Debug.LogWarning(
+                "MapIconImage has no Image component!"
+            );
+            return;
+        }
+
+        // Choose the encounter icon or default icon.
         Sprite sprite = defaultNodeIcon;
 
         if (encounter != null && encounter.mapNodeIcon != null)
             sprite = encounter.mapNodeIcon;
 
-        if (sprite != null)
-            image.sprite = sprite;
+        image.sprite = sprite;
     }
 
     // ========================================================
@@ -1095,8 +1113,15 @@ public class LevelMapManager : MonoBehaviour
 
         SaveMap();
 
+        // Hide the map if configured.
         if (hideMapDuringEncounter)
             HideMap();
+
+        // Always stop map music when entering an encounter.
+        SetupMusicManager();
+
+        if (musicManager != null)
+            musicManager.StopMusic();
 
         encounterManager.SetCurrentEncounter(node.Encounter);
         encounterManager.StartEncounter();
@@ -1245,14 +1270,20 @@ public class LevelMapManager : MonoBehaviour
         if (mapCanvas != null)
         {
             mapCanvas.SetActive(false);
-            return;
+        }
+        else
+        {
+            if (iconParent != null)
+                iconParent.gameObject.SetActive(false);
+
+            if (lineParent != null)
+                lineParent.gameObject.SetActive(false);
         }
 
-        if (iconParent != null)
-            iconParent.gameObject.SetActive(false);
+        SetupMusicManager();
 
-        if (lineParent != null)
-            lineParent.gameObject.SetActive(false);
+        if (musicManager != null)
+            musicManager.StopMusic();
     }
 
     public void ShowMap()
@@ -1260,14 +1291,20 @@ public class LevelMapManager : MonoBehaviour
         if (mapCanvas != null)
         {
             mapCanvas.SetActive(true);
-            return;
+        }
+        else
+        {
+            if (iconParent != null)
+                iconParent.gameObject.SetActive(true);
+
+            if (lineParent != null)
+                lineParent.gameObject.SetActive(true);
         }
 
-        if (iconParent != null)
-            iconParent.gameObject.SetActive(true);
+        SetupMusicManager();
 
-        if (lineParent != null)
-            lineParent.gameObject.SetActive(true);
+        if (musicManager != null)
+            musicManager.PlayMapMusic();
     }
 
     public void ToggleMap()
@@ -1317,6 +1354,7 @@ public class LevelMapManager : MonoBehaviour
         if (icon != null)
             icon.SetNodeState(node.IsUnlocked, node.IsCompleted);
 
+        // Keep SpriteRenderer sorting if your prefab uses one.
         SpriteRenderer sprite =
             node.Transform.GetComponent<SpriteRenderer>();
 
@@ -1331,15 +1369,27 @@ public class LevelMapManager : MonoBehaviour
                     : lockedIconSortingOrder;
         }
 
-        Image image = node.Transform.GetComponent<Image>();
+        // Only update MapIconImage.
+        Transform iconTransform =
+            node.Transform.Find("MapIconImage");
 
-        if (image == null)
-            image = node.Transform.GetComponentInChildren<Image>();
+        if (iconTransform != null)
+        {
+            Image mapIconImage = iconTransform.GetComponent<Image>();
 
-        if (image != null &&
-            node.Encounter != null &&
-            node.Encounter.mapNodeIcon != null)
-            image.sprite = node.Encounter.mapNodeIcon;
+            if (mapIconImage != null)
+            {
+                Sprite encounterSprite = defaultNodeIcon;
+
+                if (node.Encounter != null &&
+                    node.Encounter.mapNodeIcon != null)
+                {
+                    encounterSprite = node.Encounter.mapNodeIcon;
+                }
+
+                mapIconImage.sprite = encounterSprite;
+            }
+        }
     }
 
     // ========================================================
@@ -1444,4 +1494,11 @@ public class LevelMapManager : MonoBehaviour
     {
         GenerateMap();
     }
+
+    private void SetupMusicManager()
+    {
+        if (musicManager == null)
+            musicManager = FindFirstObjectByType<musicManager>();
+    }
+
 }

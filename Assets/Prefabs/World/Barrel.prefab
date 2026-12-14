@@ -288,6 +288,7 @@ GameObject:
   - component: {fileID: 252992885174126628}
   - component: {fileID: 3236401562350889193}
   - component: {fileID: 8618487090962412263}
+  - component: {fileID: 1505878280381378991}
   m_Layer: 0
   m_Name: Barrel
   m_TagString: Untagged
@@ -389,7 +390,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealthManager
   team: 2
   isPlayerCharacter: 0
-  maxHealth: 50
+  maxHealth: 15
   health: 0
   healthBarFill: {fileID: 8392722541202494407}
   overhealBarFill: {fileID: 0}
@@ -430,7 +431,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fce4ece8eca951c4da0c20b80bfe4a9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  characterData: {fileID: 11400000, guid: 6cdf05c577645f549b33ba4ba351ac8f, type: 2}
+  characterData: {fileID: 11400000, guid: 584db5a154c28974db14ce025a51cdeb, type: 2}
   unitData: {fileID: 0}
   abilities: []
   healthManager: {fileID: 6656500940171741971}
@@ -628,8 +629,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b915052cf5ca8644882da3dc9527c18a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UnitData
-  character: {fileID: 11400000, guid: 6cdf05c577645f549b33ba4ba351ac8f, type: 2}
+  character: {fileID: 11400000, guid: 584db5a154c28974db14ce025a51cdeb, type: 2}
   isBoss: 0
+--- !u!114 &1505878280381378991
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2106875677527653031}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 047c29ccbc4233e42ac006fb6ed4b4dc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  enemyPrefab: {fileID: 7208755382868029046, guid: 8a458df1211269d4dab8116572b7d02d, type: 3}
+  spawnOffset: {x: 0, y: 0, z: 0}
 --- !u!1 &2107811332050471821
 GameObject:
   m_ObjectHideFlags: 0

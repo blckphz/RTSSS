@@ -1,206 +1,103 @@
+
 using UnityEngine;
 
 public class musicManager : MonoBehaviour
 {
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     [Header("References")]
-
-    [SerializeField]
-    private AudioSource musicSource;
-
-
-    // ============================================================
-    // MUSIC
-    // ============================================================
+    [SerializeField] private AudioSource musicSource;
 
     [Header("Music")]
-
-    [Tooltip(
-        "Music that plays while the player is on the map."
-    )]
-    [SerializeField]
-    private AudioClip mapMusic;
-
-
-    // ============================================================
-    // UNITY
-    // ============================================================
+    [SerializeField] private AudioClip mapMusic;
 
     private void Awake()
     {
         if (musicSource == null)
-        {
-            musicSource =
-                GetComponent<AudioSource>();
-        }
-
+            musicSource = GetComponent<AudioSource>();
 
         if (musicSource == null)
         {
-            Debug.LogError(
-                "[MusicManager] No AudioSource found.",
-                this
-            );
-
+            Debug.LogError("[MusicManager] No AudioSource found.", this);
             return;
         }
-
 
         musicSource.loop = true;
         musicSource.playOnAwake = false;
 
-        // Follows the Music slider in the options menu.
         GameAudio.Register(musicSource, AudioChannel.Music);
     }
 
-
-    // ============================================================
-    // PLAY MAP MUSIC
-    // ============================================================
+    // ========================================================
+    // MAP MUSIC
+    // ========================================================
 
     public void PlayMapMusic()
     {
-        if (musicSource == null)
-        {
-            Debug.LogWarning(
-                "[MusicManager] AudioSource missing.",
-                this
-            );
-
-            return;
-        }
-
-
         if (mapMusic == null)
         {
-            Debug.LogWarning(
-                "[MusicManager] Map music is not assigned.",
-                this
-            );
-
+            Debug.LogWarning("[MusicManager] Map music is not assigned.", this);
             return;
         }
-
 
         PlayMusic(mapMusic);
     }
 
-
-    // ============================================================
+    // ========================================================
     // PLAY MUSIC
-    // ============================================================
+    // ========================================================
 
-    public void PlayMusic(
-        AudioClip clip
-    )
+    public void PlayMusic(AudioClip clip)
     {
-        if (musicSource == null)
-        {
-            Debug.LogWarning(
-                "[MusicManager] AudioSource missing.",
-                this
-            );
-
+        if (musicSource == null || clip == null)
             return;
-        }
 
-
-        if (clip == null)
-        {
-            Debug.LogWarning(
-                "[MusicManager] No music clip assigned.",
-                this
-            );
-
+        if (musicSource.clip == clip && musicSource.isPlaying)
             return;
-        }
-
-
-        if (
-            musicSource.clip == clip &&
-            musicSource.isPlaying
-        )
-        {
-            return;
-        }
-
 
         musicSource.Stop();
-
         musicSource.clip = clip;
         musicSource.loop = true;
-
         musicSource.Play();
-
-
     }
 
-
-    // ============================================================
+    // ========================================================
     // STOP MUSIC
-    // ============================================================
+    // ========================================================
 
     public void StopMusic()
     {
         if (musicSource == null)
-        {
             return;
-        }
-
 
         musicSource.Stop();
-
         musicSource.clip = null;
-
-
-        Debug.Log(
-            "[MusicManager] Music stopped.",
-            this
-        );
     }
 
-
-    // ============================================================
-    // RETURN TO MAP MUSIC
-    // ============================================================
+    // ========================================================
+    // RETURN TO MAP
+    // ========================================================
 
     public void ReturnToMapMusic()
     {
         PlayMapMusic();
     }
 
-
-    // ============================================================
-    // IS PLAYING
-    // ============================================================
+    // ========================================================
+    // GETTERS
+    // ========================================================
 
     public bool IsPlaying()
     {
-        if (musicSource == null)
-        {
-            return false;
-        }
-
-
-        return musicSource.isPlaying;
+        return musicSource != null && musicSource.isPlaying;
     }
-
-
-    // ============================================================
-    // CURRENT CLIP
-    // ============================================================
 
     public AudioClip GetCurrentMusic()
     {
-        if (musicSource == null)
-        {
-            return null;
-        }
+        return musicSource != null ? musicSource.clip : null;
+    }
 
-
-        return musicSource.clip;
+    private void OnDestroy()
+    {
+        if (musicSource != null)
+            musicSource.Stop();
     }
 }

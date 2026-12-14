@@ -15,21 +15,36 @@ MonoBehaviour:
   abilityName: Crab claw
   abilityIcon: {fileID: 0}
   description: 
-  launchSFX: {fileID: 0}
+  damageType: 0
+  attackType: 0
+  launchSFX: {fileID: 8300000, guid: 81cb8df7794585c4a84783df0d31ec20, type: 3}
+  hitEffectPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
+  hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 0
   timeRestriction: 0
   NeedEnemy: 0
   damage: 10
   cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
   canAttackWithThisAfterMove: 0
   usesPerTurn: 1
   useDuration: 0.25
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
   targetType: 0
+  groundtype: 0
   range: 2
   minDistance: 0
   rangeShape: 1
-  hitEffectPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
-  hitEffectOffset: {x: 0, y: 0, z: 0}
+  attackStartPrefab: {fileID: 0}
+  attackStartOffset: {x: 0, y: 0, z: 0}
+  attackStartDuration: 2
+  meleeForwardOffset: 0
+  rotationOffset: 90
+  upRotation: 0
+  rightRotation: -90
+  downRotation: 180
+  leftRotation: 90
   enableAttackDebug: 0
-  logEveryHitboxTile: 0
-  logFootprintChecks: 0

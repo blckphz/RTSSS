@@ -13,8 +13,10 @@ MonoBehaviour:
   m_Name: BossLobster
   m_EditorClassIdentifier: Assembly-CSharp::CharacterSO
   characterName: King Claw
-  icon: {fileID: 0}
+  icon: {fileID: -9100299073328018948, guid: f35b5f444ef4c1b4a9a1373ae1aed4fa, type: 3}
   BackSprite: {fileID: 0}
+  spawnSound: {fileID: 0}
+  Songs: []
   prefabToSpawn: {fileID: 4030345030637247355, guid: 53e32e8f07cc7c841aaeb6de4d94e88d, type: 3}
   team: 2
   isPlayerCharacter: 0

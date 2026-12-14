@@ -128,10 +128,11 @@ public class VictoryManager : MonoBehaviour
         if (gameStateManager != null)
             gameStateManager.SetGameState(GameStateManager.GameState.Map);
 
-        if (musicManager != null)
-            musicManager.PlayMapMusic();
-
         if (transitionManager != null)
             transitionManager.TransitionToMap();
+
+        // Restart map music when returning to the map.
+        if (musicManager != null)
+            musicManager.PlayMapMusic();
     }
 }

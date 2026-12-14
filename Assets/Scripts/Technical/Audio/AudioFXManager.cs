@@ -14,6 +14,14 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField, Range(0f, 0.5f)]
     private float pitchVariation = 0.08f;
 
+    [Header("Cursor Enter")]
+    [SerializeField] private AudioClip cursorEnterClip;
+    [SerializeField, Range(0f, 1f)]
+    private float cursorEnterVolume = 0.6f;
+    [SerializeField] private bool randomizeCursorEnterPitch = true;
+    [SerializeField, Range(0f, 0.5f)]
+    private float cursorEnterPitchVariation = 0.06f;
+
     [Header("Unit Hover")]
     [SerializeField] private AudioClip unitHoverClip;
     [SerializeField, Range(0f, 1f)]
@@ -112,6 +120,10 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField, Range(0f, 0.5f)]
     private float typewriterPitchVariation = 0.12f;
 
+    // ============================================================
+    // AWAKE
+    // ============================================================
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -132,6 +144,16 @@ public class AudioFXManager : MonoBehaviour
 
         GameAudio.Register(audioSource, AudioChannel.Sfx);
     }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
+    // ============================================================
+    // GENERAL AUDIO
+    // ============================================================
 
     public void Play(AudioClip clip, float volume = 1f)
     {
@@ -167,40 +189,98 @@ public class AudioFXManager : MonoBehaviour
         audioSource.pitch = originalPitch;
     }
 
+    // ============================================================
+    // CURSOR ENTER
+    // ============================================================
+
+    public void PlayCursorEnter()
+    {
+        PlayWithRandomPitch(
+            cursorEnterClip,
+            cursorEnterVolume,
+            randomizeCursorEnterPitch,
+            cursorEnterPitchVariation
+        );
+    }
+
+    // ============================================================
+    // UNIT HOVER
+    // ============================================================
+
     public void PlayUnitHover()
     {
         Play(unitHoverClip, unitHoverVolume);
     }
 
+    // ============================================================
+    // CARD HOVER
+    // ============================================================
+
     public void PlayCardHover()
     {
-        PlayWithRandomPitch(cardHoverClip, cardHoverVolume,
-            randomizeCardHoverPitch, cardHoverPitchVariation);
+        PlayWithRandomPitch(
+            cardHoverClip,
+            cardHoverVolume,
+            randomizeCardHoverPitch,
+            cardHoverPitchVariation
+        );
     }
+
+    // ============================================================
+    // CARD DRAG
+    // ============================================================
 
     public void PlayCardDragStart()
     {
-        PlayWithRandomPitch(cardDragStartClip, cardDragStartVolume,
-            randomizeCardDragPitch, cardDragPitchVariation);
+        PlayWithRandomPitch(
+            cardDragStartClip,
+            cardDragStartVolume,
+            randomizeCardDragPitch,
+            cardDragPitchVariation
+        );
     }
 
     public void PlayCardDragCancel()
     {
-        PlayWithRandomPitch(cardDragCancelClip, cardDragCancelVolume,
-            randomizeCardCancelPitch, cardCancelPitchVariation);
+        PlayWithRandomPitch(
+            cardDragCancelClip,
+            cardDragCancelVolume,
+            randomizeCardCancelPitch,
+            cardCancelPitchVariation
+        );
     }
+
+    // ============================================================
+    // CARD PLACEMENT
+    // ============================================================
 
     public void PlayCardPlacement()
     {
-        PlayWithRandomPitch(cardPlacementClip, cardPlacementVolume,
-            randomizeCardPlacementPitch, cardPlacementPitchVariation);
+        PlayWithRandomPitch(
+            cardPlacementClip,
+            cardPlacementVolume,
+            randomizeCardPlacementPitch,
+            cardPlacementPitchVariation
+        );
     }
+
+    // ============================================================
+    // CARD TILE HOVER
+    // ============================================================
 
     public void PlayCardTileHover()
     {
-        PlayWithRandomPitch(cardTileHoverClip, cardTileHoverVolume,
-            randomizeCardTileHoverPitch, cardTileHoverPitchVariation);
+        PlayWithRandomPitch(
+            cardTileHoverClip,
+            cardTileHoverVolume,
+            randomizeCardTileHoverPitch,
+            cardTileHoverPitchVariation
+        );
     }
+
+    // ============================================================
+    // UNIT INTERACTIONS
+    // ============================================================
 
     public void PlayUnitClick()
     {
@@ -232,25 +312,45 @@ public class AudioFXManager : MonoBehaviour
         Play(unitFootstepClip, unitFootstepVolume);
     }
 
+    // ============================================================
+    // MAP
+    // ============================================================
+
     public void PlayMapNodeHover()
     {
         Play(mapNodeHoverClip, mapNodeHoverVolume);
     }
+
+    // ============================================================
+    // LEVEL
+    // ============================================================
 
     public void PlayLevelEnter()
     {
         Play(levelEnterClip, levelEnterVolume);
     }
 
+    // ============================================================
+    // TURN BANNER
+    // ============================================================
+
     public void PlayTurnBanner()
     {
         Play(turnBannerClip, turnBannerVolume);
     }
 
+    // ============================================================
+    // EXPLOSION
+    // ============================================================
+
     public void PlayExplosion()
     {
         Play(explosionClip, explosionVolume);
     }
+
+    // ============================================================
+    // TYPEWRITER
+    // ============================================================
 
     public void PlayTypewriterCharacter()
     {

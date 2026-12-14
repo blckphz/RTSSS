@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using TMPro;
 using UnityEngine;
 
@@ -61,12 +60,26 @@ public class NextRoundTextManager : MonoBehaviour
     [SerializeField] private float waveSpeed = 3f;
     [SerializeField] private float waveFrequency = 0.65f;
 
+    [Header("Letter Juice")]
+    [SerializeField] private bool enableLetterPulse = true;
+    [SerializeField, Range(0f, 0.08f)]
+    private float letterScalePulse = 0.012f;
+
+    [SerializeField, Range(0f, 0.35f)]
+    private float letterGlowPulse = 0.12f;
+
+    [SerializeField] private float letterPulseSpeed = 2.4f;
+
     [Header("Idle Text Rotation")]
     [SerializeField] private bool enableIdleRotation = true;
     [SerializeField] private float idleRotationAmount = 1.2f;
     [SerializeField] private float idleRotationSpeed = 2f;
 
     private bool idleWaveActive;
+
+    // Cached pristine TMP geometry prevents per-frame vertex offsets accumulating.
+    private Vector3[][] idleBaseVertices;
+    private Color32[][] idleBaseColors;
 
     // ============================================================
     // BACKGROUND JUICE
@@ -90,6 +103,9 @@ public class NextRoundTextManager : MonoBehaviour
     [SerializeField] private bool enableBackgroundPulse = true;
     [SerializeField] private float backgroundPulseAmount = 0.008f;
     [SerializeField] private float backgroundPulseSpeed = 2f;
+
+    [SerializeField, Range(0f, 0.08f)]
+    private float backgroundAlphaPulse = 0.025f;
 
     private bool backgroundPulseActive;
 
@@ -482,7 +498,10 @@ public class NextRoundTextManager : MonoBehaviour
 
         // START IDLE ANIMATIONS
 
-        idleWaveActive = enableIdleWave;
+        CacheIdleTextGeometry();
+
+        idleWaveActive = enableIdleWave || enableLetterPulse;
+
         backgroundPulseActive =
             enableBackgroundJuice && enableBackgroundPulse;
 
@@ -503,6 +522,8 @@ public class NextRoundTextManager : MonoBehaviour
 
         idleWaveActive = false;
         backgroundPulseActive = false;
+
+        RestoreIdleTextGeometry();
 
         elapsed = 0f;
 
@@ -584,10 +605,10 @@ public class NextRoundTextManager : MonoBehaviour
     }
 
     // ============================================================
-    // IDLE TEXT WAVE
+    // CACHE TEXT GEOMETRY
     // ============================================================
 
-    private void AnimateIdleText()
+    private void CacheIdleTextGeometry()
     {
         if (turnText == null)
             return;
@@ -596,7 +617,97 @@ public class NextRoundTextManager : MonoBehaviour
 
         TMP_TextInfo textInfo = turnText.textInfo;
 
-        float time = Time.unscaledTime * waveSpeed;
+        idleBaseVertices = new Vector3[textInfo.meshInfo.Length][];
+        idleBaseColors = new Color32[textInfo.meshInfo.Length][];
+
+        for (int i = 0; i < textInfo.meshInfo.Length; i++)
+        {
+            idleBaseVertices[i] =
+                (Vector3[])textInfo.meshInfo[i].vertices.Clone();
+
+            idleBaseColors[i] =
+                (Color32[])textInfo.meshInfo[i].colors32.Clone();
+        }
+    }
+
+    private void RestoreIdleTextGeometry()
+    {
+        if (turnText == null || idleBaseVertices == null)
+            return;
+
+        turnText.ForceMeshUpdate();
+
+        TMP_TextInfo textInfo = turnText.textInfo;
+
+        for (int i = 0; i < idleBaseVertices.Length; i++)
+        {
+            if (i >= textInfo.meshInfo.Length)
+                break;
+
+            if (idleBaseVertices[i] == null)
+                continue;
+
+            System.Array.Copy(
+                idleBaseVertices[i],
+                textInfo.meshInfo[i].vertices,
+                idleBaseVertices[i].Length
+            );
+
+            System.Array.Copy(
+                idleBaseColors[i],
+                textInfo.meshInfo[i].colors32,
+                idleBaseColors[i].Length
+            );
+
+            turnText.UpdateGeometry(
+                textInfo.meshInfo[i].mesh,
+                i
+            );
+        }
+
+        idleBaseVertices = null;
+        idleBaseColors = null;
+    }
+
+    // ============================================================
+    // IDLE TEXT WAVE + LETTER JUICE
+    // ============================================================
+
+    private void AnimateIdleText()
+    {
+        if (turnText == null)
+            return;
+
+        if (idleBaseVertices == null)
+            CacheIdleTextGeometry();
+
+        if (idleBaseVertices == null)
+            return;
+
+        turnText.ForceMeshUpdate();
+
+        TMP_TextInfo textInfo = turnText.textInfo;
+
+        float time = Time.unscaledTime;
+
+        for (int m = 0; m < textInfo.meshInfo.Length; m++)
+        {
+            if (m >= idleBaseVertices.Length ||
+                idleBaseVertices[m] == null)
+                continue;
+
+            System.Array.Copy(
+                idleBaseVertices[m],
+                textInfo.meshInfo[m].vertices,
+                idleBaseVertices[m].Length
+            );
+
+            System.Array.Copy(
+                idleBaseColors[m],
+                textInfo.meshInfo[m].colors32,
+                idleBaseColors[m].Length
+            );
+        }
 
         for (int i = 0; i < textInfo.characterCount; i++)
         {
@@ -609,29 +720,76 @@ public class NextRoundTextManager : MonoBehaviour
             int materialIndex = charInfo.materialReferenceIndex;
             int vertexIndex = charInfo.vertexIndex;
 
+            if (materialIndex >= textInfo.meshInfo.Length ||
+                materialIndex >= idleBaseVertices.Length)
+                continue;
+
             Vector3[] vertices =
                 textInfo.meshInfo[materialIndex].vertices;
 
+            Color32[] colors =
+                textInfo.meshInfo[materialIndex].colors32;
+
+            Vector3[] baseVertices =
+                idleBaseVertices[materialIndex];
+
+            Color32[] baseColors =
+                idleBaseColors[materialIndex];
+
+            float phase = time * letterPulseSpeed +
+                          i * waveFrequency;
+
             float wave = enableIdleWave
-                ? Mathf.Sin(time + i * waveFrequency) * waveAmplitude
+                ? Mathf.Sin(time * waveSpeed + i * waveFrequency) *
+                  waveAmplitude
                 : 0f;
 
-            Vector3 offset = new Vector3(0f, wave, 0f);
+            float scale = enableLetterPulse
+                ? 1f + Mathf.Sin(phase) * letterScalePulse
+                : 1f;
+
+            Vector3 center = (
+                baseVertices[vertexIndex] +
+                baseVertices[vertexIndex + 2]
+            ) * 0.5f;
 
             for (int j = 0; j < 4; j++)
             {
-                vertices[vertexIndex + j] += offset;
+                int index = vertexIndex + j;
+
+                Vector3 original = baseVertices[index];
+
+                vertices[index] =
+                    center + (original - center) * scale;
+
+                vertices[index].y += wave;
+
+                if (enableLetterPulse && letterGlowPulse > 0f)
+                {
+                    float glow = (
+                        Mathf.Sin(phase) * 0.5f + 0.5f
+                    ) * letterGlowPulse;
+
+                    Color tint = Color.Lerp(
+                        baseColors[index],
+                        Color.white,
+                        glow
+                    );
+
+                    colors[index] = tint;
+                }
             }
         }
 
         turnText.UpdateVertexData(
-            TMP_VertexDataUpdateFlags.Vertices
+            TMP_VertexDataUpdateFlags.Vertices |
+            TMP_VertexDataUpdateFlags.Colors32
         );
 
         if (enableIdleRotation && animationTarget != null)
         {
             float rotation = Mathf.Sin(
-                Time.unscaledTime * idleRotationSpeed
+                time * idleRotationSpeed
             ) * idleRotationAmount;
 
             animationTarget.localRotation =
@@ -655,6 +813,15 @@ public class NextRoundTextManager : MonoBehaviour
         backgroundTarget.localScale =
             originalBackgroundScale *
             (backgroundSettleScale + pulse);
+
+        if (backgroundCanvasGroup != null)
+        {
+            float alphaPulse = Mathf.Abs(
+                Mathf.Sin(Time.unscaledTime * backgroundPulseSpeed)
+            ) * backgroundAlphaPulse;
+
+            backgroundCanvasGroup.alpha = 1f - alphaPulse;
+        }
     }
 
     // ============================================================
@@ -860,6 +1027,8 @@ public class NextRoundTextManager : MonoBehaviour
         idleWaveActive = false;
         backgroundPulseActive = false;
 
+        RestoreIdleTextGeometry();
+
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 0f;
@@ -932,4 +1101,6 @@ public class NextRoundTextManager : MonoBehaviour
 
         barCoroutine = null;
     }
+
+
 }
