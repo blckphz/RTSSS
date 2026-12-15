@@ -252,33 +252,40 @@ public class LevelMapManager : MonoBehaviour
     }
 
     private LevelNode CreateNode(
-        int row,
-        int column,
-        Vector2 position,
-        EncounterDefinition encounter,
-        bool isUnlocked,
-        bool isCompleted)
+       int row,
+       int column,
+       Vector2 position,
+       EncounterDefinition encounter,
+       bool isUnlocked,
+       bool isCompleted)
     {
         if (iconPrefab == null || iconParent == null)
             return null;
 
-        GameObject icon = Instantiate(
-            iconPrefab,
-            position,
-            Quaternion.identity,
-            iconParent
-        );
+        GameObject icon = Instantiate(iconPrefab, iconParent);
 
         if (icon == null)
             return null;
 
         icon.name = GetNodeName(row, column, encounter);
 
-        // Make boss icons larger.
+        RectTransform rect = icon.GetComponent<RectTransform>();
+
+        if (rect != null)
+        {
+            rect.anchoredPosition = position;
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
+        }
+        else
+        {
+            icon.transform.localPosition = position;
+            icon.transform.localRotation = Quaternion.identity;
+        }
+
         if (encounter != null && encounter == bossEncounter)
         {
-            icon.transform.localScale =
-                icon.transform.localScale * bossIconScale;
+            icon.transform.localScale *= bossIconScale;
         }
 
         SetNodeIconSprite(icon, encounter);
@@ -984,9 +991,9 @@ public class LevelMapManager : MonoBehaviour
     }
 
     private void SetupLineImage(
-        Image line,
-        Vector2 start,
-        Vector2 end)
+     Image line,
+     Vector2 start,
+     Vector2 end)
     {
         if (line == null)
             return;
@@ -1004,8 +1011,11 @@ public class LevelMapManager : MonoBehaviour
 
         Vector2 normalizedDirection = direction / distance;
 
-        Vector2 paddedStart = start + normalizedDirection * lineEndPadding;
-        Vector2 paddedEnd = end - normalizedDirection * lineEndPadding;
+        Vector2 paddedStart =
+            start + normalizedDirection * lineEndPadding;
+
+        Vector2 paddedEnd =
+            end - normalizedDirection * lineEndPadding;
 
         Vector2 finalDirection = paddedEnd - paddedStart;
         float finalDistance = finalDirection.magnitude;
@@ -1020,20 +1030,24 @@ public class LevelMapManager : MonoBehaviour
             ? (paddedStart + paddedEnd) * 0.5f
             : paddedStart;
 
-        rect.position = new Vector3(
-            finalPosition.x,
-            finalPosition.y,
-            rect.position.z
-        );
+        rect.anchoredPosition = finalPosition;
 
-        rect.sizeDelta = new Vector2(finalDistance, lineWidth);
+        rect.sizeDelta = new Vector2(
+            finalDistance,
+            lineWidth
+        );
 
         float angle = Mathf.Atan2(
             finalDirection.y,
             finalDirection.x
         ) * Mathf.Rad2Deg;
 
-        rect.rotation = Quaternion.Euler(0f, 0f, angle);
+        rect.localRotation = Quaternion.Euler(
+            0f,
+            0f,
+            angle
+        );
+
         line.gameObject.SetActive(true);
     }
 
@@ -1058,12 +1072,17 @@ public class LevelMapManager : MonoBehaviour
             return null;
         }
 
+        RectTransform rect = image.rectTransform;
+
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
+
         image.raycastTarget = false;
+
         linePool.Add(image);
 
         return image;
     }
-
     // ========================================================
     // START NODE
     // ========================================================
