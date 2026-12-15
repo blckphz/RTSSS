@@ -212,7 +212,7 @@ public class LevelMapManager : MonoBehaviour
     private void SpawnNodes()
     {
         Vector2 baseOrigin = (Vector2)transform.position +
-                             Vector2.up * spawnHeightOffset;
+                             Vector2.right * spawnHeightOffset;
 
         for (int row = 0; row < rows; row++)
         {
@@ -320,16 +320,19 @@ public class LevelMapManager : MonoBehaviour
     // ========================================================
 
     private Vector2 GetValidNodePosition(
-        Vector2 baseOrigin,
-        int row,
-        int column,
-        int countInRow,
-        List<LevelNode> currentRow)
+       Vector2 baseOrigin,
+       int row,
+       int column,
+       int countInRow,
+       List<LevelNode> currentRow)
     {
-        float x = (column - (countInRow - 1) / 2f) * horizontalSpacing;
-        x += spawnWidthOffset;
+        // Horizontal progression: row determines X.
+        float x = row * verticalSpacing;
 
-        float y = row * verticalSpacing;
+        // Nodes are distributed vertically within each progression column.
+        float y = (column - (countInRow - 1) / 2f) * horizontalSpacing;
+
+        y += spawnWidthOffset;
 
         Vector2 position = baseOrigin + new Vector2(x, y);
 
@@ -339,8 +342,8 @@ public class LevelMapManager : MonoBehaviour
         for (int attempt = 0; attempt < maxPositionAttempts; attempt++)
         {
             position = baseOrigin + new Vector2(
-                x + Random.Range(-maxRandomOffset, maxRandomOffset),
-                y + Random.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f)
+                x + Random.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f),
+                y + Random.Range(-maxRandomOffset, maxRandomOffset)
             );
 
             if (IsPositionValid(position, currentRow))
@@ -844,30 +847,29 @@ public class LevelMapManager : MonoBehaviour
             if (current.Count == 0 || next.Count == 0)
                 continue;
 
+            // Give every current node at least one connection.
             for (int i = 0; i < current.Count; i++)
             {
                 int targetIndex = GetPrimaryTargetIndex(
-                    i, current.Count, next.Count);
+                    i,
+                    current.Count,
+                    next.Count
+                );
 
                 AddConnection(current[i], next[targetIndex]);
             }
-        }
 
-        for (int row = 0; row < mapNodes.Count - 1; row++)
-        {
-            List<LevelNode> current = mapNodes[row];
-            List<LevelNode> next = mapNodes[row + 1];
-
-            if (current.Count == 0 || next.Count < 2)
-                continue;
-
+            // Add occasional alternative routes.
             for (int i = 0; i < current.Count; i++)
             {
-                if (Random.value > 0.5f)
+                if (next.Count < 2 || Random.value > 0.5f)
                     continue;
 
                 int mainTarget = GetPrimaryTargetIndex(
-                    i, current.Count, next.Count);
+                    i,
+                    current.Count,
+                    next.Count
+                );
 
                 int direction = Random.value > 0.5f ? 1 : -1;
                 int extraIndex = mainTarget + direction;
@@ -878,35 +880,10 @@ public class LevelMapManager : MonoBehaviour
                 if (extraIndex < 0 || extraIndex >= next.Count)
                     continue;
 
-                LevelNode extraTarget = next[extraIndex];
-
-                if (current[i].NextNodes.Contains(extraTarget))
-                    continue;
-
-                bool causesCross = false;
-
-                if (i > 0)
-                {
-                    foreach (LevelNode previousTarget in current[i - 1].NextNodes)
-                    {
-                        if (previousTarget.Column > extraTarget.Column)
-                        {
-                            causesCross = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (!causesCross)
-                    AddConnection(current[i], extraTarget);
+                AddConnection(current[i], next[extraIndex]);
             }
-        }
 
-        for (int row = 0; row < mapNodes.Count - 1; row++)
-        {
-            List<LevelNode> current = mapNodes[row];
-            List<LevelNode> next = mapNodes[row + 1];
-
+            // Ensure every node in the next column has an incoming connection.
             foreach (LevelNode nextNode in next)
             {
                 if (HasIncomingConnection(nextNode, current))

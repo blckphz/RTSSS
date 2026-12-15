@@ -1,10 +1,9 @@
-﻿using System.Collections;
+﻿
+using System.Collections;
 using System.Text;
 using TMPro;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.EventSystems;
-
 
 public class IconBehav :
     MonoBehaviour,
@@ -132,52 +131,19 @@ public class IconBehav :
 
     private void Awake()
     {
-        originalScale =
-            transform.localScale;
-
-
-        // --------------------------------------------------------
-        // FIND ENCOUNTER MANAGER
-        // --------------------------------------------------------
+        originalScale = transform.localScale;
 
         if (encounterManager == null)
-        {
-            encounterManager =
-                FindFirstObjectByType<EncounterManager>();
-        }
-
-
-        // --------------------------------------------------------
-        // FIND MAP MANAGER
-        // --------------------------------------------------------
+            encounterManager = FindFirstObjectByType<EncounterManager>();
 
         if (mapManager == null)
-        {
-            mapManager =
-                FindFirstObjectByType<LevelMapManager>();
-        }
-
-
-        // --------------------------------------------------------
-        // FIND TRANSITION MANAGER
-        // --------------------------------------------------------
+            mapManager = FindFirstObjectByType<LevelMapManager>();
 
         if (transitionManager == null)
-        {
-            transitionManager =
-                FindFirstObjectByType<transitionGameManager>();
-        }
-
-
-        // --------------------------------------------------------
-        // FIND AUDIO SOURCE
-        // --------------------------------------------------------
+            transitionManager = FindFirstObjectByType<transitionGameManager>();
 
         if (audioSource == null)
-        {
-            audioSource =
-                GetComponent<AudioSource>();
-        }
+            audioSource = GetComponent<AudioSource>();
 
         GameAudio.Register(audioSource, AudioChannel.Sfx);
     }
@@ -189,46 +155,18 @@ public class IconBehav :
 
     private void Start()
     {
-        // Managers may have been spawned after Awake.
-
         if (encounterManager == null)
-        {
-            encounterManager =
-                FindFirstObjectByType<EncounterManager>();
-        }
-
+            encounterManager = FindFirstObjectByType<EncounterManager>();
 
         if (mapManager == null)
-        {
-            mapManager =
-                FindFirstObjectByType<LevelMapManager>();
-        }
-
+            mapManager = FindFirstObjectByType<LevelMapManager>();
 
         if (transitionManager == null)
-        {
-            transitionManager =
-                FindFirstObjectByType<transitionGameManager>();
-        }
-
-
-        // --------------------------------------------------------
-        // FIND LEVEL DESCRIPTION
-        // --------------------------------------------------------
+            transitionManager = FindFirstObjectByType<transitionGameManager>();
 
         FindLevelDescription();
 
-
-        // --------------------------------------------------------
-        // UPDATE VISUALS
-        // --------------------------------------------------------
-
         RefreshVisuals();
-
-
-        // --------------------------------------------------------
-        // HIDE DESCRIPTION
-        // --------------------------------------------------------
 
         HideHoverInfo();
     }
@@ -238,9 +176,7 @@ public class IconBehav :
     // POINTER CLICK
     // ============================================================
 
-    public void OnPointerClick(
-        PointerEventData eventData
-    )
+    public void OnPointerClick(PointerEventData eventData)
     {
         if (EscManager.isPaused)
             return;
@@ -266,40 +202,19 @@ public class IconBehav :
     // POINTER ENTER
     // ============================================================
 
-    public void OnPointerEnter(
-        PointerEventData eventData
-    )
+    public void OnPointerEnter(PointerEventData eventData)
     {
         if (EscManager.isPaused)
             return;
 
         isHovering = true;
 
-
-        // --------------------------------------------------------
-        // SHOW DESCRIPTION
-        // --------------------------------------------------------
-
         ShowHoverInfo();
 
-
-        // --------------------------------------------------------
-        // HOVER SCALE
-        // --------------------------------------------------------
-
-        StartScaleAnimation(
-            originalScale * hoverScale
-        );
-
-
-        // --------------------------------------------------------
-        // HOVER SOUND
-        // --------------------------------------------------------
+        StartScaleAnimation(originalScale * hoverScale);
 
         if (AudioFXManager.Instance != null)
-        {
             AudioFXManager.Instance.PlayMapNodeHover();
-        }
     }
 
 
@@ -307,27 +222,13 @@ public class IconBehav :
     // POINTER EXIT
     // ============================================================
 
-    public void OnPointerExit(
-        PointerEventData eventData
-    )
+    public void OnPointerExit(PointerEventData eventData)
     {
         isHovering = false;
 
-
-        // --------------------------------------------------------
-        // HIDE DESCRIPTION
-        // --------------------------------------------------------
-
         HideHoverInfo();
 
-
-        // --------------------------------------------------------
-        // RETURN TO NORMAL SCALE
-        // --------------------------------------------------------
-
-        StartScaleAnimation(
-            originalScale
-        );
+        StartScaleAnimation(originalScale);
     }
 
 
@@ -337,200 +238,76 @@ public class IconBehav :
 
     public void StartLevel()
     {
-        // Prevent OnPointerClick + OnMouseDown
-        // from triggering twice.
-
         if (clickedThisFrame)
-        {
             return;
-        }
-
 
         clickedThisFrame = true;
 
+        CancelInvoke(nameof(ResetClickGuard));
 
-        CancelInvoke(
-            nameof(ResetClickGuard)
-        );
-
-
-        Invoke(
-            nameof(ResetClickGuard),
-            0.15f
-        );
-
-
-        // ========================================================
-        // CHECK UNLOCKED
-        // ========================================================
+        Invoke(nameof(ResetClickGuard), 0.15f);
 
         if (!isUnlocked)
         {
-            Debug.Log(
-                "[IconBehav] Node is locked.",
-                this
-            );
-
+            Debug.Log("[IconBehav] Node is locked.", this);
             return;
         }
-
-
-        // ========================================================
-        // CHECK COMPLETED
-        // ========================================================
 
         if (isCompleted)
         {
-            Debug.Log(
-                "[IconBehav] Node is already completed.",
-                this
-            );
-
+            Debug.Log("[IconBehav] Node is already completed.", this);
             return;
         }
-
-
-        // ========================================================
-        // CHECK ENCOUNTER
-        // ========================================================
 
         if (encounter == null)
         {
-            Debug.LogError(
-                "[IconBehav] Encounter is missing!",
-                this
-            );
-
+            Debug.LogError("[IconBehav] Encounter is missing!", this);
             return;
         }
 
-
-        // ========================================================
-        // FIND ENCOUNTER MANAGER
-        // ========================================================
+        if (encounterManager == null)
+            encounterManager = FindFirstObjectByType<EncounterManager>();
 
         if (encounterManager == null)
         {
-            encounterManager =
-                FindFirstObjectByType<EncounterManager>();
-        }
-
-
-        if (encounterManager == null)
-        {
-            Debug.LogError(
-                "[IconBehav] EncounterManager was not found!",
-                this
-            );
-
+            Debug.LogError("[IconBehav] EncounterManager was not found!", this);
             return;
         }
-
-
-        // ========================================================
-        // MAKE SURE NO ENCOUNTER IS RUNNING
-        // ========================================================
 
         if (encounterManager.IsEncounterRunning())
         {
-            Debug.LogWarning(
-                "[IconBehav] An encounter is already running.",
-                this
-            );
-
+            Debug.LogWarning("[IconBehav] An encounter is already running.", this);
             return;
         }
 
-
-        // ========================================================
-        // FIND MAP MANAGER
-        // ========================================================
+        if (mapManager == null)
+            mapManager = FindFirstObjectByType<LevelMapManager>();
 
         if (mapManager == null)
         {
-            mapManager =
-                FindFirstObjectByType<LevelMapManager>();
-        }
-
-
-        if (mapManager == null)
-        {
-            Debug.LogError(
-                "[IconBehav] LevelMapManager was not found!",
-                this
-            );
-
+            Debug.LogError("[IconBehav] LevelMapManager was not found!", this);
             return;
         }
-
-
-        // ========================================================
-        // SELECT NODE
-        // ========================================================
 
         mapManager.SetCurrentNode(this);
 
-
-        // ========================================================
-        // SET CURRENT ENCOUNTER
-        // ========================================================
-
-        encounterManager.SetCurrentEncounter(
-            encounter
-        );
-
-
-        // ========================================================
-        // CLICK SOUND
-        // ========================================================
+        encounterManager.SetCurrentEncounter(encounter);
 
         PlayClickSound();
 
+        StartCoroutine(ClickPop());
 
-        // ========================================================
-        // CLICK POP
-        // ========================================================
-
-        StartCoroutine(
-            ClickPop()
-        );
-
-
-        // ========================================================
-        // FIND TRANSITION MANAGER
-        // ========================================================
+        if (transitionManager == null)
+            transitionManager = FindFirstObjectByType<transitionGameManager>();
 
         if (transitionManager == null)
         {
-            transitionManager =
-                FindFirstObjectByType<transitionGameManager>();
-        }
-
-
-        if (transitionManager == null)
-        {
-            Debug.LogError(
-                "[IconBehav] transitionGameManager was not found!",
-                this
-            );
-
+            Debug.LogError("[IconBehav] transitionGameManager was not found!", this);
             return;
         }
 
-
-        // ========================================================
-        // LEVEL ENTER SOUND
-        // ========================================================
-
         if (AudioFXManager.Instance != null)
-        {
             AudioFXManager.Instance.PlayLevelEnter();
-        }
-
-
-        // ========================================================
-        // START TRANSITION
-        // ========================================================
 
         transitionManager.TransitionPeakProcess();
     }
@@ -550,70 +327,33 @@ public class IconBehav :
     // HOVER SCALE ANIMATION
     // ============================================================
 
-    private void StartScaleAnimation(
-        Vector3 targetScale
-    )
+    private void StartScaleAnimation(Vector3 targetScale)
     {
         if (scaleCoroutine != null)
-        {
-            StopCoroutine(
-                scaleCoroutine
-            );
-        }
+            StopCoroutine(scaleCoroutine);
 
-
-        scaleCoroutine =
-            StartCoroutine(
-                ScaleTo(targetScale)
-            );
+        scaleCoroutine = StartCoroutine(ScaleTo(targetScale));
     }
 
 
-    // ============================================================
-    // SCALE TO TARGET
-    // ============================================================
-
-    private IEnumerator ScaleTo(
-        Vector3 targetScale
-    )
+    private IEnumerator ScaleTo(Vector3 targetScale)
     {
-        Vector3 startScale =
-            transform.localScale;
-
+        Vector3 startScale = transform.localScale;
 
         float time = 0f;
 
-
         while (time < 1f)
         {
-            time +=
-                Time.unscaledDeltaTime *
-                hoverSpeed;
+            time += Time.unscaledDeltaTime * hoverSpeed;
 
+            float t = Mathf.SmoothStep(0f, 1f, time);
 
-            float t =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    time
-                );
-
-
-            transform.localScale =
-                Vector3.Lerp(
-                    startScale,
-                    targetScale,
-                    t
-                );
-
+            transform.localScale = Vector3.Lerp(startScale, targetScale, t);
 
             yield return null;
         }
 
-
-        transform.localScale =
-            targetScale;
-
+        transform.localScale = targetScale;
 
         scaleCoroutine = null;
     }
@@ -625,150 +365,58 @@ public class IconBehav :
 
     private IEnumerator ClickPop()
     {
-        // --------------------------------------------------------
-        // STOP HOVER ANIMATION
-        // --------------------------------------------------------
-
         if (scaleCoroutine != null)
         {
-            StopCoroutine(
-                scaleCoroutine
-            );
-
+            StopCoroutine(scaleCoroutine);
             scaleCoroutine = null;
         }
 
+        Vector3 startScale = transform.localScale;
 
-        // --------------------------------------------------------
-        // START SCALE
-        // --------------------------------------------------------
+        Vector3 bigScale = originalScale * clickScale;
 
-        Vector3 startScale =
-            transform.localScale;
-
-
-        // --------------------------------------------------------
-        // BIG SCALE
-        // --------------------------------------------------------
-
-        Vector3 bigScale =
-            originalScale *
-            clickScale;
-
-
-        // --------------------------------------------------------
-        // SMALL SCALE
-        // --------------------------------------------------------
-
-        Vector3 smallScale =
-            originalScale *
-            0.9f;
-
-
-        // ========================================================
-        // GROW
-        // ========================================================
+        Vector3 smallScale = originalScale * 0.9f;
 
         float time = 0f;
 
-
         while (time < 1f)
         {
-            time +=
-                Time.unscaledDeltaTime /
-                clickDuration;
+            time += Time.unscaledDeltaTime / clickDuration;
 
+            float t = Mathf.SmoothStep(0f, 1f, time);
 
-            float t =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    time
-                );
-
-
-            transform.localScale =
-                Vector3.Lerp(
-                    startScale,
-                    bigScale,
-                    t
-                );
-
+            transform.localScale = Vector3.Lerp(startScale, bigScale, t);
 
             yield return null;
         }
-
-
-        // ========================================================
-        // SHRINK
-        // ========================================================
 
         time = 0f;
 
-
         while (time < 1f)
         {
-            time +=
-                Time.unscaledDeltaTime /
-                clickDuration;
+            time += Time.unscaledDeltaTime / clickDuration;
 
+            float t = Mathf.SmoothStep(0f, 1f, time);
 
-            float t =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    time
-                );
-
-
-            transform.localScale =
-                Vector3.Lerp(
-                    bigScale,
-                    smallScale,
-                    t
-                );
-
+            transform.localScale = Vector3.Lerp(bigScale, smallScale, t);
 
             yield return null;
         }
-
-
-        // ========================================================
-        // RETURN TO NORMAL
-        // ========================================================
 
         time = 0f;
 
-
         while (time < 1f)
         {
-            time +=
-                Time.unscaledDeltaTime /
-                clickDuration;
+            time += Time.unscaledDeltaTime / clickDuration;
 
+            float t = Mathf.SmoothStep(0f, 1f, time);
 
-            float t =
-                Mathf.SmoothStep(
-                    0f,
-                    1f,
-                    time
-                );
-
-
-            transform.localScale =
-                Vector3.Lerp(
-                    smallScale,
-                    originalScale,
-                    t
-                );
-
+            transform.localScale = Vector3.Lerp(smallScale, originalScale, t);
 
             yield return null;
         }
 
-
-        transform.localScale =
-            originalScale;
+        transform.localScale = originalScale;
     }
 
 
@@ -778,51 +426,29 @@ public class IconBehav :
 
     private void FindLevelDescription()
     {
-        GameObject levelDesc =
-            GameObject.Find("LevelDesc");
-
+        GameObject levelDesc = GameObject.Find("LevelDesc");
 
         if (levelDesc == null)
         {
             Debug.LogError(
-                "[IconBehav] Could not find GameObject named " +
-                "'LevelDesc'."
+                "[IconBehav] Could not find GameObject named 'LevelDesc'."
             );
 
             return;
         }
 
-
-        // --------------------------------------------------------
-        // LOOK FOR TMP DIRECTLY
-        // --------------------------------------------------------
-
-        hoverInfoText =
-            levelDesc.GetComponent<TMP_Text>();
-
-
-        // --------------------------------------------------------
-        // OTHERWISE SEARCH CHILDREN
-        // --------------------------------------------------------
+        hoverInfoText = levelDesc.GetComponent<TMP_Text>();
 
         if (hoverInfoText == null)
         {
             hoverInfoText =
-                levelDesc.GetComponentInChildren<TMP_Text>(
-                    true
-                );
+                levelDesc.GetComponentInChildren<TMP_Text>(true);
         }
-
-
-        // --------------------------------------------------------
-        // FAILED
-        // --------------------------------------------------------
 
         if (hoverInfoText == null)
         {
             Debug.LogError(
-                "[IconBehav] Could not find a TMP_Text component " +
-                "on or inside LevelDesc.",
+                "[IconBehav] Could not find a TMP_Text component on or inside LevelDesc.",
                 levelDesc
             );
         }
@@ -835,97 +461,33 @@ public class IconBehav :
 
     private void ShowHoverInfo()
     {
-        if (hoverInfoText == null)
-        {
+        if (hoverInfoText == null || encounter == null)
             return;
-        }
 
+        StringBuilder result = new StringBuilder();
 
-        if (encounter == null)
-        {
-            return;
-        }
-
-
-        string mapInfo =
-            GetMapInfoText();
-
-
-        string objective =
-            GetObjectiveText();
-
-
-        StringBuilder result =
-            new StringBuilder();
-
-
-        // ========================================================
         // TITLE
-        // ========================================================
-
         result.Append(
-            $"<b>{encounter.encounterName}</b>"
+            $"<size=120%><b>{encounter.encounterName}</b></size>"
         );
 
-
-        // ========================================================
         // DESCRIPTION
-        // ========================================================
-
-        if (
-            !string.IsNullOrWhiteSpace(
-                encounter.description
-            )
-        )
+        if (!string.IsNullOrWhiteSpace(encounter.description))
         {
-            result.Append(
-                "\n\n"
-            );
-
-            result.Append(
-                encounter.description
-            );
+            result.Append("\n\n");
+            result.Append(encounter.description);
         }
 
+        // INFORMATION ROW
+        result.Append("\n\n");
 
-        // ========================================================
-        // MAP
-        // ========================================================
+        result.Append("<b>MAP</b>  ");
+        result.Append(GetMapInfoText());
 
-        result.Append(
-            "\n\n<b>MAP</b>\n"
-        );
+        result.Append("       <b>OBJECTIVE</b>  ");
+        result.Append(GetObjectiveText());
 
-        result.Append(
-            mapInfo
-        );
-
-
-        // ========================================================
-        // OBJECTIVE
-        // ========================================================
-
-        result.Append(
-            "\n\n<b>OBJECTIVE</b>\n"
-        );
-
-        result.Append(
-            objective
-        );
-
-
-        // ========================================================
-        // SET TEXT
-        // ========================================================
-
-        hoverInfoText.text =
-            result.ToString();
-
-
-        // Enable TMP only.
-        //
-        // Do NOT disable the LevelDesc GameObject.
-        // GameObject.Find() only finds active objects.
+        hoverInfoText.text = result.ToString();
 
         hoverInfoText.enabled = true;
     }
@@ -935,51 +497,30 @@ public class IconBehav :
     // MAP INFO
     // ============================================================
 
-private string GetMapInfoText()
+    private string GetMapInfoText()
     {
-        StringBuilder result =
-            new StringBuilder();
+        string shape;
+        string size;
 
-
-        // --------------------------------------------------------
-        // SHAPE
-        // --------------------------------------------------------
-
-        if (
-            encounter.shape ==
-            GridShapeType.Donut
-        )
+        if (encounter.shape == GridShapeType.Donut)
         {
-            // Treat Donut as Circle for the LevelDesc display.
-            result.Append(
-                "Shape: Circle"
-            );
+            shape = "Circle";
 
-
-            result.Append(
-                $"\nSize: " +
+            size =
                 $"{encounter.maxRadius * 2} × " +
-                $"{encounter.maxRadius * 2}"
-            );
+                $"{encounter.maxRadius * 2}";
         }
         else
         {
-            result.Append(
-                $"Shape: {encounter.shape}"
-            );
+            shape = encounter.shape.ToString();
 
-
-            result.Append(
-                $"\nSize: " +
+            size =
                 $"{encounter.width} × " +
-                $"{encounter.height}"
-            );
+                $"{encounter.height}";
         }
 
-
-        return result.ToString();
+        return $"Shape: {shape}  •  Size: {size}";
     }
-
 
 
     // ============================================================
@@ -989,9 +530,7 @@ private string GetMapInfoText()
     private void HideHoverInfo()
     {
         if (hoverInfoText != null)
-        {
             hoverInfoText.enabled = false;
-        }
     }
 
 
@@ -1002,51 +541,25 @@ private string GetMapInfoText()
     private string GetObjectiveText()
     {
         if (encounter == null)
-        {
             return string.Empty;
-        }
 
-
-        switch (
-            encounter.victoryCondition
-        )
+        switch (encounter.victoryCondition)
         {
             case VictoryCondition.DefeatAllEnemies:
-
-                return
-                    "Defeat all enemies.";
-
+                return "Defeat all enemies.";
 
             case VictoryCondition.SurviveRounds:
-
-                return
-                    $"Survive " +
-                    $"{encounter.roundsToSurvive} " +
-                    $"rounds.";
-
+                return $"Survive {encounter.roundsToSurvive} rounds.";
 
             case VictoryCondition.DefeatSpecificEnemy:
 
-                if (
-                    string.IsNullOrWhiteSpace(
-                        encounter.targetEnemyId
-                    )
-                )
-                {
-                    return
-                        "Defeat the target enemy.";
-                }
+                if (string.IsNullOrWhiteSpace(encounter.targetEnemyId))
+                    return "Defeat the target enemy.";
 
-
-                return
-                    $"Defeat " +
-                    $"{encounter.targetEnemyId}.";
-
+                return $"Defeat {encounter.targetEnemyId}.";
 
             default:
-
-                return
-                    "Unknown objective.";
+                return "Unknown objective.";
         }
     }
 
@@ -1055,13 +568,9 @@ private string GetMapInfoText()
     // SET ENCOUNTER
     // ============================================================
 
-    public void SetEncounter(
-        EncounterDefinition newEncounter
-    )
+    public void SetEncounter(EncounterDefinition newEncounter)
     {
-        encounter =
-            newEncounter;
-
+        encounter = newEncounter;
 
         FindLevelDescription();
     }
@@ -1081,12 +590,9 @@ private string GetMapInfoText()
     // SET ENCOUNTER MANAGER
     // ============================================================
 
-    public void SetEncounterManager(
-        EncounterManager manager
-    )
+    public void SetEncounterManager(EncounterManager manager)
     {
-        encounterManager =
-            manager;
+        encounterManager = manager;
     }
 
 
@@ -1094,12 +600,9 @@ private string GetMapInfoText()
     // SET MAP MANAGER
     // ============================================================
 
-    public void SetMapManager(
-        LevelMapManager manager
-    )
+    public void SetMapManager(LevelMapManager manager)
     {
-        mapManager =
-            manager;
+        mapManager = manager;
     }
 
 
@@ -1107,12 +610,9 @@ private string GetMapInfoText()
     // SET TRANSITION MANAGER
     // ============================================================
 
-    public void SetTransitionManager(
-        transitionGameManager manager
-    )
+    public void SetTransitionManager(transitionGameManager manager)
     {
-        transitionManager =
-            manager;
+        transitionManager = manager;
     }
 
 
@@ -1120,17 +620,10 @@ private string GetMapInfoText()
     // SET NODE STATE
     // ============================================================
 
-    public void SetNodeState(
-        bool unlocked,
-        bool completed
-    )
+    public void SetNodeState(bool unlocked, bool completed)
     {
-        isUnlocked =
-            unlocked;
-
-        isCompleted =
-            completed;
-
+        isUnlocked = unlocked;
+        isCompleted = completed;
 
         RefreshVisuals();
     }
@@ -1142,42 +635,14 @@ private string GetMapInfoText()
 
     private void RefreshVisuals()
     {
-        // --------------------------------------------------------
-        // LOCKED
-        // --------------------------------------------------------
-
         if (lockedVisual != null)
-        {
-            lockedVisual.SetActive(
-                !isUnlocked &&
-                !isCompleted
-            );
-        }
-
-
-        // --------------------------------------------------------
-        // UNLOCKED
-        // --------------------------------------------------------
+            lockedVisual.SetActive(!isUnlocked && !isCompleted);
 
         if (unlockedVisual != null)
-        {
-            unlockedVisual.SetActive(
-                isUnlocked &&
-                !isCompleted
-            );
-        }
-
-
-        // --------------------------------------------------------
-        // COMPLETED
-        // --------------------------------------------------------
+            unlockedVisual.SetActive(isUnlocked && !isCompleted);
 
         if (completedVisual != null)
-        {
-            completedVisual.SetActive(
-                isCompleted
-            );
-        }
+            completedVisual.SetActive(isCompleted);
     }
 
 
@@ -1203,18 +668,10 @@ private string GetMapInfoText()
 
     private void PlayClickSound()
     {
-        if (
-            audioSource == null ||
-            clickSound == null
-        )
-        {
+        if (audioSource == null || clickSound == null)
             return;
-        }
 
-
-        audioSource.PlayOneShot(
-            clickSound
-        );
+        audioSource.PlayOneShot(clickSound);
     }
 
 
@@ -1224,27 +681,17 @@ private string GetMapInfoText()
 
     private void OnDisable()
     {
-        CancelInvoke(
-            nameof(ResetClickGuard)
-        );
-
+        CancelInvoke(nameof(ResetClickGuard));
 
         if (scaleCoroutine != null)
         {
-            StopCoroutine(
-                scaleCoroutine
-            );
-
+            StopCoroutine(scaleCoroutine);
             scaleCoroutine = null;
         }
 
-
         StopAllCoroutines();
 
-
-        transform.localScale =
-            originalScale;
-
+        transform.localScale = originalScale;
 
         isHovering = false;
     }
