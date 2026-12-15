@@ -139,7 +139,7 @@ MonoBehaviour:
   rotateWhileFlying: 0
   rotationSpeed: 360
   collisionRadius: 0.15
-  lifetime: 3
+  lifetime: 0.7
   attackHitboxName: AttackHitbox
 --- !u!61 &6041693148706040842
 BoxCollider2D:

@@ -54,6 +54,39 @@ public class BoardViewController : MonoBehaviour
     private bool restoreUnitRangeAfterRotation;
 
     // ============================================================
+    // MELEE ROTATION LOCK
+    // ============================================================
+
+    private int activeMeleeCount = 0;
+
+    public void RegisterMelee()
+    {
+        activeMeleeCount++;
+
+        Debug.Log(
+            "[BoardViewController] Melee spawned. Active melee: " +
+            activeMeleeCount,
+            this
+        );
+    }
+
+    public void UnregisterMelee()
+    {
+        activeMeleeCount = Mathf.Max(0, activeMeleeCount - 1);
+
+        Debug.Log(
+            "[BoardViewController] Melee destroyed. Active melee: " +
+            activeMeleeCount,
+            this
+        );
+    }
+
+    public bool IsMeleeActive()
+    {
+        return activeMeleeCount > 0;
+    }
+
+    // ============================================================
     // UNITY
     // ============================================================
 
@@ -89,6 +122,12 @@ public class BoardViewController : MonoBehaviour
 
         if (currentRotation != 0)
             RotateEverythingInstant(currentRotation);
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
     private void OnEnable()
@@ -128,6 +167,13 @@ public class BoardViewController : MonoBehaviour
     private bool IsRotationBlocked()
     {
         if (EscManager.isPaused)
+            return true;
+
+        if (ArrowProjectile.IsAnyProjectileAlive)
+            return true;
+
+        // Block rotation while any melee exists
+        if (IsMeleeActive())
             return true;
 
         if (preventRotationWhileUnitsMove &&
@@ -220,7 +266,6 @@ public class BoardViewController : MonoBehaviour
     // HOLOGRAM ROTATION
     // ============================================================
 
-
     private void SetEnemyHologramRotationState(bool rotating)
     {
         HologramManager hologramManager =
@@ -255,7 +300,6 @@ public class BoardViewController : MonoBehaviour
             hologramManager.OnBoardRotationFinished();
         }
     }
-
 
     // ============================================================
     // CAPTURE SELECTION
@@ -352,7 +396,6 @@ public class BoardViewController : MonoBehaviour
     {
         isRotating = true;
 
-        // Hide hologram and path line BEFORE rotation begins.
         SetEnemyHologramRotationState(true);
 
         CalculateGridCenter();
@@ -453,7 +496,6 @@ public class BoardViewController : MonoBehaviour
         restoreUnitRangeAfterRotation = false;
         selectedUnitBeforeRotation = null;
 
-        // Re-enable hologram and recalculate its destination.
         SetEnemyHologramRotationState(false);
     }
 

@@ -18,10 +18,29 @@ public class meleeBehav : MonoBehaviour
     private AnimationController ownerController;
     private Vector2Int currentDirection = Vector2Int.up;
 
+    private bool rotationLockRegistered;
+
     private void Awake()
     {
         if (meleeVisual == null)
             meleeVisual = transform;
+    }
+
+    private void Start()
+    {
+        RegisterRotationLock();
+    }
+
+    private void RegisterRotationLock()
+    {
+        if (rotationLockRegistered)
+            return;
+
+        if (BoardViewController.Instance == null)
+            return;
+
+        BoardViewController.Instance.RegisterMelee();
+        rotationLockRegistered = true;
     }
 
     public void Initialize(AnimationController controller)
@@ -117,5 +136,12 @@ public class meleeBehav : MonoBehaviour
     {
         if (ownerController != null)
             ownerController.UnregisterMelee(this);
+
+        if (rotationLockRegistered &&
+            BoardViewController.Instance != null)
+        {
+            BoardViewController.Instance.UnregisterMelee();
+            rotationLockRegistered = false;
+        }
     }
 }

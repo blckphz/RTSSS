@@ -21,6 +21,22 @@ public class ArrowProjectile : MonoBehaviour
     [Header("Target Hitbox")]
     [SerializeField] private string attackHitboxName = "AttackHitbox";
 
+    // ============================================================
+    // UNIVERSAL ROTATION LOCK
+    // ============================================================
+
+    private static int activeProjectileCount = 0;
+
+    public static bool IsAnyProjectileAlive =>
+        activeProjectileCount > 0;
+
+    public static int ActiveProjectileCount =>
+        activeProjectileCount;
+
+    // ============================================================
+    // VARIABLES
+    // ============================================================
+
     private GameObject owner;
     private AbilitySO ability;
 
@@ -38,6 +54,10 @@ public class ArrowProjectile : MonoBehaviour
 
     private readonly HashSet<GameObject> hitTargets =
         new HashSet<GameObject>();
+
+    // ============================================================
+    // UNITY
+    // ============================================================
 
     private void Update()
     {
@@ -61,6 +81,27 @@ public class ArrowProjectile : MonoBehaviour
         else
             RefreshRotation();
     }
+
+    private void OnDestroy()
+    {
+        // Release rotation lock when projectile is destroyed.
+        if (initialized)
+        {
+            activeProjectileCount =
+                Mathf.Max(0, activeProjectileCount - 1);
+
+            initialized = false;
+
+            Debug.Log(
+                "[ArrowProjectile] Destroyed. Active projectiles: " +
+                activeProjectileCount
+            );
+        }
+    }
+
+    // ============================================================
+    // INITIALIZE
+    // ============================================================
 
     public void Initialize(
         GameObject owner,
@@ -87,6 +128,17 @@ public class ArrowProjectile : MonoBehaviour
 
         // Reset projectile lifetime
         lifetimeTimer = lifetime;
+
+        // Register projectile exactly once.
+        if (!initialized)
+        {
+            activeProjectileCount++;
+
+            Debug.Log(
+                "[ArrowProjectile] Spawned. Active projectiles: " +
+                activeProjectileCount
+            );
+        }
 
         initialized = true;
 
