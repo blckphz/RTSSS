@@ -303,13 +303,23 @@ public class trapbehav : MonoBehaviour
                 target.GetComponentInParent<HealthManager>();
         }
 
-        if (health != null)
-        {
-            health.TakeDamage(
-                damage,
-                AbilitySO.DamageType.Special,
-                owner);
-        }
+
+        AbilitySO.DamageType damageType =
+            ability != null
+                ? ability.GetDamageType()
+                : AbilitySO.DamageType.Special;
+
+        AbilitySO.AttackType? attackType =
+            ability != null
+                ? ability.GetAttackType()
+                : (AbilitySO.AttackType?)null;
+
+        health.TakeDamage(
+            damage,
+            damageType,
+            attackType,
+            owner
+        );
 
 
         // --------------------------------------------------------

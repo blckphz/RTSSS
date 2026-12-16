@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: New Flight Passive
   m_EditorClassIdentifier: Assembly-CSharp::FlightPassive
   passiveName: Flight
-  passiveIcon: {fileID: 0}
+  passiveIcon: {fileID: 21300000, guid: 0bd749487aacdd14881a891a2a6612b0, type: 3}
   description: 

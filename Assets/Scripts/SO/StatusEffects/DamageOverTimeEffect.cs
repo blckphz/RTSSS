@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 // Poison, bleed, burn: damage every time the player presses Next Round.
@@ -8,10 +9,15 @@ using UnityEngine;
 public class DamageOverTimeEffect : StatusEffectSO
 {
     [Header("Damage Over Time")]
-    [SerializeField, Min(1)] private int damagePerStack = 5;
+    [SerializeField, Min(1)]
+    private int damagePerStack = 5;
 
     [SerializeField]
-    private AbilitySO.DamageType damageType = AbilitySO.DamageType.Special;
+    private AbilitySO.DamageType damageType =
+        AbilitySO.DamageType.Special;
+
+    [SerializeField]
+    private AbilitySO.AttackType attackType;
 
     public override void OnRoundStart(
         AttackUnit owner,
@@ -26,11 +32,10 @@ public class DamageOverTimeEffect : StatusEffectSO
         if (health == null || health.IsDead())
             return;
 
-        // The source is passed on so the unit that applied the effect
-        // gets credit for the damage and the kill.
         health.TakeDamage(
             damagePerStack * Mathf.Max(1, stacks),
             damageType,
+            attackType,
             source
         );
     }

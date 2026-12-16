@@ -19,8 +19,7 @@ public class ChainLightningProjectile : MonoBehaviour
     private GameObject user;
     private AbilitySO ability;
 
-    private List<GameObject> chainTargets =
-        new List<GameObject>();
+    private List<GameObject> chainTargets = new List<GameObject>();
 
     private float speed;
     private int damage;
@@ -31,7 +30,6 @@ public class ChainLightningProjectile : MonoBehaviour
     private int turretCharges;
 
     private int currentTargetIndex;
-
     private GameObject currentTarget;
 
     private Vector3 startPosition;
@@ -45,7 +43,7 @@ public class ChainLightningProjectile : MonoBehaviour
     // INITIALIZE
     // ============================================================
 
-    // Backwards-compatible overload for existing callers.
+    // Backwards-compatible overload.
     public void Initialize(
         GameObject user,
         List<GameObject> chainTargets,
@@ -67,7 +65,6 @@ public class ChainLightningProjectile : MonoBehaviour
         );
     }
 
-
     public void Initialize(
         GameObject user,
         List<GameObject> chainTargets,
@@ -81,10 +78,9 @@ public class ChainLightningProjectile : MonoBehaviour
         this.user = user;
         this.ability = ability;
 
-        this.chainTargets =
-            chainTargets != null
-                ? new List<GameObject>(chainTargets)
-                : new List<GameObject>();
+        this.chainTargets = chainTargets != null
+            ? new List<GameObject>(chainTargets)
+            : new List<GameObject>();
 
         this.speed = speed;
         this.damage = damage;
@@ -92,8 +88,7 @@ public class ChainLightningProjectile : MonoBehaviour
         this.stunPercentage = stunPercentage;
         this.stunDuration = stunDuration;
 
-        this.turretCharges =
-            Mathf.Max(1, turretCharges);
+        this.turretCharges = Mathf.Max(1, turretCharges);
 
         currentTargetIndex = 0;
 
@@ -115,19 +110,17 @@ public class ChainLightningProjectile : MonoBehaviour
 
         elapsedTime += Time.deltaTime;
 
-        float t =
-            travelTime > 0f
-                ? elapsedTime / travelTime
-                : 1f;
+        float t = travelTime > 0f
+            ? elapsedTime / travelTime
+            : 1f;
 
         t = Mathf.Clamp01(t);
 
-        transform.position =
-            Vector3.Lerp(
-                startPosition,
-                targetPosition,
-                t
-            );
+        transform.position = Vector3.Lerp(
+            startPosition,
+            targetPosition,
+            t
+        );
 
         if (t >= 1f)
         {
@@ -146,8 +139,7 @@ public class ChainLightningProjectile : MonoBehaviour
 
         while (currentTargetIndex < chainTargets.Count)
         {
-            GameObject candidate =
-                chainTargets[currentTargetIndex];
+            GameObject candidate = chainTargets[currentTargetIndex];
 
             currentTargetIndex++;
 
@@ -164,7 +156,6 @@ public class ChainLightningProjectile : MonoBehaviour
                 continue;
 
             currentTarget = candidate;
-
             break;
         }
 
@@ -174,39 +165,22 @@ public class ChainLightningProjectile : MonoBehaviour
             return;
         }
 
-        // START POSITION
-
         startPosition = transform.position;
 
+        Transform visualTarget = FindTargetPoint(currentTarget);
 
-        // VISUAL TARGET POSITION
+        targetPosition = visualTarget != null
+            ? visualTarget.position
+            : currentTarget.transform.position;
 
-        Transform visualTarget =
-            FindTargetPoint(currentTarget);
+        float distance = Vector3.Distance(
+            startPosition,
+            targetPosition
+        );
 
-        if (visualTarget != null)
-        {
-            targetPosition = visualTarget.position;
-        }
-        else
-        {
-            targetPosition =
-                currentTarget.transform.position;
-        }
-
-
-        // TRAVEL TIME
-
-        float distance =
-            Vector3.Distance(
-                startPosition,
-                targetPosition
-            );
-
-        travelTime =
-            speed > 0f
-                ? distance / speed
-                : 0f;
+        travelTime = speed > 0f
+            ? distance / speed
+            : 0f;
 
         elapsedTime = 0f;
     }
@@ -251,7 +225,6 @@ public class ChainLightningProjectile : MonoBehaviour
             return;
         }
 
-
         // ========================================================
         // TURRET
         // ========================================================
@@ -264,10 +237,8 @@ public class ChainLightningProjectile : MonoBehaviour
             turret.AddChainLightningCharges(turretCharges);
 
             Destroy(gameObject);
-
             return;
         }
-
 
         // ========================================================
         // NORMAL TARGET
@@ -276,8 +247,7 @@ public class ChainLightningProjectile : MonoBehaviour
         // Play launch SFX assigned to the ability.
         if (ability != null)
         {
-            AudioClip launchClip =
-                ability.GetLaunchSFX();
+            AudioClip launchClip = ability.GetLaunchSFX();
 
             if (launchClip != null &&
                 AudioFXManager.Instance != null)
@@ -338,15 +308,24 @@ public class ChainLightningProjectile : MonoBehaviour
                 ? ability.GetDamageType()
                 : AbilitySO.DamageType.Special;
 
+        // NEW: Preserve the attack category for resistance passives.
+        AbilitySO.AttackType? attackType =
+            ability != null
+                ? ability.GetAttackType()
+                : (AbilitySO.AttackType?)null;
+
         Debug.Log(
             $"[ChainLightning DEBUG] Sending {finalDamage} " +
-            $"{damageType} damage to {target.name}",
+            $"{damageType} damage ({attackType?.ToString() ?? "Unknown"} attack) " +
+            $"to {target.name}",
             target
         );
 
+        // Pass damage type, attack type, and source.
         health.TakeDamage(
             finalDamage,
             damageType,
+            attackType,
             user
         );
 
@@ -394,11 +373,10 @@ public class ChainLightningProjectile : MonoBehaviour
         if (roll >= stunPercentage)
             return;
 
-        bool applied =
-            StatusEffectManager.ApplyStun(
-                target,
-                stunDuration
-            );
+        bool applied = StatusEffectManager.ApplyStun(
+            target,
+            stunDuration
+        );
 
         if (applied)
         {

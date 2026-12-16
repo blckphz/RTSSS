@@ -14,13 +14,8 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     [Header("UI")]
     [SerializeField] private GameObject upgradeCanvas;
-    [SerializeField] private Transform[] upgradeCardParents;
-    [SerializeField] private Button[] upgradeButtons;
-    [SerializeField] private TMP_Text[] upgradeTexts;
-    [SerializeField] private Image[] upgradeIcons;
-    [SerializeField] private TMP_Text[] upgradeDescriptions;
-    [SerializeField] private TMP_Text[] upgradeRarities;
-    [SerializeField] private Image[] Backgrounds;
+    [SerializeField] private Transform cardContainer;
+    [SerializeField] private UpgradeCardUI upgradeCardPrefab;
 
     [Header("Reroll")]
     [SerializeField] private Button rerollButton;
@@ -36,47 +31,72 @@ public class UpgradeChoiceUI : MonoBehaviour
     [SerializeField] private Color epicColor = new Color(0.65f, 0.25f, 1f);
     [SerializeField] private Color artifactColor = new Color(1f, 0.72f, 0.1f);
 
-    [Header("Card Animation")]
-    [SerializeField] private float animationDuration = 0.45f;
-    [SerializeField] private float startScale = 0.75f;
-    [SerializeField] private float overshootScale = 1.08f;
+    [Header("Card Spacing")]
+    [SerializeField] private float additionalCardSpacing = 80f;
+
+    [Header("Card Throw Animation")]
+    [SerializeField] private float throwDuration = 0.65f;
+    [SerializeField] private float throwStagger = 0.18f;
+    [SerializeField] private float throwOvershoot = 1.12f;
+    [SerializeField] private float landingBounce = 0.08f;
+    [SerializeField] private float throwRotation = 35f;
+
+    [Header("Throw Direction")]
+    [SerializeField] private Vector2 throwDirection = new Vector2(0f, -1f);
+
+    [Header("Offscreen Spawn")]
+    [SerializeField] private float offscreenPadding = 250f;
+
+    [Header("Landing Rotation")]
+    [SerializeField] private float leftCardLandingRotation = -4f;
+    [SerializeField] private float middleCardLandingRotation = 2f;
+    [SerializeField] private float rightCardLandingRotation = -3f;
 
     [Header("Hover Animation")]
     [SerializeField] private float hoverScale = 1.08f;
     [SerializeField] private float hoverSpeed = 12f;
 
-    [Header("Intro Timing")]
-    [Tooltip(
-        "Keep the cards hidden until the scene transition has " +
-        "finished (and an open tutorial tip is closed).")]
-    [SerializeField] private bool waitForTransition = true;
+    [Header("Hover Brightness")]
+    [Range(0f, 1f)]
+    [SerializeField] private float normalBrightness = 0.55f;
 
-    [Tooltip("Never wait longer than this for the transition.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float hoverBrightness = 1f;
+
+    [SerializeField] private float brightnessSpeed = 12f;
+
+    [Header("Intro Timing")]
+    [SerializeField] private bool waitForTransition = true;
     [SerializeField, Min(0f)] private float maxTransitionWait = 3f;
 
-    [Header("Idle Shake")]
-    [Tooltip("Cards gently sway while nobody hovers them.")]
-    [SerializeField] private bool idleShake = true;
-
-    [Tooltip("How far a card tilts, in degrees.")]
-    [SerializeField, Min(0f)] private float idleShakeAngle = 1.5f;
-
-    [Tooltip("How fast the cards sway.")]
-    [SerializeField, Min(0f)] private float idleShakeSpeed = 2.2f;
-
-    [Tooltip("How much a card breathes in size. 0.015 = 1.5%.")]
-    [SerializeField, Min(0f)] private float idleBobScale = 0.015f;
-
     private const int CHOICE_COUNT = 3;
+    private const int BASE_SORTING_ORDER = 100;
+
+    private UpgradeCardUI[] cardInstances = new UpgradeCardUI[CHOICE_COUNT];
+
+    private Transform[] upgradeCardParents = new Transform[CHOICE_COUNT];
+    private Button[] upgradeButtons = new Button[CHOICE_COUNT];
+    private TMP_Text[] upgradeTexts = new TMP_Text[CHOICE_COUNT];
+    private Image[] upgradeIcons = new Image[CHOICE_COUNT];
+    private TMP_Text[] upgradeDescriptions = new TMP_Text[CHOICE_COUNT];
+    private TMP_Text[] upgradeRarities = new TMP_Text[CHOICE_COUNT];
+    private Image[] backgrounds = new Image[CHOICE_COUNT];
+
+    // Nested canvases allow visual ordering without changing hierarchy.
+    private Canvas[] cardCanvases = new Canvas[CHOICE_COUNT];
 
     private UpgradeSO[] currentChoices = new UpgradeSO[CHOICE_COUNT];
 
     private Vector3[] originalScales = new Vector3[CHOICE_COUNT];
-
     private Quaternion[] originalRotations = new Quaternion[CHOICE_COUNT];
+    private Vector3[] originalPositions = new Vector3[CHOICE_COUNT];
 
-    private Vector2[] originalDescriptionPositions =
-        new Vector2[CHOICE_COUNT];
+    private Quaternion[] landingRotations = new Quaternion[CHOICE_COUNT];
+
+    private Vector2[] originalDescriptionPositions = new Vector2[CHOICE_COUNT];
+
+    private Color[] originalBackgroundColors = new Color[CHOICE_COUNT];
+    private Color[] originalIconColors = new Color[CHOICE_COUNT];
 
     private bool[] isHovering = new bool[CHOICE_COUNT];
 
@@ -84,16 +104,15 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private Coroutine animationCoroutine;
     private Coroutine descriptionCoroutine;
+    private Coroutine[] cardThrowCoroutines = new Coroutine[CHOICE_COUNT];
 
     private bool selectionInProgress;
     private bool entranceAnimationFinished;
 
-    // REROLL DATA
-
     private int remainingRerolls;
+    private int currentlyHoveredCard = -1;
 
-    private List<UpgradeSO> excludedUpgrades =
-        new List<UpgradeSO>();
+    private readonly List<UpgradeSO> excludedUpgrades = new List<UpgradeSO>();
 
     private UpgradeSO.Rarity currentRarity;
     private bool currentRingsOnly;
@@ -110,37 +129,15 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (upgradeCanvas != null)
             upgradeCanvas.SetActive(false);
 
-        if (!ValidateReferences())
+        if (!ValidatePrefabReferences())
             return;
 
-        for (int i = 0; i < CHOICE_COUNT; i++)
-        {
-            int index = i;
+        CreateUpgradeCards();
 
-            originalScales[i] = upgradeCardParents[i].localScale;
-            originalRotations[i] = upgradeCardParents[i].localRotation;
+        if (!ValidateCreatedCards())
+            return;
 
-            // Hover detection: nothing called OnCardHoverEnter before.
-            UpgradeCardHoverHandler hover =
-                upgradeCardParents[i].GetComponent<UpgradeCardHoverHandler>();
-
-            if (hover == null)
-            {
-                hover = upgradeCardParents[i].gameObject
-                    .AddComponent<UpgradeCardHoverHandler>();
-            }
-
-            hover.Initialize(this, index);
-
-            originalDescriptionPositions[i] =
-                upgradeDescriptions[i].rectTransform.anchoredPosition;
-
-            upgradeButtons[i].onClick.RemoveAllListeners();
-
-            upgradeButtons[i].onClick.AddListener(
-                () => SelectUpgrade(index)
-            );
-        }
+        InitializeCards();
 
         if (rerollButton != null)
         {
@@ -155,8 +152,8 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
-        float time = Time.unscaledTime;
-        float blend = Time.unscaledDeltaTime * hoverSpeed;
+        float scaleBlend = Time.unscaledDeltaTime * hoverSpeed;
+        float brightnessBlend = Time.unscaledDeltaTime * brightnessSpeed;
 
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
@@ -164,34 +161,293 @@ public class UpgradeChoiceUI : MonoBehaviour
                 currentChoices[i] == null)
                 continue;
 
-            bool hovered = isHovering[i];
-            bool sway = idleShake && !hovered;
-
-            // Hovered: grow. Otherwise: breathe a little.
-            float targetScale = hovered ? hoverScale : 1f;
-
-            if (sway)
-            {
-                targetScale += Mathf.Sin(
-                    time * idleShakeSpeed * 2f + i * 1.3f) * idleBobScale;
-            }
+            float targetScale = isHovering[i] ? hoverScale : 1f;
 
             upgradeCardParents[i].localScale = Vector3.Lerp(
                 upgradeCardParents[i].localScale,
                 originalScales[i] * targetScale,
-                blend
+                scaleBlend
             );
 
-            // Hovered: stand still and straight. Otherwise: sway,
-            // each card a bit out of step with the others.
-            float angle = sway
-                ? Mathf.Sin(time * idleShakeSpeed + i * 2.1f) * idleShakeAngle
-                : 0f;
+            float brightness = isHovering[i]
+                ? hoverBrightness
+                : normalBrightness;
 
-            upgradeCardParents[i].localRotation = Quaternion.Slerp(
-                upgradeCardParents[i].localRotation,
-                originalRotations[i] * Quaternion.Euler(0f, 0f, angle),
+            UpdateCardBrightness(i, brightnessBlend, brightness);
+        }
+    }
+
+    // =====================================================
+    // BRIGHTNESS
+    // =====================================================
+
+    private void UpdateCardBrightness(
+        int index,
+        float blend,
+        float targetBrightness)
+    {
+        if (backgrounds[index] != null)
+        {
+            Color targetColor =
+                originalBackgroundColors[index] * targetBrightness;
+
+            targetColor.a = originalBackgroundColors[index].a;
+
+            backgrounds[index].color = Color.Lerp(
+                backgrounds[index].color,
+                targetColor,
                 blend
+            );
+        }
+
+        if (upgradeIcons[index] != null)
+        {
+            Color targetColor =
+                originalIconColors[index] * targetBrightness;
+
+            targetColor.a = originalIconColors[index].a;
+
+            upgradeIcons[index].color = Color.Lerp(
+                upgradeIcons[index].color,
+                targetColor,
+                blend
+            );
+        }
+    }
+
+    private void SetCardBrightnessInstant(int index, float brightness)
+    {
+        if (backgrounds[index] != null)
+        {
+            Color color = originalBackgroundColors[index] * brightness;
+            color.a = originalBackgroundColors[index].a;
+            backgrounds[index].color = color;
+        }
+
+        if (upgradeIcons[index] != null)
+        {
+            Color color = originalIconColors[index] * brightness;
+            color.a = originalIconColors[index].a;
+            upgradeIcons[index].color = color;
+        }
+    }
+
+    // =====================================================
+    // PREFAB VALIDATION
+    // =====================================================
+
+    private bool ValidatePrefabReferences()
+    {
+        bool valid = true;
+
+        if (upgradeCanvas == null)
+        {
+            Debug.LogError("[UpgradeChoiceUI] Upgrade Canvas is missing!");
+            valid = false;
+        }
+
+        if (cardContainer == null)
+        {
+            Debug.LogError("[UpgradeChoiceUI] Card Container is missing!");
+            valid = false;
+        }
+
+        if (upgradeCardPrefab == null)
+        {
+            Debug.LogError("[UpgradeChoiceUI] Upgrade Card Prefab is missing!");
+            valid = false;
+        }
+
+        if (upgradeCardPrefab != null &&
+            !upgradeCardPrefab.Validate())
+        {
+            valid = false;
+        }
+
+        return valid;
+    }
+
+    // =====================================================
+    // CREATE CARDS
+    // =====================================================
+
+    private void CreateUpgradeCards()
+    {
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            UpgradeCardUI card = Instantiate(
+                upgradeCardPrefab,
+                cardContainer,
+                false
+            );
+
+            if (card == null)
+            {
+                Debug.LogError(
+                    $"[UpgradeChoiceUI] Failed to instantiate card {i + 1}."
+                );
+                continue;
+            }
+
+            cardInstances[i] = card;
+            card.gameObject.SetActive(false);
+
+            upgradeCardParents[i] = card.transform;
+            upgradeButtons[i] = card.CardButton;
+            upgradeTexts[i] = card.NameText;
+            upgradeIcons[i] = card.IconImage;
+            upgradeDescriptions[i] = card.DescriptionText;
+            upgradeRarities[i] = card.RarityText;
+            backgrounds[i] = card.BackgroundImage;
+        }
+
+        Debug.Log("[UpgradeChoiceUI] Created 3 upgrade card instances.");
+    }
+
+    // =====================================================
+    // VALIDATE CREATED CARDS
+    // =====================================================
+
+    private bool ValidateCreatedCards()
+    {
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (cardInstances[i] == null ||
+                upgradeCardParents[i] == null ||
+                upgradeButtons[i] == null ||
+                upgradeTexts[i] == null ||
+                upgradeIcons[i] == null ||
+                upgradeDescriptions[i] == null ||
+                upgradeRarities[i] == null)
+            {
+                Debug.LogError(
+                    $"[UpgradeChoiceUI] Invalid prefab references on card {i + 1}."
+                );
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // =====================================================
+    // CARD CANVAS SORTING
+    // =====================================================
+
+    private void SetupCardCanvases()
+    {
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (upgradeCardParents[i] == null)
+                continue;
+
+            // Find the parent canvas before adding a nested canvas.
+            Canvas parentCanvas = upgradeCardParents[i].parent != null
+                ? upgradeCardParents[i].parent.GetComponentInParent<Canvas>()
+                : null;
+
+            Canvas cardCanvas =
+                upgradeCardParents[i].GetComponent<Canvas>();
+
+            if (cardCanvas == null)
+            {
+                cardCanvas =
+                    upgradeCardParents[i].gameObject.AddComponent<Canvas>();
+            }
+
+            cardCanvas.overrideSorting = true;
+
+            if (parentCanvas != null)
+            {
+                cardCanvas.sortingLayerID = parentCanvas.sortingLayerID;
+                cardCanvas.worldCamera = parentCanvas.worldCamera;
+            }
+
+            cardCanvas.sortingOrder = BASE_SORTING_ORDER + i;
+
+            GraphicRaycaster raycaster =
+                upgradeCardParents[i].GetComponent<GraphicRaycaster>();
+
+            if (raycaster == null)
+            {
+                upgradeCardParents[i].gameObject
+                    .AddComponent<GraphicRaycaster>();
+            }
+
+            cardCanvases[i] = cardCanvas;
+        }
+    }
+
+    private void RestoreCardSorting()
+    {
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (cardCanvases[i] != null)
+                cardCanvases[i].sortingOrder = BASE_SORTING_ORDER + i;
+        }
+    }
+
+    // =====================================================
+    // INITIALIZE CARDS
+    // =====================================================
+
+    private void InitializeCards()
+    {
+        SetupCardCanvases();
+
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            int index = i;
+
+            RectTransform cardRect =
+                upgradeCardParents[i] as RectTransform;
+
+            if (cardRect == null)
+            {
+                Debug.LogError(
+                    $"[UpgradeChoiceUI] Card {i + 1} needs a RectTransform."
+                );
+                continue;
+            }
+
+            originalScales[i] = cardRect.localScale;
+            originalRotations[i] = cardRect.localRotation;
+
+            Vector3 spacingOffset = new Vector3(
+                (i - 1) * additionalCardSpacing,
+                0f,
+                0f
+            );
+
+            originalPositions[i] =
+                cardRect.localPosition + spacingOffset;
+
+            cardRect.localPosition = originalPositions[i];
+
+            landingRotations[i] = originalRotations[i];
+
+            originalBackgroundColors[i] = backgrounds[i].color;
+            originalIconColors[i] = upgradeIcons[i].color;
+
+            UpgradeCardHoverHandler hover =
+                cardRect.GetComponent<UpgradeCardHoverHandler>();
+
+            if (hover == null)
+            {
+                hover = cardRect.gameObject
+                    .AddComponent<UpgradeCardHoverHandler>();
+            }
+
+            hover.Initialize(this, index);
+
+            originalDescriptionPositions[i] =
+                upgradeDescriptions[i].rectTransform.anchoredPosition;
+
+            upgradeButtons[i].onClick.RemoveAllListeners();
+
+            upgradeButtons[i].onClick.AddListener(
+                () => SelectUpgrade(index)
             );
         }
     }
@@ -202,16 +458,30 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void OnCardHoverEnter(int index)
     {
-        if (!selectionInProgress)
+        if (!selectionInProgress ||
+            !entranceAnimationFinished ||
+            index < 0 ||
+            index >= CHOICE_COUNT ||
+            currentChoices[index] == null)
             return;
 
-        if (index < 0 || index >= CHOICE_COUNT)
+        if (currentlyHoveredCard == index)
             return;
 
-        if (currentChoices[index] == null)
-            return;
+        currentlyHoveredCard = index;
 
-        isHovering[index] = true;
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            isHovering[i] = i == index;
+
+            if (cardCanvases[i] == null)
+                continue;
+
+            cardCanvases[i].sortingOrder =
+                i == index
+                    ? BASE_SORTING_ORDER + CHOICE_COUNT + 1
+                    : BASE_SORTING_ORDER + i;
+        }
     }
 
     public void OnCardHoverExit(int index)
@@ -219,80 +489,23 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (index < 0 || index >= CHOICE_COUNT)
             return;
 
+        if (currentlyHoveredCard != index)
+            return;
+
+        currentlyHoveredCard = -1;
         isHovering[index] = false;
+
+        RestoreCardSorting();
     }
 
     private void ResetHoverStates()
     {
         for (int i = 0; i < CHOICE_COUNT; i++)
             isHovering[i] = false;
-    }
 
-    // =====================================================
-    // VALIDATION
-    // =====================================================
+        currentlyHoveredCard = -1;
 
-    private bool ValidateReferences()
-    {
-        bool valid = true;
-
-        if (upgradeCardParents == null || upgradeCardParents.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 card parent transforms.");
-            valid = false;
-        }
-
-        if (upgradeButtons == null || upgradeButtons.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 buttons.");
-            valid = false;
-        }
-
-        if (upgradeTexts == null || upgradeTexts.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 name texts.");
-            valid = false;
-        }
-
-        if (upgradeIcons == null || upgradeIcons.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 icons.");
-            valid = false;
-        }
-
-        if (upgradeDescriptions == null || upgradeDescriptions.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 description texts.");
-            valid = false;
-        }
-
-        if (upgradeRarities == null || upgradeRarities.Length != CHOICE_COUNT)
-        {
-            Debug.LogError("[UpgradeChoiceUI] Assign exactly 3 rarity texts.");
-            valid = false;
-        }
-
-        if (!valid)
-            return false;
-
-        for (int i = 0; i < CHOICE_COUNT; i++)
-        {
-            if (upgradeCardParents[i] == null ||
-                upgradeButtons[i] == null ||
-                upgradeTexts[i] == null ||
-                upgradeIcons[i] == null ||
-                upgradeDescriptions[i] == null ||
-                upgradeRarities[i] == null)
-            {
-                Debug.LogError(
-                    "[UpgradeChoiceUI] Missing reference on card " + (i + 1)
-                );
-
-                valid = false;
-            }
-        }
-
-        return valid;
+        RestoreCardSorting();
     }
 
     // =====================================================
@@ -413,7 +626,9 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (available == null)
         {
-            Debug.LogWarning("[UpgradeChoiceUI] Available upgrades list is null.");
+            Debug.LogWarning(
+                "[UpgradeChoiceUI] Available upgrades list is null."
+            );
             return result;
         }
 
@@ -444,10 +659,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         return result;
     }
 
-    // =====================================================
-    // GET UPGRADES FOR CURRENT SELECTION
-    // =====================================================
-
     private List<UpgradeSO> GetAvailableUpgradesForCurrentSelection()
     {
         return GetAvailableUpgrades(currentRarity, currentRingsOnly);
@@ -465,11 +676,13 @@ public class UpgradeChoiceUI : MonoBehaviour
     {
         if (selectionInProgress)
         {
-            Debug.LogWarning("[UpgradeChoiceUI] Selection already in progress.");
+            Debug.LogWarning(
+                "[UpgradeChoiceUI] Selection already in progress."
+            );
             return;
         }
 
-        if (!ValidateReferences())
+        if (!ValidateCreatedCards())
         {
             onSelected?.Invoke();
             return;
@@ -549,17 +762,10 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private void RerollChoices()
     {
-        if (!selectionInProgress)
+        if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
-        if (!entranceAnimationFinished)
-            return;
-
-        if (remainingRerolls <= 0)
-            return;
-
-        // Extra safety: artifacts cannot be rerolled.
-        if (!CanReroll())
+        if (remainingRerolls <= 0 || !CanReroll())
             return;
 
         List<UpgradeSO> availableUpgrades =
@@ -568,7 +774,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (availableUpgrades == null)
             return;
 
-        // Exclude every upgrade previously displayed.
         foreach (UpgradeSO upgrade in currentChoices)
         {
             if (upgrade != null && !excludedUpgrades.Contains(upgrade))
@@ -590,7 +795,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             return;
         }
 
-        // Consume reroll only when new choices are available.
         remainingRerolls--;
 
         ShuffleUpgrades(availableUpgrades);
@@ -630,8 +834,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private bool CanReroll()
     {
-        // Artifact selections cannot be rerolled.
-        // Ring selections can still be rerolled.
         return currentRingsOnly ||
                currentRarity != UpgradeSO.Rarity.Artifact;
     }
@@ -641,7 +843,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (rerollButton == null)
             return;
 
-        // Hide reroll button during Artifact selections.
         bool canReroll = CanReroll();
 
         rerollButton.gameObject.SetActive(canReroll);
@@ -655,10 +856,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             remainingRerolls > 0;
 
         if (rerollButtonText != null)
-        {
-            rerollButtonText.text =
-                $"REROLL ({remainingRerolls})";
-        }
+            rerollButtonText.text = $"REROLL ({remainingRerolls})";
     }
 
     // =====================================================
@@ -687,15 +885,10 @@ public class UpgradeChoiceUI : MonoBehaviour
             {
                 upgradeCardParents[i].gameObject.SetActive(false);
                 upgradeButtons[i].interactable = false;
-
-                if (enableNameDebugLogs)
-                    Debug.Log($"[UpgradeChoiceUI] Card {i + 1} hidden.");
-
                 continue;
             }
 
             upgradeCardParents[i].gameObject.SetActive(true);
-
             upgradeButtons[i].interactable = true;
 
             upgradeTexts[i].text = upgrade.UpgradeName;
@@ -712,7 +905,11 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             upgradeDescriptions[i].rectTransform.anchoredPosition =
                 originalDescriptionPositions[i];
+
+            SetCardBrightnessInstant(i, normalBrightness);
         }
+
+        RestoreCardSorting();
     }
 
     // =====================================================
@@ -760,12 +957,7 @@ public class UpgradeChoiceUI : MonoBehaviour
         float availableWidth = nameRect.rect.width;
 
         if (availableWidth <= 0f)
-        {
-            Debug.LogWarning(
-                $"[UpgradeChoiceUI] Card {index + 1}: Name width is zero."
-            );
             return;
-        }
 
         Vector2 preferredSize = nameText.GetPreferredValues(
             nameText.text,
@@ -865,11 +1057,13 @@ public class UpgradeChoiceUI : MonoBehaviour
     }
 
     // =====================================================
-    // CARD ANIMATION
+    // CARD THROW ANIMATION
     // =====================================================
 
     private void PlayChoiceAnimation()
     {
+        StopCardThrowAnimations();
+
         if (animationCoroutine != null)
             StopCoroutine(animationCoroutine);
 
@@ -880,7 +1074,6 @@ public class UpgradeChoiceUI : MonoBehaviour
     {
         if (waitForTransition)
         {
-            // Hidden until the screen is free.
             for (int i = 0; i < CHOICE_COUNT; i++)
             {
                 if (currentChoices[i] != null)
@@ -895,42 +1088,48 @@ public class UpgradeChoiceUI : MonoBehaviour
                 waited += Time.unscaledDeltaTime;
                 yield return null;
             }
-
         }
+
+        RestoreCardSorting();
 
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
             if (currentChoices[i] == null)
                 continue;
 
-            upgradeCardParents[i].localScale =
-                originalScales[i] * startScale;
+            upgradeCardParents[i].localScale = Vector3.zero;
+            upgradeCardParents[i].localPosition = originalPositions[i];
+            upgradeCardParents[i].localRotation = originalRotations[i];
+
+            SetCardBrightnessInstant(i, normalBrightness);
         }
 
-        float elapsed = 0f;
-        float duration = Mathf.Max(0.01f, animationDuration);
+        bool firstCard = true;
+        int animatedCount = 0;
 
-        while (elapsed < duration)
+        for (int i = 0; i < CHOICE_COUNT; i++)
         {
-            elapsed += Time.unscaledDeltaTime;
+            if (currentChoices[i] == null)
+                continue;
 
-            float t = Mathf.Clamp01(elapsed / duration);
-
-            float scale = CalculateOvershootScale(t);
-
-            for (int i = 0; i < CHOICE_COUNT; i++)
+            if (!firstCard)
             {
-                if (currentChoices[i] == null)
-                    continue;
-
-                upgradeCardParents[i].localScale =
-                    originalScales[i] * scale;
+                yield return new WaitForSecondsRealtime(
+                    Mathf.Max(0f, throwStagger)
+                );
             }
 
-            yield return null;
+            firstCard = false;
+            animatedCount++;
+
+            cardThrowCoroutines[i] = StartCoroutine(ThrowCard(i));
         }
 
-        ResetChoiceScales();
+        float totalWait =
+            Mathf.Max(0.01f, throwDuration) +
+            Mathf.Max(0f, throwStagger) * Mathf.Max(0, animatedCount - 1);
+
+        yield return new WaitForSecondsRealtime(totalWait);
 
         entranceAnimationFinished = true;
         animationCoroutine = null;
@@ -938,23 +1137,188 @@ public class UpgradeChoiceUI : MonoBehaviour
         UpdateRerollButton();
     }
 
-    private float CalculateOvershootScale(float t)
+    private IEnumerator ThrowCard(int index)
     {
-        if (t < 0.75f)
+        RectTransform card = upgradeCardParents[index] as RectTransform;
+
+        if (card == null)
         {
-            float growT = t / 0.75f;
-
-            float eased = 1f - Mathf.Pow(1f - growT, 3f);
-
-            return Mathf.Lerp(startScale, overshootScale, eased);
+            Debug.LogError("[UpgradeChoiceUI] Card must have a RectTransform.");
+            yield break;
         }
-        else
+
+        RectTransform parentRect = card.parent as RectTransform;
+
+        if (parentRect == null)
+            yield break;
+
+        Vector3 targetPosition = originalPositions[index];
+        Vector3 targetScale = originalScales[index];
+
+        float landingAngle = index == 0
+            ? leftCardLandingRotation
+            : index == 1
+                ? middleCardLandingRotation
+                : rightCardLandingRotation;
+
+        Quaternion targetRotation =
+            originalRotations[index] *
+            Quaternion.Euler(0f, 0f, landingAngle);
+
+        landingRotations[index] = targetRotation;
+
+        Canvas canvas = card.GetComponentInParent<Canvas>();
+
+        Camera uiCamera = null;
+
+        if (canvas != null &&
+            canvas.renderMode != RenderMode.ScreenSpaceOverlay)
         {
-            float settleT = (t - 0.75f) / 0.25f;
+            uiCamera = canvas.worldCamera;
+        }
 
-            float eased = settleT * settleT * (3f - 2f * settleT);
+        Vector3 targetWorldPosition =
+            parentRect.TransformPoint(targetPosition);
 
-            return Mathf.Lerp(overshootScale, 1f, eased);
+        Vector2 targetScreenPosition =
+            RectTransformUtility.WorldToScreenPoint(
+                uiCamera,
+                targetWorldPosition
+            );
+
+        Vector3 currentScale = card.localScale;
+        card.localScale = targetScale;
+
+        Vector3[] corners = new Vector3[4];
+        card.GetWorldCorners(corners);
+
+        Vector2 screenBottomLeft =
+            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[0]);
+
+        Vector2 screenTopLeft =
+            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[1]);
+
+        Vector2 screenBottomRight =
+            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[3]);
+
+        float cardWidth = Vector2.Distance(
+            screenBottomLeft,
+            screenBottomRight
+        );
+
+        float cardHeight = Vector2.Distance(
+            screenBottomLeft,
+            screenTopLeft
+        );
+
+        card.localScale = currentScale;
+
+        float halfWidth = cardWidth * 0.5f;
+        float halfHeight = cardHeight * 0.5f;
+
+        Vector2 direction = throwDirection.sqrMagnitude > 0.001f
+            ? throwDirection.normalized
+            : Vector2.down;
+
+        float distanceX = direction.x > 0f
+            ? (targetScreenPosition.x + halfWidth + offscreenPadding) /
+              direction.x
+            : direction.x < 0f
+                ? (Screen.width + halfWidth + offscreenPadding -
+                   targetScreenPosition.x) / -direction.x
+                : float.PositiveInfinity;
+
+        float distanceY = direction.y > 0f
+            ? (targetScreenPosition.y + halfHeight + offscreenPadding) /
+              direction.y
+            : direction.y < 0f
+                ? (Screen.height + halfHeight + offscreenPadding -
+                   targetScreenPosition.y) / -direction.y
+                : float.PositiveInfinity;
+
+        float distance = Mathf.Min(distanceX, distanceY);
+
+        Vector2 startScreenPosition =
+            targetScreenPosition - direction * distance;
+
+        bool converted =
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                parentRect,
+                startScreenPosition,
+                uiCamera,
+                out Vector2 startLocalPosition
+            );
+
+        if (!converted)
+            yield break;
+
+        Vector3 startPosition = new Vector3(
+            startLocalPosition.x,
+            startLocalPosition.y,
+            targetPosition.z
+        );
+
+        Quaternion startRotation =
+            targetRotation *
+            Quaternion.Euler(0f, 0f, -throwRotation);
+
+        card.localPosition = startPosition;
+        card.localRotation = startRotation;
+        card.localScale = Vector3.zero;
+
+        float elapsed = 0f;
+        float duration = Mathf.Max(0.01f, throwDuration);
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            float t = Mathf.Clamp01(elapsed / duration);
+
+            float movement = 1f - Mathf.Pow(1f - t, 3f);
+            float bounce = Mathf.Sin(t * Mathf.PI);
+
+            card.localPosition = Vector3.Lerp(
+                startPosition,
+                targetPosition,
+                movement
+            );
+
+            card.localRotation = Quaternion.Slerp(
+                startRotation,
+                targetRotation,
+                movement
+            );
+
+            float scale = Mathf.Lerp(
+                0f,
+                throwOvershoot,
+                movement
+            );
+
+            scale += bounce * landingBounce;
+
+            card.localScale = targetScale * scale;
+
+            yield return null;
+        }
+
+        card.localPosition = targetPosition;
+        card.localRotation = targetRotation;
+        card.localScale = targetScale;
+
+        cardThrowCoroutines[index] = null;
+    }
+
+    private void StopCardThrowAnimations()
+    {
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (cardThrowCoroutines[i] != null)
+            {
+                StopCoroutine(cardThrowCoroutines[i]);
+                cardThrowCoroutines[i] = null;
+            }
         }
     }
 
@@ -964,10 +1328,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private void SelectUpgrade(int index)
     {
-        if (!selectionInProgress)
-            return;
-
-        if (!entranceAnimationFinished)
+        if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
         if (index < 0 || index >= CHOICE_COUNT)
@@ -1016,6 +1377,8 @@ public class UpgradeChoiceUI : MonoBehaviour
             animationCoroutine = null;
         }
 
+        StopCardThrowAnimations();
+
         if (descriptionCoroutine != null)
         {
             StopCoroutine(descriptionCoroutine);
@@ -1058,11 +1421,12 @@ public class UpgradeChoiceUI : MonoBehaviour
         for (int i = 0; i < upgradeCardParents.Length &&
                         i < CHOICE_COUNT; i++)
         {
-            if (upgradeCardParents[i] != null)
-            {
-                upgradeCardParents[i].localScale = originalScales[i];
-                upgradeCardParents[i].localRotation = originalRotations[i];
-            }
+            if (upgradeCardParents[i] == null)
+                continue;
+
+            upgradeCardParents[i].localScale = originalScales[i];
+            upgradeCardParents[i].localRotation = landingRotations[i];
+            upgradeCardParents[i].localPosition = originalPositions[i];
         }
     }
 
@@ -1077,6 +1441,8 @@ public class UpgradeChoiceUI : MonoBehaviour
             StopCoroutine(animationCoroutine);
             animationCoroutine = null;
         }
+
+        StopCardThrowAnimations();
 
         if (descriptionCoroutine != null)
         {
@@ -1109,9 +1475,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
 // =============================================================
 // CARD HOVER HANDLER
-//
-// Added to each card by UpgradeChoiceUI. Pointer events from the
-// card's button, image and texts reach it as well.
 // =============================================================
 
 public class UpgradeCardHoverHandler : MonoBehaviour,

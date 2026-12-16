@@ -35,6 +35,19 @@ public class tooltipManager : MonoBehaviour
     [SerializeField] private RectTransform tooltipBackground4;
     [SerializeField] private CanvasGroup canvasGroup2;
 
+    [Header("Tooltip 2 Passive Icon")]
+    [SerializeField] private Image passiveIconImage;
+    [SerializeField] private RectTransform passiveIconRect;
+    [SerializeField] private float passiveIconTopOffset = 10f;
+    [SerializeField] private float passiveIconRightOffset = 10f;
+
+    [Header("Tooltip 2 Passive Icon Background")]
+    [SerializeField] private Image passiveIconBackground;
+    [SerializeField] private RectTransform passiveIconBackgroundRect;
+    [SerializeField]
+    private Vector2 passiveIconBackgroundPadding =
+        new Vector2(8f, 8f);
+
     [Header("Tooltip 2 Background Settings")]
     [SerializeField] private float backgroundPaddingY2 = 20f;
     [SerializeField] private float backgroundWidth2 = 320f;
@@ -71,7 +84,6 @@ public class tooltipManager : MonoBehaviour
     private List<PassiveSO> displayedPassives = new List<PassiveSO>();
     private List<AbilityBehaviour> displayedBehaviours = new List<AbilityBehaviour>();
 
-    // Ability currently associated with the Range link.
     private AbilitySO displayedAbility;
 
     private class ConditionTooltipEntry
@@ -109,10 +121,22 @@ public class tooltipManager : MonoBehaviour
                 canvasGroup2 = tooltipObject2.AddComponent<CanvasGroup>();
         }
 
+        if (passiveIconImage != null && passiveIconRect == null)
+            passiveIconRect = passiveIconImage.rectTransform;
+
+        if (passiveIconBackground != null &&
+            passiveIconBackgroundRect == null)
+        {
+            passiveIconBackgroundRect =
+                passiveIconBackground.rectTransform;
+        }
+
         canvas = GetComponentInParent<Canvas>();
 
         if (canvas == null)
             canvas = FindFirstObjectByType<Canvas>();
+
+        HidePassiveIcon();
 
         HideTooltipImmediate();
         HideSecondTooltipImmediate();
@@ -164,6 +188,107 @@ public class tooltipManager : MonoBehaviour
                     fadeSpeed * Time.unscaledDeltaTime);
             }
         }
+    }
+
+    // ---------------------------------------------------------
+    // PASSIVE ICON
+    // ---------------------------------------------------------
+
+    private void ShowPassiveIcon(PassiveSO passive)
+    {
+        if (passiveIconImage == null)
+            return;
+
+        Sprite icon = passive != null
+            ? passive.GetPassiveIcon()
+            : null;
+
+        passiveIconImage.sprite = icon;
+        passiveIconImage.enabled = icon != null;
+        passiveIconImage.gameObject.SetActive(icon != null);
+
+        if (icon != null)
+        {
+            UpdatePassiveIconPosition();
+            ShowPassiveIconBackground();
+        }
+        else
+        {
+            HidePassiveIconBackground();
+        }
+    }
+
+    private void HidePassiveIcon()
+    {
+        if (passiveIconImage != null)
+        {
+            passiveIconImage.sprite = null;
+            passiveIconImage.enabled = false;
+            passiveIconImage.gameObject.SetActive(false);
+        }
+
+        HidePassiveIconBackground();
+    }
+
+    private void ShowPassiveIconBackground()
+    {
+        if (passiveIconBackground == null)
+            return;
+
+        passiveIconBackground.gameObject.SetActive(true);
+
+        UpdatePassiveIconBackgroundPosition();
+    }
+
+    private void HidePassiveIconBackground()
+    {
+        if (passiveIconBackground != null)
+            passiveIconBackground.gameObject.SetActive(false);
+    }
+
+    private void UpdatePassiveIconBackgroundPosition()
+    {
+        if (passiveIconBackgroundRect == null ||
+            passiveIconRect == null)
+            return;
+
+        passiveIconBackgroundRect.anchoredPosition =
+            passiveIconRect.anchoredPosition;
+
+        passiveIconBackgroundRect.sizeDelta =
+            passiveIconRect.sizeDelta +
+            passiveIconBackgroundPadding;
+    }
+
+    private void UpdatePassiveIconPosition()
+    {
+        if (passiveIconRect == null || tooltipBackground3 == null)
+            return;
+
+        RectTransform background = tooltipBackground3;
+
+        passiveIconRect.anchoredPosition = new Vector2(
+            background.rect.width -
+            passiveIconRect.rect.width / 2f -
+            passiveIconRightOffset,
+
+            -passiveIconRect.rect.height / 2f -
+            passiveIconTopOffset
+        );
+
+        UpdatePassiveIconBackgroundPosition();
+    }
+
+    private void ShowSecondPassiveTooltip(PassiveSO passive)
+    {
+        if (passive == null)
+        {
+            HideSecondTooltip();
+            return;
+        }
+
+        ShowSecondTooltip(BuildPassiveDescription(passive));
+        ShowPassiveIcon(passive);
     }
 
     // ---------------------------------------------------------
@@ -232,7 +357,7 @@ public class tooltipManager : MonoBehaviour
         string linkId =
             tooltipText.textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // ATTACK TYPE: Range.
+        // ATTACK TYPE
         if (linkId == "attackType")
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -253,7 +378,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // CONDITION NAME.
+        // CONDITION NAME
         if (linkId.StartsWith("condition"))
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -302,7 +427,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // BEHAVIOUR NAME.
+        // BEHAVIOUR NAME
         if (linkId.StartsWith("behaviour"))
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -328,7 +453,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // PASSIVE NAME.
+        // PASSIVE NAME
         if (!linkId.StartsWith("passive"))
         {
             lastPassiveLinkIndex = -1;
@@ -363,7 +488,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        ShowSecondTooltip(BuildPassiveDescription(passive));
+        ShowSecondPassiveTooltip(passive);
     }
 
     private string BuildPassiveDescription(PassiveSO passive)
@@ -862,6 +987,8 @@ public class tooltipManager : MonoBehaviour
         if (tooltipText2 == null)
             return;
 
+        HidePassiveIcon();
+
         ShowSecondTooltipObject();
 
         tooltipText2.text = text ?? "";
@@ -1101,6 +1228,8 @@ public class tooltipManager : MonoBehaviour
 
         Canvas.ForceUpdateCanvases();
 
+        UpdatePassiveIconPosition();
+
         FollowMouse2();
 
         if (canvasGroup2 != null)
@@ -1153,6 +1282,8 @@ public class tooltipManager : MonoBehaviour
 
         if (tooltipBackground4 != null)
             tooltipBackground4.sizeDelta = newSize;
+
+        UpdatePassiveIconPosition();
     }
 
     // ---------------------------------------------------------
@@ -1188,6 +1319,8 @@ public class tooltipManager : MonoBehaviour
 
     public void HideSecondTooltip()
     {
+        HidePassiveIcon();
+
         if (!isShowing2)
             return;
 
@@ -1230,6 +1363,8 @@ public class tooltipManager : MonoBehaviour
     private void HideSecondTooltipImmediate()
     {
         isShowing2 = false;
+
+        HidePassiveIcon();
 
         if (canvasGroup2 != null)
             canvasGroup2.alpha = 0f;

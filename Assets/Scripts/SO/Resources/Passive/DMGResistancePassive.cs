@@ -1,3 +1,4 @@
+
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -6,7 +7,8 @@ using UnityEngine;
 )]
 public class DMGResistancePassiveSO : PassiveSO
 {
-    [Header("Resistance")]
+    [Header("Damage Resistance")]
+
     [SerializeField]
     private AbilitySO.DamageType resistedDamageType =
         AbilitySO.DamageType.Physical;
@@ -23,7 +25,8 @@ public class DMGResistancePassiveSO : PassiveSO
 
     public override int ModifyIncomingDamage(
         int damage,
-        AbilitySO.DamageType damageType)
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
     {
         if (damageType != resistedDamageType)
             return damage;

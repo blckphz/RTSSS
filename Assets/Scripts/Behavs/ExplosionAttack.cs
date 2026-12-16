@@ -42,10 +42,6 @@ public class ExplosionAttack : MonoBehaviour
     [Header("Flash")]
     [SerializeField] private bool flashExplosion = true;
 
-    // ============================================================
-    // EXPLOSION FEEDBACK
-    // ============================================================
-
     [Header("Explosion Feedback")]
     [SerializeField, Min(0f)]
     private float screenShakeIntensity = 0.6f;
@@ -53,8 +49,13 @@ public class ExplosionAttack : MonoBehaviour
     [SerializeField, Min(0.01f)]
     private float screenShakeDuration = 0.2f;
 
+    // ============================================================
+    // REFERENCES
+    // ============================================================
+
     private GameObject owner;
     private AbilitySO sourceAbility;
+
     private bool exploded;
     private bool explosionScheduled;
 
@@ -63,6 +64,10 @@ public class ExplosionAttack : MonoBehaviour
 
     private Animator cachedAnimator;
     private ParticleSystem cachedParticleSystem;
+
+    // Reused during an explosion.
+    private readonly HashSet<GameObject> damagedEnemies =
+        new HashSet<GameObject>();
 
     // ============================================================
     // INITIALIZATION
@@ -254,8 +259,7 @@ public class ExplosionAttack : MonoBehaviour
         if (owner == null)
             return null;
 
-        UnitData unitData =
-            owner.GetComponent<UnitData>();
+        UnitData unitData = owner.GetComponent<UnitData>();
 
         if (unitData == null)
             unitData = owner.GetComponentInParent<UnitData>();
@@ -345,23 +349,13 @@ public class ExplosionAttack : MonoBehaviour
 
         FindManagers();
 
-        // -------------------------------------------------
-        // SCREEN SHAKE
-        // -------------------------------------------------
-
         ScreenShaker.ShakeScreen(
             screenShakeIntensity,
             screenShakeDuration
         );
 
-        // -------------------------------------------------
-        // EXPLOSION SOUND
-        // -------------------------------------------------
-
         if (AudioFXManager.Instance != null)
-        {
             AudioFXManager.Instance.PlayExplosion();
-        }
 
         if (gridManager == null)
         {
@@ -390,8 +384,7 @@ public class ExplosionAttack : MonoBehaviour
         if (knockbackUnlocked)
             KnockbackPlayer(center);
 
-        HashSet<GameObject> damagedEnemies =
-            new HashSet<GameObject>();
+        damagedEnemies.Clear();
 
         for (int x = -radius; x <= radius; x++)
         {
@@ -543,11 +536,7 @@ public class ExplosionAttack : MonoBehaviour
             Mathf.Clamp01((float)distanceFromCenter / radius);
 
         int knockbackDistance = Mathf.RoundToInt(
-            Mathf.Lerp(
-                radius,
-                1f,
-                normalizedDistance
-            )
+            Mathf.Lerp(radius, 1f, normalizedDistance)
         );
 
         return Mathf.Max(1, knockbackDistance);
@@ -564,7 +553,7 @@ public class ExplosionAttack : MonoBehaviour
         int tileDamage,
         Vector2Int explosionCenter,
         bool knockbackUnlocked,
-        HashSet<GameObject> damagedEnemies)
+        HashSet<GameObject> damagedTargets)
     {
         GameObject target = gridManager.GetUnitAt(position);
 
@@ -597,10 +586,9 @@ public class ExplosionAttack : MonoBehaviour
             return;
         }
 
-        if (damagedEnemies.Contains(target))
+        // Prevent damaging the same unit multiple times.
+        if (!damagedTargets.Add(target))
             return;
-
-        damagedEnemies.Add(target);
 
         int distanceFromCenter =
             GetExplosionDistance(
@@ -637,7 +625,10 @@ public class ExplosionAttack : MonoBehaviour
                 if (tilesPushed > 0)
                 {
                     RunStats.Add(RunStats.EnemiesKnockedBack);
-                    RunStats.Add(RunStats.EnemyTilesPushed, tilesPushed);
+                    RunStats.Add(
+                        RunStats.EnemyTilesPushed,
+                        tilesPushed
+                    );
                 }
             }
         }
@@ -646,89 +637,96 @@ public class ExplosionAttack : MonoBehaviour
         // DAMAGE AND CRITICAL-HIT CALCULATION
         // ========================================================
 
-        if (targetHealth != null && tileDamage > 0)
+        if (targetHealth == null || tileDamage <= 0)
+            return;
+
+        bool isCritical = false;
+        int finalDamage = tileDamage;
+
+        if (sourceAbility != null)
         {
-            bool isCritical = false;
-            int finalDamage = tileDamage;
+            finalDamage = sourceAbility.CalculateDamage(
+                owner,
+                tileDamage,
+                out isCritical
+            );
+        }
 
-            if (sourceAbility != null)
-            {
-                finalDamage = sourceAbility.CalculateDamage(
-                    owner,
-                    tileDamage,
-                    out isCritical
-                );
-            }
+        // Get damage category from the ability.
+        AbilitySO.DamageType damageType = sourceAbility != null
+            ? sourceAbility.GetDamageType()
+            : AbilitySO.DamageType.Special;
 
-            // Get the damage type from the ability that created
-            // this explosion.
-            AbilitySO.DamageType damageType = sourceAbility != null
-                ? sourceAbility.GetDamageType()
-                : AbilitySO.DamageType.Special;
+        // NEW: Get the attack category too.
+        // This is what allows Melee/Ranged resistance passives
+        // to distinguish between attack types.
+        AbilitySO.AttackType? attackType = sourceAbility != null
+            ? sourceAbility.GetAttackType()
+            : (AbilitySO.AttackType?)null;
 
+ 
+
+        // Pass all four arguments to HealthManager.
+        targetHealth.TakeDamage(
+            finalDamage,
+            damageType,
+            attackType,
+            owner
+        );
+
+        if (isCritical)
+        {
             Debug.Log(
-                $"[PASSIVE DEBUG] ExplosionAttack is sending " +
-                $"{finalDamage} damage of type {damageType} " +
-                $"to {target.name}",
+                $"[ExplosionAttack] CRITICAL HIT on {target.name}! " +
+                $"Damage: {finalDamage}",
                 target
             );
+        }
 
-            // IMPORTANT: Use the typed TakeDamage overload so
-            // the target's passive resistances can be applied.
-            targetHealth.TakeDamage(finalDamage, damageType, owner);
+        // ========================================================
+        // BOMB STUN UPGRADE
+        // ========================================================
 
-            if (isCritical)
+        if (!isPlayer)
+        {
+            UnitData ownerData = GetOwnerUnitData();
+
+            if (ownerData != null &&
+                ownerData.HasBombStunUpgrade())
             {
-                Debug.Log(
-                    $"[ExplosionAttack] CRITICAL HIT on {target.name}! " +
-                    $"Damage: {finalDamage}",
-                    target
+                float baseStunChance =
+                    ownerData.GetBombStunChance();
+
+                float ringStunBonus =
+                    ownerData.GetBonusBombStunChance();
+
+                float stunChance = Mathf.Clamp01(
+                    baseStunChance + ringStunBonus
                 );
-            }
 
-            // Only enemies can be stunned by this artifact.
-            if (!isPlayer)
-            {
-                UnitData ownerData = GetOwnerUnitData();
+                int stunDuration =
+                    ownerData.GetBombStunDuration();
 
-                if (ownerData != null &&
-                    ownerData.HasBombStunUpgrade())
+                Debug.Log(
+                    $"[ExplosionAttack] Bomb stun chance: " +
+                    $"{stunChance * 100f}% " +
+                    $"(Base: {baseStunChance * 100f}% + " +
+                    $"Ring: {ringStunBonus * 100f}%)"
+                );
+
+                if (Random.value < stunChance)
                 {
-                    float baseStunChance =
-                        ownerData.GetBombStunChance();
-
-                    float ringStunBonus =
-                        ownerData.GetBonusBombStunChance();
-
-                    // Both values use the 0-1 range.
-                    float stunChance = Mathf.Clamp01(
-                        baseStunChance + ringStunBonus
+                    StatusEffectManager.ApplyStun(
+                        target,
+                        stunDuration
                     );
 
-                    int stunDuration =
-                        ownerData.GetBombStunDuration();
+                    RunStats.Add(RunStats.BombStuns);
 
                     Debug.Log(
-                        $"[ExplosionAttack] Bomb stun chance: " +
-                        $"{stunChance * 100f}% " +
-                        $"(Base: {baseStunChance * 100f}% + " +
-                        $"Ring: {ringStunBonus * 100f}%)"
+                        $"[ExplosionAttack] {target.name} " +
+                        "was stunned by the bomb!"
                     );
-
-                    if (Random.value < stunChance)
-                    {
-                        StatusEffectManager.ApplyStun(
-    target,
-    stunDuration
-);
-
-                        RunStats.Add(RunStats.BombStuns);
-
-                        Debug.Log(
-                            $"[ExplosionAttack] {target.name} " +
-                            $"was stunned by the bomb!"
-                        );
-                    }
                 }
             }
         }
@@ -921,8 +919,6 @@ public class ExplosionAttack : MonoBehaviour
     public bool GetAllowFriendlyFire()
         => allowFriendlyFire;
 
-    // True when this explosion can knock back at all. The owner still
-    // needs the knockback upgrade.
     public bool AppliesKnockback() => applyKnockback;
 
     public bool HasExploded() => exploded;

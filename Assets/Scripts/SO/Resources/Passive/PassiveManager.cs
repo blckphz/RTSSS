@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -59,8 +60,6 @@ public class PassiveManager : MonoBehaviour,
         return owner;
     }
 
-    // Finds the passives of whoever dealt some damage. The source can
-    // be the unit itself or one of its child objects.
     public static PassiveManager FindOn(GameObject unit)
     {
         if (unit == null)
@@ -83,16 +82,20 @@ public class PassiveManager : MonoBehaviour,
 
     public int ModifyIncomingDamage(
         int damage,
-        AbilitySO.DamageType damageType)
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
     {
-        foreach (PassiveSO passive in passives)
+        for (int i = 0; i < passives.Count && damage > 0; i++)
         {
+            PassiveSO passive = passives[i];
+
             if (passive == null)
                 continue;
 
             damage = passive.ModifyIncomingDamage(
                 damage,
-                damageType
+                damageType,
+                attackType
             );
         }
 
@@ -102,21 +105,24 @@ public class PassiveManager : MonoBehaviour,
     public int ModifyOutgoingDamage(
         HealthManager target,
         int damage,
-        AbilitySO.DamageType damageType)
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
     {
         AttackUnit unit = GetOwner();
 
-        // Indexed loops below: a hook may add or remove a passive.
-        for (int i = 0; i < passives.Count; i++)
+        for (int i = 0; i < passives.Count && damage > 0; i++)
         {
-            if (passives[i] == null)
+            PassiveSO passive = passives[i];
+
+            if (passive == null)
                 continue;
 
-            damage = passives[i].ModifyOutgoingDamage(
+            damage = passive.ModifyOutgoingDamage(
                 unit,
                 target,
                 damage,
-                damageType
+                damageType,
+                attackType
             );
         }
 
@@ -131,10 +137,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnRoundStart(unit);
+            if (passive != null)
+                passive.OnRoundStart(unit);
         }
     }
 
@@ -142,10 +148,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnRoundEnd(unit);
+            if (passive != null)
+                passive.OnRoundEnd(unit);
         }
     }
 
@@ -153,10 +159,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnDamageTaken(unit, damage, source);
+            if (passive != null)
+                passive.OnDamageTaken(unit, damage, source);
         }
     }
 
@@ -164,10 +170,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnDamageDealt(unit, target, damage);
+            if (passive != null)
+                passive.OnDamageDealt(unit, target, damage);
         }
     }
 
@@ -175,10 +181,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnKill(unit, victim);
+            if (passive != null)
+                passive.OnKill(unit, victim);
         }
     }
 
@@ -186,10 +192,10 @@ public class PassiveManager : MonoBehaviour,
     {
         AttackUnit unit = GetOwner();
 
-        for (int i = 0; i < passives.Count; i++)
+        foreach (PassiveSO passive in passives)
         {
-            if (passives[i] != null)
-                passives[i].OnDeath(unit, killer);
+            if (passive != null)
+                passive.OnDeath(unit, killer);
         }
     }
 }

@@ -1,346 +1,320 @@
-
-using UnityEngine;
-using Unity.Cinemachine;
-using UnityEngine.InputSystem;
 using System.Collections;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class CamMainMenu : MonoBehaviour
 {
-    [Header("Camera")]
-    public CinemachineCamera mainCamera;
-    public Transform target;
+    [Header("Camera & Target")]
+    [SerializeField] private CinemachineCamera mainCamera;
+    [SerializeField] private Transform target;
 
     [Header("Movement Settings")]
-    public float moveDuration = 1.2f;
-
-    [Header("Zoom Settings")]
-    public float baseZoom = 5f;
-    public float zoomAmount = 1.5f;
-    public float zoomDuration = 1.5f;
-
-    public AnimationCurve zoomCurve = new AnimationCurve(
-        new Keyframe(0f, 0f, 0f, 0.5f),
-        new Keyframe(0.5f, 0.35f, 1.2f, 1.2f),
+    [SerializeField, Min(0.01f)] private float moveDuration = 1.1f;
+    [SerializeField]
+    private AnimationCurve moveCurve = new AnimationCurve(
+        new Keyframe(0f, 0f, 0f, 1.8f),
+        new Keyframe(0.75f, 1.06f, 0.2f, -0.4f),
         new Keyframe(1f, 1f, 0f, 0f)
     );
 
-    [Header("Main Menu")]
-    public GameObject menuObject;
-    public CanvasGroup menuCanvasGroup;
+    [Header("Zoom Settings")]
+    [SerializeField, Min(1f)] private float baseZoom = 5f;
+    [SerializeField] private float zoomAmount = 1.5f;
+    [SerializeField, Min(0.01f)] private float zoomDuration = 1.35f;
+    [SerializeField]
+    private AnimationCurve zoomCurve = new AnimationCurve(
+        new Keyframe(0f, 0f, 0f, 0.6f),
+        new Keyframe(0.55f, 0.45f, 1.3f, 1.3f),
+        new Keyframe(1f, 1f, 0f, 0f)
+    );
 
-    [Header("Zoom Active Object")]
-    public GameObject zoomActiveObject;
-    public CanvasGroup zoomCanvasGroup;
+    [Header("Juice: Subtle Camera Drift at Target")]
+    [SerializeField] private bool enableTargetDrift = true;
+    [SerializeField] private float driftAmplitude = 0.08f;
+    [SerializeField] private float driftFrequency = 1.2f;
+
+    [Header("Main Menu UI")]
+    [SerializeField] private GameObject menuObject;
+    [SerializeField] private CanvasGroup menuCanvasGroup;
+
+    [Header("Zoom Active UI")]
+    [SerializeField] private GameObject zoomActiveObject;
+    [SerializeField] private CanvasGroup zoomCanvasGroup;
 
     [Header("UI Transitions")]
-    public float fadeDuration = 0.4f;
-    public float transitionPause = 0.2f;
+    [SerializeField, Min(0.01f)] private float fadeDuration = 0.35f;
+    [SerializeField, Min(0f)] private float transitionPause = 0.15f;
+    [SerializeField, Range(0.5f, 1f)] private float scaleAmount = 0.94f;
+    [SerializeField, Range(1f, 1.3f)] private float zoomUIStartScale = 1.06f;
 
-    [Range(0.5f, 1f)]
-    public float scaleAmount = 0.95f;
+    [Header("UI Floating Animation")]
+    [SerializeField] private bool enableFloating = true;
+    [SerializeField] private float floatHeight = 8f;
+    [SerializeField] private float floatSpeed = 1.5f;
 
-    [Range(1f, 1.3f)]
-    public float zoomUIStartScale = 1.05f;
+    private Vector3 _homePosition;
+    private Vector3 _targetDestination;
+    private Vector3 _activeDriftOffset;
 
-    [Header("Floating Animation")]
-    public bool enableFloating = true;
-    public float floatHeight = 8f;
-    public float floatSpeed = 1.5f;
+    private Vector3 _menuOriginalScale;
+    private Vector3 _zoomOriginalScale;
+    private Vector3 _zoomObjectOriginalPosition;
 
-    private Vector3 originalPosition;
-    private Vector3 destination;
+    private float _targetZoomValue;
+    private bool _isAtTarget;
+    private bool _isTransitioning;
 
-    private Vector3 menuOriginalScale;
-    private Vector3 zoomOriginalScale;
-    private Vector3 zoomObjectOriginalPosition;
+    private Coroutine _cameraCoroutine;
+    private Coroutine _uiCoroutine;
+    private Coroutine _floatCoroutine;
 
-    private float originalZoom;
-    private float targetZoom;
-
-    private bool isAtTarget;
-    private bool transitioning;
-
-    private Coroutine transitionCoroutine;
-    private Coroutine uiCoroutine;
-    private Coroutine floatCoroutine;
-
-    void Start()
+    private void Awake()
     {
-        if (mainCamera == null) return;
+        if (mainCamera == null)
+            mainCamera = GetComponent<CinemachineCamera>();
+    }
 
-        originalPosition = mainCamera.transform.position;
-        destination = originalPosition;
+    private void Start()
+    {
+        if (mainCamera == null)
+        {
+            Debug.LogWarning($"{nameof(CamMainMenu)} on '{name}' has no CinemachineCamera assigned.", this);
+            enabled = false;
+            return;
+        }
 
-        var lens = mainCamera.Lens;
+        _homePosition = mainCamera.transform.position;
+        _targetDestination = _homePosition;
+        _targetZoomValue = Mathf.Max(1f, baseZoom);
 
-        if (lens.Orthographic)
-            lens.OrthographicSize = baseZoom;
-        else
-            lens.FieldOfView = baseZoom;
-
-        mainCamera.Lens = lens;
-
-        originalZoom = baseZoom;
-        targetZoom = originalZoom;
+        ApplyZoomImmediate(_targetZoomValue);
 
         if (menuObject != null)
-            menuOriginalScale = menuObject.transform.localScale;
+            _menuOriginalScale = menuObject.transform.localScale;
 
         if (zoomActiveObject != null)
         {
-            zoomOriginalScale = zoomActiveObject.transform.localScale;
-            zoomObjectOriginalPosition =
-                zoomActiveObject.transform.localPosition;
-
+            _zoomOriginalScale = zoomActiveObject.transform.localScale;
+            _zoomObjectOriginalPosition = zoomActiveObject.transform.localPosition;
             zoomActiveObject.SetActive(false);
         }
-
-        if (menuCanvasGroup != null)
-        {
-            menuCanvasGroup.alpha = 1f;
-            menuCanvasGroup.interactable = true;
-            menuCanvasGroup.blocksRaycasts = true;
-        }
-
-        if (zoomCanvasGroup != null)
-        {
-            zoomCanvasGroup.alpha = 0f;
-            zoomCanvasGroup.interactable = false;
-            zoomCanvasGroup.blocksRaycasts = false;
-        }
+        ConfigureCanvasGroup(menuCanvasGroup, alpha: 1f, interactable: true, blocksRaycasts: true);
+        ConfigureCanvasGroup(zoomCanvasGroup, alpha: 0f, interactable: false, blocksRaycasts: false);
     }
 
-    void Update()
+    private void Update()
     {
         if (Mouse.current != null &&
             Mouse.current.rightButton.wasPressedThisFrame &&
-            isAtTarget && !transitioning)
+            _isAtTarget &&
+            !_isTransitioning)
         {
             GoBack();
+        }
+
+        if (enableTargetDrift && _isAtTarget && !_isTransitioning && mainCamera != null)
+        {
+            float t = Time.time * driftFrequency;
+            _activeDriftOffset = new Vector3(
+                Mathf.Sin(t) * driftAmplitude,
+                Mathf.Cos(t * 0.85f) * driftAmplitude * 0.75f,
+                0f
+            );
+            mainCamera.transform.position = _targetDestination + _activeDriftOffset;
         }
     }
 
     // ==========================================
-    // GO TO TARGET
+    // PUBLIC NAVIGATION ACTIONS
     // ==========================================
 
     public void GoToTarget()
     {
-        if (mainCamera == null || target == null || transitioning)
+        if (mainCamera == null || target == null)
             return;
 
-        isAtTarget = true;
+        _isAtTarget = true;
+        _activeDriftOffset = Vector3.zero;
 
-        destination = new Vector3(
+        _targetDestination = new Vector3(
             target.position.x,
             target.position.y,
-            originalPosition.z
+            _homePosition.z
         );
 
-        targetZoom = originalZoom - zoomAmount;
+        _targetZoomValue = Mathf.Max(1f, baseZoom - zoomAmount);
 
-        StartCameraTransition();
-
-        if (uiCoroutine != null)
-            StopCoroutine(uiCoroutine);
-
-        uiCoroutine = StartCoroutine(ShowZoomUISequence());
+        StartCameraMoveAndZoom(_targetDestination, _targetZoomValue, snapOnFinish: false);
+        RestartUISequence(ShowZoomUISequence());
     }
 
-    IEnumerator ShowZoomUISequence()
+    public void GoBack()
     {
-        // Fade out main menu completely
-        yield return StartCoroutine(
-            AnimateUI(
-                menuObject,
-                menuCanvasGroup,
-                menuOriginalScale,
-                scaleAmount,
-                0f
-            )
+        if (mainCamera == null)
+            return;
+
+        _isAtTarget = false;
+        _activeDriftOffset = Vector3.zero;
+        _targetDestination = _homePosition;
+        _targetZoomValue = Mathf.Max(1f, baseZoom);
+
+        StartCameraMoveAndZoom(_targetDestination, _targetZoomValue, snapOnFinish: true);
+        RestartUISequence(HideZoomUISequence());
+    }
+
+    // ==========================================
+    // CAMERA MOVEMENT & ZOOM
+    // ==========================================
+
+    private void StartCameraMoveAndZoom(Vector3 destination, float desiredZoom, bool snapOnFinish)
+    {
+        if (_cameraCoroutine != null)
+            StopCoroutine(_cameraCoroutine);
+
+        _cameraCoroutine = StartCoroutine(CameraMoveAndZoomRoutine(destination, desiredZoom, snapOnFinish));
+    }
+
+    private IEnumerator CameraMoveAndZoomRoutine(Vector3 destination, float desiredZoom, bool snapOnFinish)
+    {
+        _isTransitioning = true;
+
+        Transform camTransform = mainCamera.transform;
+        Vector3 startPos = camTransform.position;
+        float startZoom = GetCurrentZoom();
+
+        float moveDur = Mathf.Max(0.01f, moveDuration);
+        float zoomDur = Mathf.Max(0.01f, zoomDuration);
+        float totalDuration = Mathf.Max(moveDur, zoomDur);
+        float elapsed = 0f;
+
+        while (elapsed < totalDuration)
+        {
+            elapsed += Time.deltaTime;
+
+            float moveNormalized = Mathf.Clamp01(elapsed / moveDur);
+            float moveEval = moveCurve.Evaluate(moveNormalized);
+            camTransform.position = Vector3.LerpUnclamped(startPos, destination, moveEval);
+
+            float zoomNormalized = Mathf.Clamp01(elapsed / zoomDur);
+            float zoomEval = zoomCurve.Evaluate(zoomNormalized);
+            float currentZoom = Mathf.LerpUnclamped(startZoom, desiredZoom, zoomEval);
+            ApplyZoomImmediate(Mathf.Max(1f, currentZoom));
+
+            yield return null;
+        }
+
+        camTransform.position = destination;
+        ApplyZoomImmediate(desiredZoom);
+
+        if (snapOnFinish)
+            ResetCameraZoom();
+
+        _isTransitioning = false;
+        _cameraCoroutine = null;
+    }
+
+    private float GetCurrentZoom()
+    {
+        LensSettings lens = mainCamera.Lens;
+        return lens.Orthographic ? lens.OrthographicSize : lens.FieldOfView;
+    }
+
+    private void ApplyZoomImmediate(float zoomValue)
+    {
+        LensSettings lens = mainCamera.Lens;
+        if (lens.Orthographic)
+            lens.OrthographicSize = zoomValue;
+        else
+            lens.FieldOfView = zoomValue;
+
+        mainCamera.Lens = lens;
+    }
+
+    private void ResetCameraZoom()
+    {
+        float safeBase = Mathf.Max(1f, baseZoom);
+        _targetZoomValue = safeBase;
+        ApplyZoomImmediate(safeBase);
+    }
+
+    // ==========================================
+    // UI TRANSITIONS
+    // ==========================================
+
+    private void RestartUISequence(IEnumerator routine)
+    {
+        if (_uiCoroutine != null)
+            StopCoroutine(_uiCoroutine);
+
+        _uiCoroutine = StartCoroutine(routine);
+    }
+
+    private IEnumerator ShowZoomUISequence()
+    {
+        yield return AnimateUI(
+            menuObject,
+            menuCanvasGroup,
+            _menuOriginalScale,
+            scaleAmount,
+            targetAlpha: 0f
         );
 
-        // Small pause between UI transitions
-        yield return new WaitForSeconds(transitionPause);
+        if (transitionPause > 0f)
+            yield return new WaitForSeconds(transitionPause);
 
-        // Show zoom object only after menu disappears
         if (zoomActiveObject != null)
         {
             zoomActiveObject.SetActive(true);
 
-            yield return StartCoroutine(
-                AnimateUI(
-                    zoomActiveObject,
-                    zoomCanvasGroup,
-                    zoomOriginalScale,
-                    zoomUIStartScale,
-                    1f
-                )
+            yield return AnimateUI(
+                zoomActiveObject,
+                zoomCanvasGroup,
+                _zoomOriginalScale,
+                zoomUIStartScale,
+                targetAlpha: 1f
             );
 
             if (enableFloating)
                 StartFloating();
         }
 
-        uiCoroutine = null;
+        _uiCoroutine = null;
     }
 
-    // ==========================================
-    // GO BACK
-    // ==========================================
-
-    public void GoBack()
+    private IEnumerator HideZoomUISequence()
     {
-        if (mainCamera == null || transitioning)
-            return;
-
-        isAtTarget = false;
-
-        destination = originalPosition;
-        targetZoom = originalZoom;
-
-        StartCameraTransition();
-
-        if (uiCoroutine != null)
-            StopCoroutine(uiCoroutine);
-
-        uiCoroutine = StartCoroutine(HideZoomUISequence());
-    }
-
-    IEnumerator HideZoomUISequence()
-    {
-        // Stop floating before fading out
         StopFloating();
 
-        // Fade out zoom object completely
-        yield return StartCoroutine(
-            AnimateUI(
-                zoomActiveObject,
-                zoomCanvasGroup,
-                zoomOriginalScale,
-                zoomUIStartScale,
-                0f
-            )
+        yield return AnimateUI(
+            zoomActiveObject,
+            zoomCanvasGroup,
+            _zoomOriginalScale,
+            zoomUIStartScale,
+            targetAlpha: 0f
         );
 
-        // Small pause between UI transitions
-        yield return new WaitForSeconds(transitionPause);
+        if (transitionPause > 0f)
+            yield return new WaitForSeconds(transitionPause);
 
-        // Show main menu after zoom UI disappears
         if (menuObject != null)
+        {
             menuObject.SetActive(true);
 
-        yield return StartCoroutine(
-            AnimateUI(
+            yield return AnimateUI(
                 menuObject,
                 menuCanvasGroup,
-                menuOriginalScale,
+                _menuOriginalScale,
                 scaleAmount,
-                1f
-            )
-        );
-
-        uiCoroutine = null;
-    }
-
-    // ==========================================
-    // CAMERA TRANSITION
-    // ==========================================
-
-    void StartCameraTransition()
-    {
-        if (transitionCoroutine != null)
-            StopCoroutine(transitionCoroutine);
-
-        transitionCoroutine = StartCoroutine(CameraTransition());
-    }
-
-    IEnumerator CameraTransition()
-    {
-        transitioning = true;
-
-        Vector3 startPosition = mainCamera.transform.position;
-
-        var startLens = mainCamera.Lens;
-
-        float startZoom = startLens.Orthographic
-            ? startLens.OrthographicSize
-            : startLens.FieldOfView;
-
-        float elapsed = 0f;
-
-        float duration = Mathf.Max(
-            0.01f,
-            moveDuration,
-            zoomDuration
-        );
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-
-            float moveT = Mathf.Clamp01(
-                elapsed / Mathf.Max(0.01f, moveDuration)
+                targetAlpha: 1f
             );
-
-            moveT = Mathf.SmoothStep(0f, 1f, moveT);
-
-            mainCamera.transform.position = Vector3.Lerp(
-                startPosition,
-                destination,
-                moveT
-            );
-
-            float zoomT = Mathf.Clamp01(
-                elapsed / Mathf.Max(0.01f, zoomDuration)
-            );
-
-            float curveValue = zoomCurve.Evaluate(zoomT);
-
-            var lens = mainCamera.Lens;
-
-            if (lens.Orthographic)
-            {
-                lens.OrthographicSize = Mathf.Lerp(
-                    startZoom,
-                    targetZoom,
-                    curveValue
-                );
-            }
-            else
-            {
-                lens.FieldOfView = Mathf.Lerp(
-                    startZoom,
-                    targetZoom,
-                    curveValue
-                );
-            }
-
-            mainCamera.Lens = lens;
-
-            yield return null;
         }
 
-        mainCamera.transform.position = destination;
-
-        var finalLens = mainCamera.Lens;
-
-        if (finalLens.Orthographic)
-            finalLens.OrthographicSize = targetZoom;
-        else
-            finalLens.FieldOfView = targetZoom;
-
-        mainCamera.Lens = finalLens;
-
-        transitioning = false;
-        transitionCoroutine = null;
+        ResetCameraZoom();
+        _uiCoroutine = null;
     }
 
-    // ==========================================
-    // UI FADE AND SCALE
-    // ==========================================
-
-    IEnumerator AnimateUI(
+    private IEnumerator AnimateUI(
         GameObject obj,
         CanvasGroup group,
         Vector3 originalScale,
@@ -352,7 +326,6 @@ public class CamMainMenu : MonoBehaviour
 
         Vector3 startScale = obj.transform.localScale;
         Vector3 endScale = originalScale * scaleFactor;
-
         float startAlpha = group != null ? group.alpha : 1f;
 
         if (group != null)
@@ -367,87 +340,74 @@ public class CamMainMenu : MonoBehaviour
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
 
-            float t = Mathf.SmoothStep(
-                0f,
-                1f,
-                Mathf.Clamp01(elapsed / duration)
-            );
-
-            obj.transform.localScale = Vector3.Lerp(
-                startScale,
-                endScale,
-                t
-            );
+            obj.transform.localScale = Vector3.Lerp(startScale, endScale, t);
 
             if (group != null)
-            {
-                group.alpha = Mathf.Lerp(
-                    startAlpha,
-                    targetAlpha,
-                    t
-                );
-            }
+                group.alpha = Mathf.Lerp(startAlpha, targetAlpha, t);
 
             yield return null;
         }
 
         obj.transform.localScale = endScale;
 
-        if (group != null)
-        {
-            group.alpha = targetAlpha;
-            group.interactable = targetAlpha > 0.99f;
-            group.blocksRaycasts = targetAlpha > 0.01f;
-        }
+        bool isVisible = targetAlpha > 0.01f;
+        bool isInteractive = targetAlpha > 0.99f;
 
-        if (targetAlpha <= 0.01f)
+        ConfigureCanvasGroup(group, targetAlpha, isInteractive, isVisible);
+
+        if (!isVisible)
             obj.SetActive(false);
+    }
+
+    private static void ConfigureCanvasGroup(
+        CanvasGroup group,
+        float alpha,
+        bool interactable,
+        bool? blocksRaycasts = null)
+    {
+        if (group == null)
+            return;
+
+        group.alpha = alpha;
+        group.interactable = interactable;
+        group.blocksRaycasts = blocksRaycasts ?? interactable;
     }
 
     // ==========================================
     // FLOATING ANIMATION
     // ==========================================
 
-    void StartFloating()
+    private void StartFloating()
     {
-        if (floatCoroutine != null)
-            StopCoroutine(floatCoroutine);
-
-        floatCoroutine = StartCoroutine(FloatAnimation());
+        StopFloating();
+        _floatCoroutine = StartCoroutine(FloatAnimationRoutine());
     }
 
-    void StopFloating()
+    private void StopFloating()
     {
-        if (floatCoroutine != null)
+        if (_floatCoroutine != null)
         {
-            StopCoroutine(floatCoroutine);
-            floatCoroutine = null;
+            StopCoroutine(_floatCoroutine);
+            _floatCoroutine = null;
         }
 
         if (zoomActiveObject != null)
-        {
-            zoomActiveObject.transform.localPosition =
-                zoomObjectOriginalPosition;
-        }
+            zoomActiveObject.transform.localPosition = _zoomObjectOriginalPosition;
     }
 
-    IEnumerator FloatAnimation()
+    private IEnumerator FloatAnimationRoutine()
     {
-        while (zoomActiveObject != null &&
-               zoomActiveObject.activeSelf)
+        while (zoomActiveObject != null && zoomActiveObject.activeSelf)
         {
-            float offset = Mathf.Sin(
-                Time.time * floatSpeed
-            ) * floatHeight;
-
+            float offset = Mathf.Sin(Time.time * floatSpeed) * floatHeight;
             zoomActiveObject.transform.localPosition =
-                zoomObjectOriginalPosition +
-                Vector3.up * offset;
+                _zoomObjectOriginalPosition + Vector3.up * offset;
 
             yield return null;
         }
 
-        floatCoroutine = null;
+        _floatCoroutine = null;
     }
 }

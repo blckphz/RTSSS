@@ -10,10 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1cdcb0f89095d7d4997aedceed271867, type: 3}
-  m_Name: PhysicalDamageResistancePassive
+  m_Name: ThickShellPassive
   m_EditorClassIdentifier: Assembly-CSharp::DMGResistancePassiveSO
   passiveName: Thick Shell
-  passiveIcon: {fileID: 4130640169021434097, guid: aadb2cbdb21f4954cb2e640f28d3d5fd, type: 3}
+  passiveIcon: {fileID: 21300000, guid: b2d82228e8f5efc40b5719112117e355, type: 3}
   description: 
   resistedDamageType: 0
-  resistancePercent: 14.3
+  resistancePercent: 10

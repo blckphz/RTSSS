@@ -375,9 +375,7 @@ public class BombAttack : AbilitySO
             : centreDamage;
 
         AbilityBehaviour explosive = AbilityBehaviour.Explosive()
-            .AddStat("Blast Radius", $"{radius} tiles")
-            .AddStat("Damage Falloff", $"{falloff:0}% at the edge")
-            .AddStat("Damage", $"{centreDamage} centre, {edgeDamage} edge");
+            .AddStat("Blast Radius", $"{radius} tiles");
 
         UnitData userData = user != null
             ? FindComponent<UnitData>(user.gameObject)

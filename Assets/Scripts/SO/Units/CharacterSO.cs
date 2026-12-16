@@ -17,6 +17,8 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     public Sprite icon;
     public Sprite BackSprite;
     public AudioClip spawnSound;
+    [TextArea(2, 4)]
+    public string Desc;
 
     [Header("Character Songs")]
     [TextArea(2, 4)]

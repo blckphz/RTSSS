@@ -567,7 +567,12 @@ public class FrontAttack : AbilitySO
         if (finalDamage <= 0)
             return false;
 
-        targetHealth.TakeDamage(finalDamage, GetDamageType(), user);
+        targetHealth.TakeDamage(
+    finalDamage,
+    GetDamageType(),
+    GetAttackType(),
+    user
+);
 
         // Charged turret melee defense.
         if (GetAttackType() == AttackType.Melee)

@@ -1,11 +1,17 @@
+
 using UnityEngine;
 
-// A passive is an asset, shared by every unit that has it, so it must
-// not keep per-unit state in its own fields. Everything it needs comes
-// in through the hook arguments; per-unit numbers belong in the unit's
-// stats (UnitData.AddStat) or in a status effect.
+// A passive is an asset shared by every unit that has it.
+// Do not store per-unit runtime state in these fields.
 public abstract class PassiveSO : ScriptableObject
 {
+    public enum AttackTypeFilter
+    {
+        Any,
+        Melee,
+        Ranged
+    }
+
     [Header("Passive")]
     [SerializeField] private string passiveName;
     [SerializeField] private Sprite passiveIcon;
@@ -23,64 +29,92 @@ public abstract class PassiveSO : ScriptableObject
     }
 
     // ============================================================
-    // HOOKS
+    // DAMAGE HOOKS
     // ============================================================
-    // Override only the ones a passive needs.
 
-    // Damage about to hit the owner.
     public virtual int ModifyIncomingDamage(
         int damage,
-        AbilitySO.DamageType damageType)
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType attackType)
     {
         return damage;
     }
 
-    // Damage the owner is about to deal. Runs before the target's
-    // own resistances.
+    public virtual int ModifyIncomingDamage(
+        int damage,
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
+    {
+        if (attackType.HasValue)
+        {
+            return ModifyIncomingDamage(
+                damage,
+                damageType,
+                attackType.Value
+            );
+        }
+
+        return damage;
+    }
+
     public virtual int ModifyOutgoingDamage(
         AttackUnit owner,
         HealthManager target,
         int damage,
-        AbilitySO.DamageType damageType)
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType attackType)
     {
         return damage;
     }
 
-    // The player pressed Next Round.
-    public virtual void OnRoundStart(AttackUnit owner)
+    public virtual int ModifyOutgoingDamage(
+        AttackUnit owner,
+        HealthManager target,
+        int damage,
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
     {
+        if (attackType.HasValue)
+        {
+            return ModifyOutgoingDamage(
+                owner,
+                target,
+                damage,
+                damageType,
+                attackType.Value
+            );
+        }
+
+        return damage;
     }
 
-    // The enemy turn is over.
-    public virtual void OnRoundEnd(AttackUnit owner)
-    {
-    }
+    // ============================================================
+    // OTHER HOOKS
+    // ============================================================
 
-    // The owner lost health. source is the attacking unit, or null
-    // when the damage has no attacker.
+    public virtual void OnRoundStart(AttackUnit owner) { }
+
+    public virtual void OnRoundEnd(AttackUnit owner) { }
+
     public virtual void OnDamageTaken(
         AttackUnit owner,
         int damage,
         GameObject source)
-    {
-    }
+    { }
 
-    // The owner damaged a unit.
     public virtual void OnDamageDealt(
         AttackUnit owner,
         HealthManager target,
         int damage)
-    {
-    }
+    { }
 
-    // The owner's damage killed a unit. The victim is still in the
-    // scene at this point.
-    public virtual void OnKill(AttackUnit owner, HealthManager victim)
-    {
-    }
+    public virtual void OnKill(
+        AttackUnit owner,
+        HealthManager victim)
+    { }
 
-    // The owner is about to die.
-    public virtual void OnDeath(AttackUnit owner, GameObject killer)
-    {
-    }
+    public virtual void OnDeath(
+        AttackUnit owner,
+        GameObject killer)
+    { }
 }

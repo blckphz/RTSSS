@@ -300,35 +300,12 @@ public class HealthManager : MonoBehaviour
     // DAMAGE
     // =========================================================
 
-    // Compatibility overload.
-    // Damage without a specified type is treated as Special.
-    public void TakeDamage(int damage)
-    {
-        // No type and no attacker known: counts as Special damage.
-        // Prefer the overload that takes both.
-        TakeDamage(damage, AbilitySO.DamageType.Special, null);
-    }
-
-    // Typed damage without a known attacker.
-    public void TakeDamage(
-        int damage,
-        AbilitySO.DamageType damageType)
-    {
-        TakeDamage(damage, damageType, null);
-    }
-
-    // The one place damage is applied.
-    //
-    // "source" is the unit that caused the damage. Pass it whenever it
-    // is known: it is what lets passives react ("on hit", "on kill",
-    // "deal more damage to ...") and lets a death be credited to
-    // someone. It may be null for hazards with no owner.
-    //
-    // Order: attacker's passives -> this unit's passives -> every
-    // IIncomingDamageModifier on this unit (boss rules, status effects).
+    // Full damage overload.
+    // Includes DamageType, optional AttackType and attacker.
     public void TakeDamage(
         int damage,
         AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType,
         GameObject source)
     {
         if (damage <= 0 || IsDead())
@@ -338,26 +315,35 @@ public class HealthManager : MonoBehaviour
 
         PassiveManager sourcePassives = PassiveManager.FindOn(source);
 
+        // ATTACKER OUTGOING PASSIVES
         if (sourcePassives != null)
         {
             damage = sourcePassives.ModifyOutgoingDamage(
                 this,
                 damage,
-                damageType
+                damageType,
+                attackType
             );
         }
 
-        if (passiveManager == null)
-            passiveManager = GetComponent<PassiveManager>();
-
-        if (damage > 0 && passiveManager != null)
+        // DEFENDER INCOMING PASSIVES
+        if (damage > 0)
         {
-            damage = passiveManager.ModifyIncomingDamage(
-                damage,
-                damageType
-            );
+            if (passiveManager == null)
+                passiveManager = GetComponent<PassiveManager>();
+
+            if (passiveManager != null)
+            {
+                damage = passiveManager.ModifyIncomingDamage(
+                    damage,
+                    damageType,
+                    attackType
+                );
+            }
         }
 
+        // OTHER INCOMING DAMAGE MODIFIERS
+        // Existing interface remains unchanged for now.
         if (damage > 0)
         {
             GetComponents(incomingDamageModifiers);
@@ -377,7 +363,8 @@ public class HealthManager : MonoBehaviour
         {
             Debug.Log(
                 $"[DAMAGE] {name}: {originalDamage} -> {damage} " +
-                $"({damageType}, from " +
+                $"({damageType}, Attack: " +
+                $"{attackType?.ToString() ?? "Unknown"}, from " +
                 $"{(source != null ? source.name : "unknown")})",
                 this
             );
@@ -425,6 +412,7 @@ public class HealthManager : MonoBehaviour
             Die();
         }
     }
+
 
     // =========================================================
     // COMBINED DAMAGE

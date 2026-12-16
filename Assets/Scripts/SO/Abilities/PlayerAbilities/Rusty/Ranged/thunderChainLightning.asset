@@ -15,9 +15,11 @@ MonoBehaviour:
   abilityName: Chain LIghtning
   abilityIcon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
   description: 
-  damageType: 0
-  attackType: 0
+  damageType: 1
+  attackType: 1
   launchSFX: {fileID: 8300000, guid: fd4d763e45592c647823a51d3ffe2885, type: 3}
+  hitEffectPrefab: {fileID: 0}
+  hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 1
   timeRestriction: 0
   NeedEnemy: 0

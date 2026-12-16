@@ -676,8 +676,8 @@ public class CanvasInfoManager : MonoBehaviour
                  $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
                 }
 
+
                 AppendSpecialAbilityInfo(ability, activeUnit);
-                AppendBehaviours(ability, activeUnit, i);
 
                 int usesPerTurn = ability.GetUsesPerTurn();
 
@@ -700,7 +700,11 @@ public class CanvasInfoManager : MonoBehaviour
                         : $"Next: {cooldown}";
                 }
 
-                textBuilder.AppendLine($"CD: {cooldownText} | Charges: {usesText}\n");
+                textBuilder.AppendLine($"CD: {cooldownText} | Charges: {usesText}");
+
+                AppendBehaviours(ability, activeUnit, i);
+
+                textBuilder.AppendLine();
             }
         }
 

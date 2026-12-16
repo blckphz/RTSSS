@@ -323,10 +323,11 @@ public class RadiusAttack : AbilitySO
                 }
 
                 health.TakeDamage(
-                    damage,
-                    AbilitySO.DamageType.Special,
-                    userRoot
-                );
+         damage,
+         GetDamageType(),
+         GetAttackType(),
+         userRoot
+     );
 
                 // Charged turret melee defense.
                 if (GetAttackType() == AbilitySO.AttackType.Melee)

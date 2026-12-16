@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: MagicalDamageResistancePassive
   m_EditorClassIdentifier: Assembly-CSharp::DMGResistancePassiveSO
   passiveName: Wonder Guard
-  passiveIcon: {fileID: 0}
+  passiveIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
   description: 
   resistedDamageType: 1
-  resistancePercent: 50.4
+  resistancePercent: 10

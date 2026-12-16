@@ -201,7 +201,8 @@ public class ShotgunBehav : AbilitySO
 
             healthManager.TakeDamage(
                 finalDamage,
-                AbilitySO.DamageType.Special,
+                GetDamageType(),
+                GetAttackType(),
                 user
             );
         }
