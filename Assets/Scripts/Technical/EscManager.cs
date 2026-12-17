@@ -587,4 +587,18 @@ public class EscManager : MonoBehaviour
             Log("Runtime Volume Profile destroyed.");
         }
     }
+
+    public void OpenOptionsMenu()
+    {
+        if (OptionsMenu.Instance != null)
+        {
+            OptionsMenu.Instance.OpenOptions();
+        }
+        else
+        {
+            Debug.LogWarning("[EscManager] OptionsMenu instance not found!");
+        }
+    }
+
+
 }

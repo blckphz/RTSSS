@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 30fe61f87735d1b41bb599b4993ad9e4, type: 3}
-  m_Name: EncoounterLobsterBoss
+  m_Name: LobsterBossEncounter
   m_EditorClassIdentifier: Assembly-CSharp::EncounterDefinition
   encounterName: New Encounter
   description: 

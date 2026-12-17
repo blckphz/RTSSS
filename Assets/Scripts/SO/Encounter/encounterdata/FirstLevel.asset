@@ -37,6 +37,8 @@ MonoBehaviour:
     amount: 1
   - prefab: {fileID: 2106875677527653031, guid: a0f46f16fa23a96458756198fd814025, type: 3}
     amount: 3
+  - prefab: {fileID: 1182546828467328297, guid: c480209803c9d1a4592ed82f4faf4427, type: 3}
+    amount: 4
   bushes: []
   enemies:
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}
