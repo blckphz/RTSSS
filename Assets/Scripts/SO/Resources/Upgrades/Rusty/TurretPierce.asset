@@ -10,16 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: be18dae1e14640f46adbb79f97e84ad8, type: 3}
-  m_Name: NewRingUpgrade
+  m_Name: TurretPierce
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
-  UpgradeName: 
-  saveId: 
+  UpgradeName: Turret Pierce
+  saveId: 010
   Description: 
-  Icon: {fileID: 0}
+  Icon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
   rarity: 0
   statBonuses:
-  - appliesTo: 0
+  - appliesTo: 1
     onlyTheseCharacters: []
-    abilitySlot: 0
-    stat: 
-    amount: 0
+    abilitySlot: 1
+    stat: pierce
+    amount: 1

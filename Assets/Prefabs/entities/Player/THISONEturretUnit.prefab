@@ -272,7 +272,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HealthManager
   team: 0
   isPlayerCharacter: 1
-  maxHealth: 70
+  maxHealth: 80
   health: 0
   healthBarFill: {fileID: 5467391273723526788}
   overhealBarFill: {fileID: 6983007596747242770}

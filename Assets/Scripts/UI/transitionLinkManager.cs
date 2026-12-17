@@ -3,7 +3,7 @@ using UnityEngine;
 public class transitionLinkManager : MonoBehaviour
 {
     private transitionGameManager transitionManager;
-
+    public GameObject RoundINdicator;
 
     // ============================================================
     // UNITY
@@ -50,6 +50,8 @@ public class transitionLinkManager : MonoBehaviour
         // Let transitionGameManager decide whether
         // we are going to combat or returning to the map.
         transitionManager.StartEncounterAtPeak();
+        RoundINdicator.SetActive(true);
+
     }
 
 

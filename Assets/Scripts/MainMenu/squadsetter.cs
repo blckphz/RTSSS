@@ -2,6 +2,7 @@
 using UnityEngine;
 using TMPro;
 using System.Collections;
+using UnityEngine.TextCore.Text;
 
 public class squadsetter : MonoBehaviour
 {
@@ -61,13 +62,11 @@ public class squadsetter : MonoBehaviour
                 popTargetTransform.localScale;
         }
 
-        // Listen for pet name changes.
         if (petNameInputField != null)
         {
             petNameInputField.onValueChanged.AddListener(ChangePetName);
         }
 
-        // Initialize squad selection.
         if (availablesquads != null &&
             availablesquads.Length > 0)
         {
@@ -98,13 +97,49 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
+        if (selectedSquad.squadMembers == null ||
+            selectedSquad.squadMembers.Length < 2)
+        {
+            Debug.LogError(
+                "[squadsetter] Squad needs at least 2 members!"
+            );
+            return;
+        }
+
+        CharacterSO selectedCharacter =
+            selectedSquad.squadMembers[0];
+
+        if (selectedCharacter == null)
+        {
+            Debug.LogError(
+                "[squadsetter] Selected character is NULL!"
+            );
+
+            return;
+        }
+
+        // Change player sprite to CharacterSO BackSprite.
+        if (playerSpriteRenderer != null)
+        {
+            if (selectedCharacter.BackSprite != null)
+            {
+                playerSpriteRenderer.sprite =
+                    selectedCharacter.BackSprite;
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "[squadsetter] Character BackSprite is not assigned!"
+                );
+            }
+        }
+
         // Update main menu selector.
         if (mmcs != null)
         {
             mmcs.selectedSquad = selectedSquad;
         }
 
-        // IMPORTANT:
         // Save selected squad into persistent GameSession.
         if (GameSession.Instance == null)
         {
@@ -224,7 +259,6 @@ public class squadsetter : MonoBehaviour
             Debug.LogWarning(
                 "[squadsetter] Squad needs at least 2 members."
             );
-
             return;
         }
 
@@ -252,14 +286,12 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
-
-        // Player sprite.
+        // Player preview sprite.
         if (playerSpriteRenderer != null)
         {
             playerSpriteRenderer.sprite =
                 firstCharacter.icon;
         }
-
 
         // Pet sprite.
         if (petspriterenderer != null)
@@ -268,14 +300,12 @@ public class squadsetter : MonoBehaviour
                 firstCharacterPet.icon;
         }
 
-
         // Player name.
         if (characterNameText != null)
         {
             characterNameText.text =
                 firstCharacter.characterName;
         }
-
 
         // Pet name input.
         if (petNameInputField != null)
@@ -318,7 +348,6 @@ public class squadsetter : MonoBehaviour
         Vector3 peakScale =
             originalContainerScale * popScaleMultiplier;
 
-
         // Scale up.
         while (elapsed < halfDuration)
         {
@@ -336,9 +365,7 @@ public class squadsetter : MonoBehaviour
             yield return null;
         }
 
-
         elapsed = 0f;
-
 
         // Scale down.
         while (elapsed < halfDuration)
@@ -356,7 +383,6 @@ public class squadsetter : MonoBehaviour
 
             yield return null;
         }
-
 
         popTargetTransform.localScale =
             originalContainerScale;

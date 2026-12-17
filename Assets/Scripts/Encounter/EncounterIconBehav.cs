@@ -12,118 +12,99 @@ public class IconBehav :
     IPointerExitHandler
 {
     // ============================================================
+    // GLOBAL INTERACTION LOCK
+    // ============================================================
+
+    private static bool interactionBlocked;
+
+    public static void SetInteractionBlocked(bool blocked)
+    {
+        interactionBlocked = blocked;
+    }
+
+    // ============================================================
     // ENCOUNTER
     // ============================================================
 
     [Header("Encounter")]
-    [SerializeField]
-    private EncounterDefinition encounter;
-
-    [SerializeField]
-    private EncounterManager encounterManager;
-
+    [SerializeField] private EncounterDefinition encounter;
+    [SerializeField] private EncounterManager encounterManager;
 
     // ============================================================
     // MAP
     // ============================================================
 
     [Header("Map")]
-    [SerializeField]
-    private LevelMapManager mapManager;
-
+    [SerializeField] private LevelMapManager mapManager;
 
     // ============================================================
     // NODE STATE
     // ============================================================
 
     [Header("Node State")]
-    [SerializeField]
-    private bool isUnlocked;
+    [SerializeField] private bool isUnlocked;
+    [SerializeField] private bool isCompleted;
 
-    [SerializeField]
-    private bool isCompleted;
-
+    [Header("Tooltip")]
+    [SerializeField] private tooltipManager tooltipManager;
 
     // ============================================================
     // VISUALS
     // ============================================================
 
     [Header("Visuals")]
-    [SerializeField]
-    private GameObject lockedVisual;
-
-    [SerializeField]
-    private GameObject unlockedVisual;
-
-    [SerializeField]
-    private GameObject completedVisual;
-
+    [SerializeField] private GameObject lockedVisual;
+    [SerializeField] private GameObject unlockedVisual;
+    [SerializeField] private GameObject completedVisual;
 
     // ============================================================
     // HOVER INFO
     // ============================================================
 
     [Header("Hover Info")]
-    private TMP_Text hoverInfoText;
+    [SerializeField] private bool showMapInfo = true;
 
+    private TMP_Text hoverInfoText;
 
     // ============================================================
     // HOVER ANIMATION
     // ============================================================
 
     [Header("Hover Animation")]
-    [SerializeField]
-    private float hoverScale = 1.15f;
-
-    [SerializeField]
-    private float hoverSpeed = 8f;
-
+    [SerializeField] private float hoverScale = 1.15f;
+    [SerializeField] private float hoverSpeed = 8f;
 
     // ============================================================
     // CLICK ANIMATION
     // ============================================================
 
     [Header("Click Animation")]
-    [SerializeField]
-    private float clickScale = 1.3f;
-
-    [SerializeField]
-    private float clickDuration = 0.12f;
-
+    [SerializeField] private float clickScale = 1.3f;
+    [SerializeField] private float clickDuration = 0.12f;
 
     // ============================================================
     // TRANSITION
     // ============================================================
 
     [Header("Transition")]
-    [SerializeField]
-    private transitionGameManager transitionManager;
-
+    [SerializeField] private transitionGameManager transitionManager;
 
     // ============================================================
     // AUDIO
     // ============================================================
 
     [Header("Audio")]
-    [SerializeField]
-    private AudioSource audioSource;
-
-    [SerializeField]
-    private AudioClip clickSound;
-
+    [SerializeField] private AudioSource audioSource;
+    [SerializeField] private AudioClip clickSound;
 
     // ============================================================
     // INTERNAL
     // ============================================================
 
     private bool clickedThisFrame;
-
     private Vector3 originalScale;
-
     private Coroutine scaleCoroutine;
-
     private bool isHovering;
-
 
     // ============================================================
     // AWAKE
@@ -148,7 +129,6 @@ public class IconBehav :
         GameAudio.Register(audioSource, AudioChannel.Sfx);
     }
 
-
     // ============================================================
     // START
     // ============================================================
@@ -171,6 +151,28 @@ public class IconBehav :
         HideHoverInfo();
     }
 
+    // ============================================================
+    // UPDATE
+    // ============================================================
+
+    private void Update()
+    {
+        if (!interactionBlocked || !isHovering)
+            return;
+
+        isHovering = false;
+
+        if (scaleCoroutine != null)
+        {
+            StopCoroutine(scaleCoroutine);
+            scaleCoroutine = null;
+        }
+
+        transform.localScale = originalScale;
+
+        if (tooltipManager != null)
+            tooltipManager.HideTooltip();
+    }
 
     // ============================================================
     // POINTER CLICK
@@ -178,12 +180,11 @@ public class IconBehav :
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (EscManager.isPaused)
+        if (interactionBlocked || EscManager.isPaused)
             return;
 
         StartLevel();
     }
-
 
     // ============================================================
     // MOUSE CLICK
@@ -191,12 +192,11 @@ public class IconBehav :
 
     private void OnMouseDown()
     {
-        if (EscManager.isPaused)
+        if (interactionBlocked || EscManager.isPaused)
             return;
 
         StartLevel();
     }
-
 
     // ============================================================
     // POINTER ENTER
@@ -204,33 +204,32 @@ public class IconBehav :
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (EscManager.isPaused)
+        if (interactionBlocked || EscManager.isPaused)
             return;
 
         isHovering = true;
 
-        ShowHoverInfo();
-
         StartScaleAnimation(originalScale * hoverScale);
+
+        if (tooltipManager == null)
+            tooltipManager = FindFirstObjectByType<tooltipManager>();
+
+        if (tooltipManager != null && encounter != null)
+            tooltipManager.ShowEncounterTooltip(encounter);
 
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayMapNodeHover();
     }
 
-
-    // ============================================================
-    // POINTER EXIT
-    // ============================================================
-
     public void OnPointerExit(PointerEventData eventData)
     {
         isHovering = false;
 
-        HideHoverInfo();
+        if (tooltipManager != null)
+            tooltipManager.HideTooltip();
 
         StartScaleAnimation(originalScale);
     }
-
 
     // ============================================================
     // START LEVEL
@@ -238,6 +237,9 @@ public class IconBehav :
 
     public void StartLevel()
     {
+        if (interactionBlocked)
+            return;
+
         if (clickedThisFrame)
             return;
 
@@ -312,7 +314,6 @@ public class IconBehav :
         transitionManager.TransitionPeakProcess();
     }
 
-
     // ============================================================
     // CLICK GUARD RESET
     // ============================================================
@@ -321,7 +322,6 @@ public class IconBehav :
     {
         clickedThisFrame = false;
     }
-
 
     // ============================================================
     // HOVER SCALE ANIMATION
@@ -335,7 +335,6 @@ public class IconBehav :
         scaleCoroutine = StartCoroutine(ScaleTo(targetScale));
     }
 
-
     private IEnumerator ScaleTo(Vector3 targetScale)
     {
         Vector3 startScale = transform.localScale;
@@ -348,7 +347,11 @@ public class IconBehav :
 
             float t = Mathf.SmoothStep(0f, 1f, time);
 
-            transform.localScale = Vector3.Lerp(startScale, targetScale, t);
+            transform.localScale = Vector3.Lerp(
+                startScale,
+                targetScale,
+                t
+            );
 
             yield return null;
         }
@@ -357,7 +360,6 @@ public class IconBehav :
 
         scaleCoroutine = null;
     }
-
 
     // ============================================================
     // CLICK POP ANIMATION
@@ -374,7 +376,6 @@ public class IconBehav :
         Vector3 startScale = transform.localScale;
 
         Vector3 bigScale = originalScale * clickScale;
-
         Vector3 smallScale = originalScale * 0.9f;
 
         float time = 0f;
@@ -385,7 +386,11 @@ public class IconBehav :
 
             float t = Mathf.SmoothStep(0f, 1f, time);
 
-            transform.localScale = Vector3.Lerp(startScale, bigScale, t);
+            transform.localScale = Vector3.Lerp(
+                startScale,
+                bigScale,
+                t
+            );
 
             yield return null;
         }
@@ -398,7 +403,11 @@ public class IconBehav :
 
             float t = Mathf.SmoothStep(0f, 1f, time);
 
-            transform.localScale = Vector3.Lerp(bigScale, smallScale, t);
+            transform.localScale = Vector3.Lerp(
+                bigScale,
+                smallScale,
+                t
+            );
 
             yield return null;
         }
@@ -411,14 +420,17 @@ public class IconBehav :
 
             float t = Mathf.SmoothStep(0f, 1f, time);
 
-            transform.localScale = Vector3.Lerp(smallScale, originalScale, t);
+            transform.localScale = Vector3.Lerp(
+                smallScale,
+                originalScale,
+                t
+            );
 
             yield return null;
         }
 
         transform.localScale = originalScale;
     }
-
 
     // ============================================================
     // FIND LEVEL DESCRIPTION
@@ -454,7 +466,6 @@ public class IconBehav :
         }
     }
 
-
     // ============================================================
     // SHOW HOVER INFO
     // ============================================================
@@ -466,32 +477,19 @@ public class IconBehav :
 
         StringBuilder result = new StringBuilder();
 
-        // TITLE
         result.Append(
             $"<size=120%><b>{encounter.encounterName}</b></size>"
         );
 
-        // DESCRIPTION
         if (!string.IsNullOrWhiteSpace(encounter.description))
         {
             result.Append("\n\n");
             result.Append(encounter.description);
         }
 
-        // INFORMATION ROW
-        result.Append("\n\n");
-
-        result.Append("<b>MAP</b>  ");
-        result.Append(GetMapInfoText());
-
-        result.Append("       <b>OBJECTIVE</b>  ");
-        result.Append(GetObjectiveText());
-
         hoverInfoText.text = result.ToString();
-
         hoverInfoText.enabled = true;
     }
-
 
     // ============================================================
     // MAP INFO
@@ -522,7 +520,6 @@ public class IconBehav :
         return $"Shape: {shape}  •  Size: {size}";
     }
 
-
     // ============================================================
     // HIDE HOVER INFO
     // ============================================================
@@ -532,7 +529,6 @@ public class IconBehav :
         if (hoverInfoText != null)
             hoverInfoText.enabled = false;
     }
-
 
     // ============================================================
     // OBJECTIVE TEXT
@@ -563,7 +559,6 @@ public class IconBehav :
         }
     }
 
-
     // ============================================================
     // SET ENCOUNTER
     // ============================================================
@@ -575,7 +570,6 @@ public class IconBehav :
         FindLevelDescription();
     }
 
-
     // ============================================================
     // GET ENCOUNTER
     // ============================================================
@@ -584,7 +578,6 @@ public class IconBehav :
     {
         return encounter;
     }
-
 
     // ============================================================
     // SET ENCOUNTER MANAGER
@@ -595,7 +588,6 @@ public class IconBehav :
         encounterManager = manager;
     }
 
-
     // ============================================================
     // SET MAP MANAGER
     // ============================================================
@@ -605,7 +597,6 @@ public class IconBehav :
         mapManager = manager;
     }
 
-
     // ============================================================
     // SET TRANSITION MANAGER
     // ============================================================
@@ -614,7 +605,6 @@ public class IconBehav :
     {
         transitionManager = manager;
     }
-
 
     // ============================================================
     // SET NODE STATE
@@ -627,7 +617,6 @@ public class IconBehav :
 
         RefreshVisuals();
     }
-
 
     // ============================================================
     // REFRESH VISUALS
@@ -645,7 +634,6 @@ public class IconBehav :
             completedVisual.SetActive(isCompleted);
     }
 
-
     // ============================================================
     // STATE GETTERS
     // ============================================================
@@ -655,12 +643,10 @@ public class IconBehav :
         return isUnlocked;
     }
 
-
     public bool IsCompleted()
     {
         return isCompleted;
     }
-
 
     // ============================================================
     // CLICK SOUND
@@ -673,7 +659,6 @@ public class IconBehav :
 
         audioSource.PlayOneShot(clickSound);
     }
-
 
     // ============================================================
     // DISABLE

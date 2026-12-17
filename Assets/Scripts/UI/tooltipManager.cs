@@ -1441,4 +1441,60 @@ public class tooltipManager : MonoBehaviour
                 localPoint + adjustedOffset;
         }
     }
+
+
+    // ---------------------------------------------------------
+    // TOOLTIP 1: ENCOUNTER
+    // ---------------------------------------------------------
+
+
+    public void ShowEncounterTooltip(EncounterDefinition encounter)
+    {
+        if (tooltipText == null || encounter == null)
+            return;
+
+        ResetTooltip1ListState();
+        SetTooltip1MovementFrozen(false);
+        HideSecondTooltip();
+        ShowTooltipObject();
+
+        StringBuilder builder = new StringBuilder();
+
+        // ENCOUNTER NAME
+        builder.AppendLine($"<b>{encounter.encounterName}</b>");
+        builder.AppendLine();
+
+        // OBJECTIVE
+        switch (encounter.victoryCondition)
+        {
+            case VictoryCondition.DefeatAllEnemies:
+                builder.Append("Defeat all enemies.");
+                break;
+
+            case VictoryCondition.SurviveRounds:
+                builder.Append(
+                    $"Survive {encounter.roundsToSurvive} rounds.");
+                break;
+
+            case VictoryCondition.DefeatSpecificEnemy:
+                builder.Append(
+                    string.IsNullOrWhiteSpace(encounter.targetEnemyId)
+                    ? "Defeat the target enemy."
+                    : $"Defeat {encounter.targetEnemyId}.");
+                break;
+
+            case VictoryCondition.ProtectObject:
+                builder.Append(
+                    $"Protect {encounter.protectedObjectName}.");
+                break;
+        }
+
+        tooltipText.text = builder.ToString();
+
+        PrepareTooltip();
+    }
+
+
+
+
 }

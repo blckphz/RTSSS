@@ -20,6 +20,7 @@ public class UpgradeChoiceUI : MonoBehaviour
     [Header("Reroll")]
     [SerializeField] private Button rerollButton;
     [SerializeField] private TMP_Text rerollButtonText;
+    [SerializeField] private GameObject rerollBackground;
     [SerializeField] private int rerollsPerSelection = 1;
 
     [Header("Dynamic Description Position")]
@@ -82,7 +83,6 @@ public class UpgradeChoiceUI : MonoBehaviour
     private TMP_Text[] upgradeRarities = new TMP_Text[CHOICE_COUNT];
     private Image[] backgrounds = new Image[CHOICE_COUNT];
 
-    // Nested canvases allow visual ordering without changing hierarchy.
     private Canvas[] cardCanvases = new Canvas[CHOICE_COUNT];
 
     private UpgradeSO[] currentChoices = new UpgradeSO[CHOICE_COUNT];
@@ -152,8 +152,12 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
-        float scaleBlend = Time.unscaledDeltaTime * hoverSpeed;
-        float brightnessBlend = Time.unscaledDeltaTime * brightnessSpeed;
+        // Frame-rate-independent interpolation.
+        float scaleBlend =
+            1f - Mathf.Exp(-hoverSpeed * Time.unscaledDeltaTime);
+
+        float brightnessBlend =
+            1f - Mathf.Exp(-brightnessSpeed * Time.unscaledDeltaTime);
 
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
@@ -163,9 +167,12 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             float targetScale = isHovering[i] ? hoverScale : 1f;
 
+            Vector3 desiredScale =
+                originalScales[i] * targetScale;
+
             upgradeCardParents[i].localScale = Vector3.Lerp(
                 upgradeCardParents[i].localScale,
-                originalScales[i] * targetScale,
+                desiredScale,
                 scaleBlend
             );
 
@@ -342,7 +349,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             if (upgradeCardParents[i] == null)
                 continue;
 
-            // Find the parent canvas before adding a nested canvas.
             Canvas parentCanvas = upgradeCardParents[i].parent != null
                 ? upgradeCardParents[i].parent.GetComponentInParent<Canvas>()
                 : null;
@@ -474,13 +480,16 @@ public class UpgradeChoiceUI : MonoBehaviour
         {
             isHovering[i] = i == index;
 
-            if (cardCanvases[i] == null)
+            if (upgradeCardParents[i] == null)
                 continue;
 
-            cardCanvases[i].sortingOrder =
-                i == index
-                    ? BASE_SORTING_ORDER + CHOICE_COUNT + 1
-                    : BASE_SORTING_ORDER + i;
+            if (cardCanvases[i] != null)
+            {
+                cardCanvases[i].sortingOrder =
+                    i == index
+                        ? BASE_SORTING_ORDER + CHOICE_COUNT + 1
+                        : BASE_SORTING_ORDER + i;
+            }
         }
     }
 
@@ -493,6 +502,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             return;
 
         currentlyHoveredCard = -1;
+
         isHovering[index] = false;
 
         RestoreCardSorting();
@@ -691,6 +701,7 @@ public class UpgradeChoiceUI : MonoBehaviour
         selectionInProgress = true;
         entranceAnimationFinished = false;
         onUpgradeSelected = onSelected;
+        IconBehav.SetInteractionBlocked(true);
 
         currentRarity = rarity;
         currentRingsOnly = ringsOnly;
@@ -840,20 +851,21 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private void UpdateRerollButton()
     {
-        if (rerollButton == null)
-            return;
-
         bool canReroll = CanReroll();
 
-        rerollButton.gameObject.SetActive(canReroll);
+        if (rerollButton != null)
+        {
+            rerollButton.gameObject.SetActive(canReroll);
 
-        if (!canReroll)
-            return;
+            rerollButton.interactable =
+                canReroll &&
+                selectionInProgress &&
+                entranceAnimationFinished &&
+                remainingRerolls > 0;
+        }
 
-        rerollButton.interactable =
-            selectionInProgress &&
-            entranceAnimationFinished &&
-            remainingRerolls > 0;
+        if (rerollBackground != null)
+            rerollBackground.SetActive(canReroll);
 
         if (rerollButtonText != null)
             rerollButtonText.text = $"REROLL ({remainingRerolls})";
@@ -905,6 +917,9 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             upgradeDescriptions[i].rectTransform.anchoredPosition =
                 originalDescriptionPositions[i];
+
+            // Always start cards at their original scale.
+            upgradeCardParents[i].localScale = originalScales[i];
 
             SetCardBrightnessInstant(i, normalBrightness);
         }
@@ -1130,6 +1145,19 @@ public class UpgradeChoiceUI : MonoBehaviour
             Mathf.Max(0f, throwStagger) * Mathf.Max(0, animatedCount - 1);
 
         yield return new WaitForSecondsRealtime(totalWait);
+
+        // IMPORTANT: Explicitly restore all card scales
+        // before enabling hover interaction.
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (currentChoices[i] == null ||
+                upgradeCardParents[i] == null)
+                continue;
+
+            upgradeCardParents[i].localScale = originalScales[i];
+        }
+
+        ResetHoverStates();
 
         entranceAnimationFinished = true;
         animationCoroutine = null;
@@ -1397,6 +1425,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgradeCanvas.SetActive(false);
 
         selectionInProgress = false;
+        IconBehav.SetInteractionBlocked(false);
 
         Action callback = onUpgradeSelected;
         onUpgradeSelected = null;
@@ -1457,6 +1486,8 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         selectionInProgress = false;
         onUpgradeSelected = null;
+
+        IconBehav.SetInteractionBlocked(false);
 
         remainingRerolls = 0;
         excludedUpgrades.Clear();

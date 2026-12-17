@@ -88,6 +88,8 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
     private Vector3[][] baseVertices;
 
+    private string cachedText;
+
     private Coroutine punchCoroutine;
 
     // =========================================================
@@ -172,6 +174,8 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
         TMP_TextInfo textInfo = roundText.textInfo;
 
+        cachedText = roundText.text;
+
         baseVertices = new Vector3[textInfo.meshInfo.Length][];
 
         for (int i = 0; i < textInfo.meshInfo.Length; i++)
@@ -190,12 +194,17 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
         TMP_TextInfo textInfo = roundText.textInfo;
 
-        for (int i = 0; i < baseVertices.Length; i++)
-        {
-            if (i >= textInfo.meshInfo.Length)
-                break;
+        int meshCount = Mathf.Min(
+            baseVertices.Length,
+            textInfo.meshInfo.Length
+        );
 
+        for (int i = 0; i < meshCount; i++)
+        {
             if (baseVertices[i] == null)
+                continue;
+
+            if (baseVertices[i].Length != textInfo.meshInfo[i].vertices.Length)
                 continue;
 
             System.Array.Copy(
@@ -219,7 +228,12 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
         if (roundText == null || !enableLetterWave)
             return;
 
-        roundText.ForceMeshUpdate();
+        // Refresh geometry only when the text changes.
+        if (cachedText != roundText.text)
+        {
+            CacheBaseVertices();
+            return;
+        }
 
         TMP_TextInfo textInfo = roundText.textInfo;
 
@@ -230,11 +244,17 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
             return;
         }
 
-        // Reset vertices.
+        // Reset vertices to their original positions.
         for (int m = 0; m < textInfo.meshInfo.Length; m++)
         {
             if (baseVertices[m] == null)
                 continue;
+
+            if (baseVertices[m].Length != textInfo.meshInfo[m].vertices.Length)
+            {
+                CacheBaseVertices();
+                return;
+            }
 
             System.Array.Copy(
                 baseVertices[m],
@@ -292,6 +312,9 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
             Vector3[] originalVertices =
                 baseVertices[materialIndex];
+
+            if (vertexIndex + 3 >= originalVertices.Length)
+                continue;
 
             float wave = Mathf.Sin(
                 waveTime - i * letterWaveSpacing
