@@ -475,7 +475,7 @@ public class IconBehav :
         StringBuilder result = new StringBuilder();
 
         result.Append(
-            $"<size=120%><b>{encounter.encounterName}</b></size>"
+            $"<size=115%><b>{encounter.encounterName}</b></size>"
         );
 
         if (!string.IsNullOrWhiteSpace(encounter.description))

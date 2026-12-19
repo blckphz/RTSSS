@@ -12,16 +12,7 @@ public class TreeVisibility : MonoBehaviour
 
     void Start()
     {
-        // Find Player by GameObject name
-        GameObject playerObject = GameObject.Find("Player");
-
-        if (playerObject == null)
-        {
-            Debug.LogError("Could not find GameObject named Player!");
-            return;
-        }
-
-        player = playerObject.transform;
+    
 
         // Find all SpriteRenderers in the scene
         SpriteRenderer[] allSprites =
@@ -41,6 +32,17 @@ public class TreeVisibility : MonoBehaviour
 
     void Update()
     {
+
+        // Find Player by GameObject name
+        GameObject playerObject = GameObject.Find("Player");
+
+        if (playerObject == null)
+        { // Find Player by GameObject name
+            playerObject = GameObject.Find("Player");
+            return;
+        }
+
+
         if (player == null)
             return;
 

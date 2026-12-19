@@ -164825,7 +164825,7 @@ MonoBehaviour:
   mainCamera: {fileID: 0}
   lineRenderer: {fileID: 743718436}
   abilitySpawnPointName: AbilitySpawnPoint
-  lineHeight: 2
+  lineHeight: 0.8
   lineWidth: 0.5
   enableDebugLogs: 0
 --- !u!114 &804482602
@@ -165899,7 +165899,7 @@ MonoBehaviour:
   lineHeight: 0.05
   startWidth: 0.12
   endWidth: 0.12
-  useWorldSpace: 0
+  useWorldSpace: 1
   debugPreview: 0
 --- !u!120 &1061273681
 LineRenderer:
@@ -166051,7 +166051,7 @@ Transform:
   m_GameObject: {fileID: 1063506513}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -929.5413, y: -495.49625, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -262701,19 +262701,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   updateManager: {fileID: 1761333597}
   upgradeCanvas: {fileID: 1777792531}
-  cardContainer: {fileID: 0}
+  cardContainer: {fileID: 10978230}
   upgradeCardPrefab: {fileID: 4128898534334347669, guid: 5473f933187510e4b9eefdc27394b061, type: 3}
-  rerollButton: {fileID: 0}
+  rerollButton: {fileID: 2040668465}
   rerollButtonText: {fileID: 0}
   rerollBackground: {fileID: 0}
   rerollsPerSelection: 1
   descriptionExtraSpacing: 5
-  enableNameDebugLogs: 1
+  enableNameDebugLogs: 0
   normalColor: {r: 0.85, g: 0.85, b: 0.85, a: 1}
   epicColor: {r: 0.65, g: 0.25, b: 1, a: 1}
   artifactColor: {r: 1, g: 0.72, b: 0.1, a: 1}
-  additionalCardSpacing: 237.6
-  throwDuration: 1.3
+  additionalCardSpacing: 221.7
+  throwDuration: 1.54
   throwStagger: 0.2
   throwOvershoot: 1.22
   landingBounce: 0.47
@@ -262728,7 +262728,7 @@ MonoBehaviour:
   normalBrightness: 0.55
   hoverBrightness: 1
   brightnessSpeed: 12
-  waitForTransition: 1
+  waitForTransition: 0
   maxTransitionWait: 0.31
 --- !u!1 &1762064955
 GameObject:

@@ -180,12 +180,6 @@ public class UpdateManager : MonoBehaviour
             upgrade.UpgradeName
         );
 
-        // RING UPGRADES
-        //
-        // Nothing to apply: a ring is a list of stat bonuses that units
-        // read from the purchased list whenever they need the number
-        // (see GetStatUpgradeBonus).
-
         if (upgrade is RingUpgrade)
             return;
 

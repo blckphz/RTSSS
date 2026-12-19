@@ -315,28 +315,61 @@ public class UpgradeChoiceUI : MonoBehaviour
     // VALIDATE CREATED CARDS
     // =====================================================
 
+
     private bool ValidateCreatedCards()
     {
+        bool allValid = true;
+
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
-            if (cardInstances[i] == null ||
-                upgradeCardParents[i] == null ||
-                upgradeButtons[i] == null ||
-                upgradeTexts[i] == null ||
-                upgradeIcons[i] == null ||
-                upgradeDescriptions[i] == null ||
-                upgradeRarities[i] == null)
+            List<string> missingReferences = new List<string>();
+
+            if (cardInstances[i] == null)
+                missingReferences.Add("Card Instance");
+
+            if (upgradeCardParents[i] == null)
+                missingReferences.Add("Card Transform");
+
+            if (upgradeButtons[i] == null)
+                missingReferences.Add("Card Button");
+
+            if (upgradeTexts[i] == null)
+                missingReferences.Add("Name Text");
+
+            if (upgradeIcons[i] == null)
+                missingReferences.Add("Icon Image");
+
+            if (upgradeDescriptions[i] == null)
+                missingReferences.Add("Description Text");
+
+            if (upgradeRarities[i] == null)
+                missingReferences.Add("Rarity Text");
+
+            if (backgrounds[i] == null)
+                missingReferences.Add("Background Image");
+
+            if (missingReferences.Count > 0)
             {
                 Debug.LogError(
-                    $"[UpgradeChoiceUI] Invalid prefab references on card {i + 1}."
+                    $"[UpgradeChoiceUI] CARD {i + 1} INVALID!\n" +
+                    $"Missing references: {string.Join(", ", missingReferences)}",
+                    this
                 );
 
-                return false;
+                allValid = false;
+            }
+            else
+            {
+                Debug.Log(
+                    $"[UpgradeChoiceUI] Card {i + 1} references validated.",
+                    cardInstances[i]
+                );
             }
         }
 
-        return true;
+        return allValid;
     }
+
 
     // =====================================================
     // CARD CANVAS SORTING
@@ -1031,22 +1064,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         descriptionRect.anchoredPosition = newPosition;
 
-        if (enableNameDebugLogs)
-        {
-            Debug.Log(
-                $"[UpgradeChoiceUI] NAME LAYOUT | " +
-                $"Card: {index + 1} | " +
-                $"Name: \"{nameText.text}\" | " +
-                $"Lines: {lineCount} | " +
-                $"Width: {availableWidth:F2} | " +
-                $"Preferred Height: {preferredSize.y:F2} | " +
-                $"Rendered Height: {renderedHeight:F2} | " +
-                $"Single Line Height: {singleLineHeight:F2} | " +
-                $"Extra Height: {extraHeight:F2} | " +
-                $"Original Y: {originalDescriptionPositions[index].y:F2} | " +
-                $"New Y: {newPosition.y:F2}"
-            );
-        }
     }
 
     // =====================================================
@@ -1381,12 +1398,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         ResetHoverStates();
 
-        Debug.Log(
-            $"[UpgradeChoiceUI] APPLYING UPGRADE | " +
-            $"Name: {selectedUpgrade.UpgradeName} | " +
-            $"Rarity: {selectedUpgrade.GetRarity()} | " +
-            $"Card: {index + 1}"
-        );
 
         updateManager.ApplyUpgrade(selectedUpgrade);
 

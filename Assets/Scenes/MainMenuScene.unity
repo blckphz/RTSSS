@@ -855,7 +855,7 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 1000
-  field of view: 23
+  field of view: 24.8
   orthographic: 1
   orthographic size: 24.8
   m_Depth: -1
@@ -118736,7 +118736,7 @@ MonoBehaviour:
     LookAtTarget: {fileID: 0}
     CustomLookAtTarget: 0
   Lens:
-    FieldOfView: 23
+    FieldOfView: 24.8
     OrthographicSize: 24.8
     NearClipPlane: 0.3
     FarClipPlane: 1000
