@@ -442,9 +442,6 @@ public class IconBehav :
 
         if (levelDesc == null)
         {
-            Debug.LogError(
-                "[IconBehav] Could not find GameObject named 'LevelDesc'."
-            );
 
             return;
         }

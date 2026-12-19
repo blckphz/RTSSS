@@ -13,11 +13,13 @@ MonoBehaviour:
   m_Name: RustyBombAttack
   m_EditorClassIdentifier: Assembly-CSharp::BombAttack
   abilityName: Bomb Throw
-  abilityIcon: {fileID: 0}
+  abilityIcon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
   description: 
   damageType: 0
-  attackType: 0
+  attackType: 1
   launchSFX: {fileID: 8300000, guid: ac499c4e9236c4746ba3bf2a53b72712, type: 3}
+  hitEffectPrefab: {fileID: 0}
+  hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 2
   timeRestriction: 0
   NeedEnemy: 0

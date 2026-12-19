@@ -96,12 +96,32 @@ public class RoundManager : MonoBehaviour
             Mathf.Max(0f, delayBetweenUnits)
         );
 
+        SetAllInfoTriggersDisabled(false);
         EnablePlayerTurnInteraction();
     }
 
     private void OnDestroy()
     {
+        SetAllInfoTriggersDisabled(false);
         EnablePlayerTurnInteraction();
+    }
+
+    // ==================================================
+    // INFO TRIGGER CONTROL
+    // ==================================================
+
+    private void SetAllInfoTriggersDisabled(bool disabled)
+    {
+        HoverInfoTrigger[] triggers =
+            FindObjectsByType<HoverInfoTrigger>(
+                FindObjectsSortMode.None
+            );
+
+        foreach (HoverInfoTrigger trigger in triggers)
+        {
+            if (trigger != null)
+                trigger.SetInteractionDisabled(disabled);
+        }
     }
 
     // ==================================================
@@ -179,7 +199,9 @@ public class RoundManager : MonoBehaviour
 
         EnsureEnemiesExist();
 
+        // PLAYER + ALLY TURN
         SetRoundState(RoundState.PlayerAndAllyTurn);
+        SetAllInfoTriggersDisabled(false);
 
         if (canvasInfoManager != null)
             canvasInfoManager.RefreshCurrentSelection();
@@ -204,7 +226,10 @@ public class RoundManager : MonoBehaviour
             yield break;
         }
 
+        // ENEMY TURN
         SetRoundState(RoundState.EnemyTurn);
+        SetAllInfoTriggersDisabled(true);
+
         DisablePlayerTurnInteraction();
 
         if (waterManager != null)
@@ -221,6 +246,7 @@ public class RoundManager : MonoBehaviour
         yield return StartCoroutine(ExecuteEnemyTurn());
 
         EnablePlayerTurnInteraction();
+
         EndRound();
     }
 
@@ -309,12 +335,9 @@ public class RoundManager : MonoBehaviour
                 continue;
             }
 
-            // Only objects tagged "Enemy" can take enemy turns.
-            // Barrels and other environmental objects are skipped.
             if (!enemy.CompareTag("Enemy"))
                 continue;
 
-            // Units that never take a turn (eggs, totems, ...).
             if (enemy.GetComponent<ISkipsEnemyTurn>() != null)
                 continue;
 
@@ -339,7 +362,6 @@ public class RoundManager : MonoBehaviour
             if (!usesCustomTurn && !HasAnyAbility(enemy))
                 continue;
 
-            // Camera only moves to valid, tagged enemies.
             if (canvasJuiceManager != null)
                 canvasJuiceManager.MoveCameraToUnit(
                     enemy.transform);
@@ -445,6 +467,7 @@ public class RoundManager : MonoBehaviour
             {
                 roundRunning = false;
                 SetRoundState(RoundState.Setup);
+                SetAllInfoTriggersDisabled(false);
                 return;
             }
         }
@@ -455,6 +478,8 @@ public class RoundManager : MonoBehaviour
         roundRunning = false;
 
         SetRoundState(RoundState.Setup);
+        SetAllInfoTriggersDisabled(false);
+
         OnRoundChanged?.Invoke(currentRound);
     }
 
@@ -475,6 +500,8 @@ public class RoundManager : MonoBehaviour
 
         if (combatManager != null)
             combatManager.ClearEnemyTurnLocks();
+
+        SetAllInfoTriggersDisabled(false);
 
         EnablePlayerTurnInteraction();
 

@@ -15,19 +15,26 @@ MonoBehaviour:
   encounterName: Circle
   description: 
   mapNodeIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
+  difficulty: 0
   biomeGameObjectName: GrassLevel
   dayNight: 0
   music: {fileID: 0}
+  BackgroundFX: []
   width: 19
   height: 19
   shape: 1
   minRadius: 0
   maxRadius: 11
+  centreWeight: 0.5
   useTide: 0
   victoryCondition: 1
   targetEnemyId: 
   roundsToSurvive: 5
-  obstacles: []
+  protectedObjectPrefab: {fileID: 0}
+  protectedObjectName: Protected Object
+  obstacles:
+  - prefab: {fileID: 1182546828467328297, guid: c480209803c9d1a4592ed82f4faf4427, type: 3}
+    amount: 10
   bushes: []
   enemies:
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}

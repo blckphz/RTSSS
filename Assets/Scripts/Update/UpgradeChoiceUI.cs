@@ -663,7 +663,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         Debug.Log(
             $"[UpgradeChoiceUI] Found {result.Count} upgrades. " +
-            $"Rings only: {ringsOnly} | Rarity: {rarity}"
+            $"Rings only: {ringsOnly} | {rarity}"
         );
 
         return result;

@@ -15,18 +15,23 @@ MonoBehaviour:
   encounterName: New Encounter
   description: 
   mapNodeIcon: {fileID: -6521589520337223080, guid: f35b5f444ef4c1b4a9a1373ae1aed4fa, type: 3}
+  difficulty: 2
   biomeGameObjectName: BeachLobsterBoss
   dayNight: 0
   music: {fileID: 0}
+  BackgroundFX: []
   width: 21
   height: 21
   shape: 1
   minRadius: 0
   maxRadius: 12
+  centreWeight: 0.5
   useTide: 1
   victoryCondition: 0
   targetEnemyId: 
   roundsToSurvive: 5
+  protectedObjectPrefab: {fileID: 0}
+  protectedObjectName: Protected Object
   obstacles: []
   bushes: []
   enemies: []
@@ -34,3 +39,4 @@ MonoBehaviour:
   - prefab: {fileID: 4030345030637247355, guid: 53e32e8f07cc7c841aaeb6de4d94e88d, type: 3}
     character: {fileID: 11400000, guid: d3de529cd20e92445bbc8bc6e64590b7, type: 2}
     enemyId: Boss
+    amount: 1

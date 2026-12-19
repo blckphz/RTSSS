@@ -1,4 +1,5 @@
 ﻿
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,14 +9,33 @@ public class VictoryManager : MonoBehaviour
     [SerializeField] private GameStateManager gameStateManager;
     [SerializeField] private transitionGameManager transitionManager;
     [SerializeField] private musicManager musicManager;
+    [SerializeField] private LevelMapManager levelMapManager;
 
     [Header("UI")]
     [SerializeField] private GameObject victoryCanvas;
     [SerializeField] private Button continueButton;
 
+    [Header("Map Transition")]
+    [SerializeField] private float maxTransitionWait = 15f;
+
     private bool rewardPending;
+    private bool returningToMap;
 
     private void Awake()
+    {
+        FindReferences();
+
+        if (victoryCanvas != null)
+            victoryCanvas.SetActive(false);
+
+        rewardPending = false;
+        returningToMap = false;
+
+        if (continueButton != null)
+            continueButton.interactable = true;
+    }
+
+    private void FindReferences()
     {
         if (gameStateManager == null)
             gameStateManager = FindFirstObjectByType<GameStateManager>();
@@ -26,19 +46,13 @@ public class VictoryManager : MonoBehaviour
         if (musicManager == null)
             musicManager = FindFirstObjectByType<musicManager>();
 
-        if (victoryCanvas != null)
-            victoryCanvas.SetActive(false);
-
-        rewardPending = false;
-
-        if (continueButton != null)
-            continueButton.interactable = true;
+        if (levelMapManager == null)
+            levelMapManager = FindFirstObjectByType<LevelMapManager>();
     }
 
     private void OnEnable()
     {
-        if (gameStateManager == null)
-            gameStateManager = FindFirstObjectByType<GameStateManager>();
+        FindReferences();
 
         if (gameStateManager != null)
             gameStateManager.OnGameStateChanged += HandleGameStateChanged;
@@ -50,7 +64,8 @@ public class VictoryManager : MonoBehaviour
             gameStateManager.OnGameStateChanged -= HandleGameStateChanged;
     }
 
-    private void HandleGameStateChanged(GameStateManager.GameState newState)
+    private void HandleGameStateChanged(
+        GameStateManager.GameState newState)
     {
         if (newState == GameStateManager.GameState.Victory)
             ShowVictoryCanvas();
@@ -62,7 +77,9 @@ public class VictoryManager : MonoBehaviour
     {
         if (victoryCanvas == null)
         {
-            Debug.LogError("[VictoryManager] Victory Canvas is not assigned!");
+            Debug.LogError(
+                "[VictoryManager] Victory Canvas is not assigned!"
+            );
             return;
         }
 
@@ -87,7 +104,8 @@ public class VictoryManager : MonoBehaviour
         if (continueButton == null)
             return;
 
-        continueButton.interactable = !rewardPending;
+        continueButton.interactable =
+            !rewardPending && !returningToMap;
     }
 
     private void ResetNextRoundButton()
@@ -96,43 +114,92 @@ public class VictoryManager : MonoBehaviour
             FindFirstObjectByType<NextRoundButtonManager>();
 
         if (nextRoundButton != null)
-        {
             nextRoundButton.ResetNextRoundButton();
-        }
         else
-        {
             Debug.LogWarning(
                 "[VictoryManager] NextRoundButtonManager not found."
             );
-        }
     }
 
     public void ContinueButton()
     {
-        if (rewardPending)
-        {
-            Debug.LogWarning(
-                "[VictoryManager] Cannot continue while reward is pending."
-            );
+        if (rewardPending || returningToMap)
             return;
-        }
 
-        if (continueButton != null && !continueButton.interactable)
+        if (continueButton != null &&
+            !continueButton.interactable)
             return;
+
+        FindReferences();
+
+        returningToMap = true;
+        UpdateContinueButton();
 
         HideVictoryCanvas();
 
-        // Reset the Next Round button for the next level.
         ResetNextRoundButton();
 
         if (gameStateManager != null)
-            gameStateManager.SetGameState(GameStateManager.GameState.Map);
+        {
+            gameStateManager.SetGameState(
+                GameStateManager.GameState.Map
+            );
+        }
 
         if (transitionManager != null)
             transitionManager.TransitionToMap();
 
-        // Restart map music when returning to the map.
-        if (musicManager != null)
-            musicManager.PlayMapMusic();
+        StartCoroutine(ReturnToMapAfterTransition());
+    }
+
+    private IEnumerator ReturnToMapAfterTransition()
+    {
+        // Allow the transition to start.
+        yield return null;
+
+        float waited = 0f;
+
+        // Wait until the map transition has actually finished.
+        while (TransitionManager.IsAnyTransitionPlaying() &&
+               waited < maxTransitionWait)
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (TransitionManager.IsAnyTransitionPlaying())
+        {
+            Debug.LogWarning(
+                "[VictoryManager] Transition wait timed out."
+            );
+        }
+
+        // Make sure the map is visible before displaying upgrades.
+        if (levelMapManager == null)
+            levelMapManager = FindFirstObjectByType<LevelMapManager>();
+
+        if (levelMapManager != null)
+        {
+            levelMapManager.ShowMap();
+
+            // This displays the pending reward AFTER returning to the map.
+            levelMapManager.OnReturnedToMap();
+        }
+        else
+        {
+            Debug.LogError(
+                "[VictoryManager] LevelMapManager not found!"
+            );
+
+            if (musicManager != null)
+                musicManager.PlayMapMusic();
+        }
+
+        returningToMap = false;
+        UpdateContinueButton();
+
+        Debug.Log(
+            "[VictoryManager] Returned to map. Pending reward processed."
+        );
     }
 }

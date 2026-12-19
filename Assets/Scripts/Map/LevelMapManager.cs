@@ -121,6 +121,8 @@ public class LevelMapManager : MonoBehaviour
     private bool mapGenerated;
 
     private bool runCompletePending;
+    private bool pendingUpgradeReward;
+    private bool pendingBossReward;
 
     private void Start()
     {
@@ -1194,16 +1196,47 @@ public class LevelMapManager : MonoBehaviour
         if (victoryManager == null)
             victoryManager = FindFirstObjectByType<VictoryManager>();
 
+        pendingUpgradeReward = true;
+        pendingBossReward = isBoss;
+
+        // Allow Continue so the player can return to the map first.
         if (victoryManager != null)
-            victoryManager.SetContinueButtonInteractable(false);
+            victoryManager.SetContinueButtonInteractable(true);
+
+        Debug.Log(
+            "[LevelMapManager] Victory registered. " +
+            "Upgrade reward queued until map return."
+        );
+    }
+
+    /// <summary>
+    /// Called by VictoryManager after the map transition has finished
+    /// and the map has been made visible.
+    /// </summary>
+    public void OnReturnedToMap()
+    {
+        if (!pendingUpgradeReward)
+            return;
+
+        pendingUpgradeReward = false;
+
+        Debug.Log("[LevelMapManager] Back on map. Showing upgrade choices.");
+
+        if (upgradeChoiceUI == null)
+            upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
 
         if (upgradeChoiceUI == null)
         {
+            Debug.LogWarning(
+                "[LevelMapManager] UpgradeChoiceUI not found. " +
+                "Skipping the reward selection."
+            );
+
             OnRewardSelected();
             return;
         }
 
-        if (isBoss)
+        if (pendingBossReward)
             upgradeChoiceUI.ShowArtifactChoices(OnRewardSelected);
         else
             upgradeChoiceUI.ShowRingChoices(OnRewardSelected);
@@ -1214,6 +1247,7 @@ public class LevelMapManager : MonoBehaviour
         if (runCompletePending)
         {
             runCompletePending = false;
+            pendingBossReward = false;
             CompleteRun();
             return;
         }
@@ -1224,7 +1258,10 @@ public class LevelMapManager : MonoBehaviour
         if (victoryManager != null)
             victoryManager.SetContinueButtonInteractable(true);
 
+        pendingBossReward = false;
         SaveMap();
+
+        Debug.Log("[LevelMapManager] Upgrade selected. Map ready for next level.");
     }
 
     private void CompleteRun()

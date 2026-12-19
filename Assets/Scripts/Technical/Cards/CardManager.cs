@@ -100,7 +100,6 @@ public class CardManager : MonoBehaviour
     {
         if (spawnCardAction != null)
         {
-            spawnCardAction.action.performed += OnSpawnCard;
             spawnCardAction.action.Enable();
         }
         else
@@ -115,33 +114,13 @@ public class CardManager : MonoBehaviour
     {
         if (spawnCardAction != null)
         {
-            spawnCardAction.action.performed -= OnSpawnCard;
             spawnCardAction.action.Disable();
         }
 
         StopHandRipple();
     }
 
-    // ==================================================
-    // INPUT
-    // ==================================================
 
-    private void OnSpawnCard(InputAction.CallbackContext context)
-    {
-        if (EscManager.isPaused)
-            return;
-
-        if (testCharacter == null)
-        {
-            Debug.LogWarning(
-                "[CardManager] Test Character is not assigned."
-            );
-            return;
-        }
-
-        CreateCard(testCharacter);
-        PlayHandRipple();
-    }
 
     // ==================================================
     // INITIALIZATION

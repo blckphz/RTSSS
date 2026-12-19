@@ -17,13 +17,13 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
     public Sprite icon;
     public Sprite BackSprite;
     public AudioClip spawnSound;
+
     [TextArea(2, 4)]
     public string Desc;
 
     [Header("Character Songs")]
     [TextArea(2, 4)]
     public string[] Songs;
-
 
     [Header("Prefab")]
     public GameObject prefabToSpawn;
@@ -64,12 +64,56 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
         return Mathf.Max(1, enemyFootprintSize);
     }
 
-    public List<AbilitySO> GetAbilities() { return abilities; }
-    public int GetAbilityCount() { return abilities.Count; }
-    public CharacterSO GetCharacterData() { return this; }
+    public List<AbilitySO> GetAbilities()
+    {
+        return abilities;
+    }
 
-    public List<PassiveSO> GetPassives() { return passives; }
-    public int GetPassiveCount() { return passives == null ? 0 : passives.Count; }
+    public int GetAbilityCount()
+    {
+        return abilities.Count;
+    }
+
+    public CharacterSO GetCharacterData()
+    {
+        return this;
+    }
+
+    // REPLACE ABILITY
+    public void ReplaceAbility(int index, AbilitySO newAbility)
+    {
+        if (abilities == null)
+        {
+            Debug.LogWarning("Abilities list is NULL!");
+            return;
+        }
+
+        if (index < 0 || index >= abilities.Count)
+        {
+            Debug.LogWarning("Invalid ability index!");
+            return;
+        }
+
+        if (newAbility == null)
+        {
+            Debug.LogWarning("New ability is NULL!");
+            return;
+        }
+
+        abilities[index] = newAbility;
+
+        Debug.Log("Ability replaced at index: " + index);
+    }
+
+    public List<PassiveSO> GetPassives()
+    {
+        return passives;
+    }
+
+    public int GetPassiveCount()
+    {
+        return passives == null ? 0 : passives.Count;
+    }
 
     public UpgradeSO GetUpgrade(int index)
     {
@@ -86,15 +130,17 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
 
     public T GetAbility<T>() where T : AbilitySO
     {
-        if (abilities == null) return null;
+        if (abilities == null)
+            return null;
 
         for (int i = 0; i < abilities.Count; i++)
-            if (abilities[i] is T ability) return ability;
+        {
+            if (abilities[i] is T ability)
+                return ability;
+        }
 
         return null;
     }
-
-
 
     public string GetRandomSong()
     {
@@ -116,5 +162,4 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
 
         return validSongs[randomIndex];
     }
-
 }

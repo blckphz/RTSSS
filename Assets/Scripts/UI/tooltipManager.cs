@@ -1181,7 +1181,6 @@ public class tooltipManager : MonoBehaviour
             extraLines * extraOffsetPerLine,
             maxExtraOffset);
     }
-
     private void UpdateTooltipSize()
     {
         if (tooltipText == null)
@@ -1194,11 +1193,11 @@ public class tooltipManager : MonoBehaviour
             backgroundWidth,
             1000f);
 
-        float textFactor = tooltipText.text.Length / 50f;
+        int lineCount = Mathf.Max(1, tooltipText.textInfo.lineCount);
 
         float multiplier = Mathf.Pow(
             Mathf.Max(0.01f, backgroundSizeMultiplier),
-            textFactor * textLengthFactor);
+            lineCount * textLengthFactor);
 
         Vector2 newSize = new Vector2(
             backgroundWidth,
@@ -1267,11 +1266,11 @@ public class tooltipManager : MonoBehaviour
             backgroundWidth2,
             1000f);
 
-        float textFactor = tooltipText2.text.Length / 50f;
+        int lineCount = Mathf.Max(1, tooltipText2.textInfo.lineCount);
 
         float multiplier = Mathf.Pow(
             Mathf.Max(0.01f, backgroundSizeMultiplier2),
-            textFactor * textLengthFactor2);
+            lineCount * textLengthFactor2);
 
         Vector2 newSize = new Vector2(
             backgroundWidth2,

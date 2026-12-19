@@ -397,8 +397,6 @@ public class EncounterSpawner : MonoBehaviour
         if (obstacle == null)
             return;
 
-        obstacle.name =
-            $"Obstacle_{obstacleIndex}_{instanceIndex}";
 
         spawnedProps.Add(obstacle);
 

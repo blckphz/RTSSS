@@ -15,6 +15,7 @@ MonoBehaviour:
   encounterName: New Encounter
   description: 
   mapNodeIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
+  difficulty: 2
   biomeGameObjectName: GrassLevel
   dayNight: 0
   music: {fileID: 0}
@@ -32,7 +33,7 @@ MonoBehaviour:
   protectedObjectPrefab: {fileID: 3591143168962346718, guid: a7fdd434da9ff224eb15f3d5fa9f66ec, type: 3}
   protectedObjectName: altar
   obstacles:
-  - prefab: {fileID: 4842063353313913221, guid: b26b256594154f549aeaaa4b94016709, type: 3}
+  - prefab: {fileID: 2106875677527653031, guid: a0f46f16fa23a96458756198fd814025, type: 3}
     amount: 1
   bushes: []
   enemies:

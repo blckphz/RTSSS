@@ -5,183 +5,75 @@ using UnityEngine;
 [RequireComponent(typeof(Collider2D))]
 public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 {
-    // ============================================================
-    // STATIC SELECTION EVENT
-    // ============================================================
-
-    public static event Action<HoverInfoTrigger, bool>
-        SelectionChanged;
-
-
-    // ============================================================
-    // TOOLTIP CONTENT
-    // ============================================================
+    public static event Action<HoverInfoTrigger, bool> SelectionChanged;
 
     [Header("Tooltip Content")]
     [TextArea]
-    [SerializeField]
-    private string hoverMessage = "Default Prefab Info";
+    [SerializeField] private string hoverMessage = "Default Prefab Info";
 
     public string HoverMessage => hoverMessage;
 
-
-    // ============================================================
-    // CLICK FEEDBACK
-    // ============================================================
-
     [Header("Click Feedback")]
-    [SerializeField]
-    private float selectedScale = 1.1f;
-
-    [SerializeField]
-    private float scaleSpeed = 10f;
-
-
-    // ============================================================
-    // SCREEN SHAKE
-    // ============================================================
+    [SerializeField] private float selectedScale = 1.1f;
+    [SerializeField] private float scaleSpeed = 10f;
 
     [Header("Screen Shake")]
-    [SerializeField]
-    private bool enableScreenShake = true;
-
-    [SerializeField]
-    private float screenShakeDuration = 0.15f;
-
-    [SerializeField]
-    private float screenShakeMagnitude = 0.5f;
-
-
-    // ============================================================
-    // HOVER SCREEN SHAKE
-    // ============================================================
+    [SerializeField] private bool enableScreenShake = true;
+    [SerializeField] private float screenShakeDuration = 0.15f;
+    [SerializeField] private float screenShakeMagnitude = 0.5f;
 
     [Header("Hover Screen Shake")]
-    [SerializeField]
-    private bool enableHoverScreenShake = true;
-
-    [SerializeField]
-    private float hoverScreenShakeDuration = 0.05f;
-
-    [SerializeField]
-    private float hoverScreenShakeMagnitude = 0.08f;
-
-
-    // ============================================================
-    // NORMAL HOVER SCALE
-    // ============================================================
+    [SerializeField] private bool enableHoverScreenShake = true;
+    [SerializeField] private float hoverScreenShakeDuration = 0.05f;
+    [SerializeField] private float hoverScreenShakeMagnitude = 0.08f;
 
     [Header("Normal Hover Scale")]
-    [SerializeField]
-    private bool enableHoverScale = true;
-
-    [SerializeField, Range(0f, 0.2f)]
-    private float hoverScaleAmount = 0.05f;
-
-    [SerializeField, Min(0.01f)]
-    private float hoverScaleSmoothTime = 0.08f;
-
-
-    // ============================================================
-    // ABILITY TARGET SCALE
-    // ============================================================
+    [SerializeField] private bool enableHoverScale = true;
+    [SerializeField, Range(0f, 0.2f)] private float hoverScaleAmount = 0.05f;
+    [SerializeField, Min(0.01f)] private float hoverScaleSmoothTime = 0.08f;
 
     [Header("Ability Target Scale")]
-    [SerializeField]
-    private bool enableAbilityTargetScale = true;
-
-    [SerializeField, Range(0f, 0.25f)]
-    private float abilityTargetScaleAmount = 0.06f;
-
-    [SerializeField, Min(0.01f)]
-    private float abilityTargetScaleSmoothTime = 0.08f;
-
-
-    // ============================================================
-    // HOVER OUTLINE
-    // ============================================================
+    [SerializeField] private bool enableAbilityTargetScale = true;
+    [SerializeField, Range(0f, 0.25f)] private float abilityTargetScaleAmount = 0.06f;
+    [SerializeField, Min(0.01f)] private float abilityTargetScaleSmoothTime = 0.08f;
 
     [Header("Hover Outline")]
-    [SerializeField]
-    private SpriteRenderer hoverShaderSprite;
-
-    [SerializeField]
-    private Color hoverOutlineColor = Color.white;
-
-    [SerializeField]
-    private string hoverShaderObjectName =
-        "HoverShaderSprite";
-
-    [SerializeField]
-    private bool enableHoverOutline = true;
-
-
-    // ============================================================
-    // SELECTED VISUAL
-    // ============================================================
+    [SerializeField] private SpriteRenderer hoverShaderSprite;
+    [SerializeField] private Color hoverOutlineColor = Color.white;
+    [SerializeField] private string hoverShaderObjectName = "HoverShaderSprite";
+    [SerializeField] private bool enableHoverOutline = true;
 
     [Header("Selected Visual")]
-    [SerializeField]
-    private SpriteRenderer selectedChildSprite;
-
-
-    // ============================================================
-    // HEALTH BAR HOVER
-    // ============================================================
+    [SerializeField] private SpriteRenderer selectedChildSprite;
 
     [Header("Health Bar Hover")]
-    [Tooltip(
-        "CanvasGroup on the unit's health bar UI. " +
-        "The health bar fades in when hovered and fades out when not hovered."
-    )]
-    [SerializeField]
-    private CanvasGroup healthBarCanvasGroup;
-
-    [SerializeField]
-    private bool enableHealthBarHover = true;
-
-    [SerializeField, Min(0.01f)]
-    private float healthBarFadeSpeed = 10f;
-
-    [SerializeField, Range(0f, 1f)]
-    private float healthBarVisibleAlpha = 1f;
-
-    [SerializeField, Range(0f, 1f)]
-    private float healthBarHiddenAlpha = 0f;
-
-    [Tooltip(
-        "If enabled, the health bar also remains visible while the unit is selected."
-    )]
-    [SerializeField]
-    private bool showHealthBarWhenSelected = true;
-
+    [SerializeField] private CanvasGroup healthBarCanvasGroup;
+    [SerializeField] private bool enableHealthBarHover = true;
+    [SerializeField, Min(0.01f)] private float healthBarFadeSpeed = 10f;
+    [SerializeField, Range(0f, 1f)] private float healthBarVisibleAlpha = 1f;
+    [SerializeField, Range(0f, 1f)] private float healthBarHiddenAlpha = 0f;
+    [SerializeField] private bool showHealthBarWhenSelected = true;
 
     // ============================================================
-    // REFERENCES
+    // STATE
     // ============================================================
 
     private Vector3 originalScale;
 
     private bool isSelected;
     private bool isHovered;
-
     private bool isAbilityTargetHovered;
-
     private bool isAbilityRangeOutlined;
-
-    // NEW: Temporarily hides the outline while aiming an ability.
     private bool hideOutlineForAbilityAim;
 
+    private bool interactionDisabled;
+
     private AttackUnit attackUnit;
+    private Collider2D triggerCollider;
 
     private CanvasInfoManager canvasInfoManager;
     private GridHighlightManager gridHighlightManager;
     private AudioFXManager audioFXManager;
-
-
-    // ============================================================
-    // SCALE STATE
-    // ============================================================
 
     private float currentHoverScale;
     private float hoverScaleVelocity;
@@ -189,23 +81,12 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     private float currentAbilityTargetScale;
     private float abilityTargetScaleVelocity;
 
-
-    // ============================================================
-    // HEALTH BAR STATE
-    // ============================================================
-
     private float targetHealthBarAlpha;
-
-
-    // ============================================================
-    // HOVER OUTLINE STATE
-    // ============================================================
 
     private MaterialPropertyBlock hoverPropertyBlock;
 
     private static readonly int OutlineColorID =
         Shader.PropertyToID("_OutlineColor");
-
 
     // ============================================================
     // UNITY
@@ -214,6 +95,7 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     private void Awake()
     {
         attackUnit = GetComponent<AttackUnit>();
+        triggerCollider = GetComponent<Collider2D>();
 
         originalScale = transform.localScale;
 
@@ -225,7 +107,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             selectedChildSprite.enabled = false;
 
         SetupHoverOutline();
-
         SetupHealthBar();
 
         canvasInfoManager =
@@ -235,13 +116,42 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             FindFirstObjectByType<GridHighlightManager>();
     }
 
-
     private void Update()
     {
         UpdateScale();
         UpdateHealthBarVisibility();
     }
 
+    // ============================================================
+    // INTERACTION CONTROL
+    // ============================================================
+
+    public void SetInteractionDisabled(bool disabled)
+    {
+        interactionDisabled = disabled;
+
+        // Disable the collider completely during enemy turns.
+        if (triggerCollider != null)
+            triggerCollider.enabled = !disabled;
+
+        if (disabled)
+        {
+            SetHoveredFromManager(false);
+
+            if (isSelected)
+                SetSelected(false, false);
+
+            isAbilityTargetHovered = false;
+        }
+
+        UpdateHoverOutline();
+        UpdateHealthBarTarget();
+    }
+
+    public bool IsInteractionDisabled()
+    {
+        return interactionDisabled;
+    }
 
     // ============================================================
     // HEALTH BAR SETUP
@@ -261,7 +171,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
         UpdateHealthBarTarget();
     }
-
 
     // ============================================================
     // HEALTH BAR VISIBILITY
@@ -289,15 +198,11 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         }
     }
 
-
-    // ============================================================
-    // HEALTH BAR TARGET
-    // ============================================================
-
     private void UpdateHealthBarTarget()
     {
-        if (isHovered ||
-            (showHealthBarWhenSelected && isSelected))
+        if (!interactionDisabled &&
+            (isHovered ||
+             (showHealthBarWhenSelected && isSelected)))
         {
             targetHealthBarAlpha = healthBarVisibleAlpha;
         }
@@ -306,7 +211,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             targetHealthBarAlpha = healthBarHiddenAlpha;
         }
     }
-
 
     // ============================================================
     // HOVER OUTLINE SETUP
@@ -341,7 +245,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         hoverShaderSprite.SetPropertyBlock(hoverPropertyBlock);
     }
 
-
     // ============================================================
     // HOVER OUTLINE
     // ============================================================
@@ -351,43 +254,29 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         if (hoverShaderSprite == null)
             return;
 
-        // Hide outline while aiming an ability.
-        if (hideOutlineForAbilityAim)
+        if (interactionDisabled ||
+            hideOutlineForAbilityAim ||
+            !enableHoverOutline)
         {
             hoverShaderSprite.enabled = false;
             return;
         }
 
-        if (!enableHoverOutline)
-        {
-            hoverShaderSprite.enabled = false;
-            return;
-        }
-
-        // Ability outline has priority.
         if (isAbilityRangeOutlined)
         {
             hoverShaderSprite.enabled = true;
             return;
         }
 
-        // Normal white outline.
         hoverShaderSprite.enabled =
             isHovered || isSelected;
     }
 
-
-    // ============================================================
-    // NEW: HIDE OUTLINE WHILE AIMING
-    // ============================================================
-
     public void SetOutlineHiddenForAbilityAim(bool hidden)
     {
         hideOutlineForAbilityAim = hidden;
-
         UpdateHoverOutline();
     }
-
 
     // ============================================================
     // ABILITY RANGE OUTLINE
@@ -414,12 +303,10 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         UpdateHoverOutline();
     }
 
-
     public bool HasAbilityRangeOutline()
     {
         return isAbilityRangeOutlined;
     }
-
 
     // ============================================================
     // HOVER MANAGER CALLBACK
@@ -427,6 +314,9 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
     public void SetHoveredFromManager(bool hovered)
     {
+        if (interactionDisabled)
+            hovered = false;
+
         if (isHovered == hovered)
             return;
 
@@ -439,7 +329,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         else
             OnHoverExit();
     }
-
 
     // ============================================================
     // HOVER ENTER
@@ -473,7 +362,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         UpdateAbilityTargetHover();
     }
 
-
     // ============================================================
     // HOVER EXIT
     // ============================================================
@@ -491,7 +379,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             canvasInfoManager.ClearInfo();
     }
 
-
     // ============================================================
     // SCALE
     // ============================================================
@@ -501,7 +388,9 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         float baseScale = isSelected ? selectedScale : 1f;
 
         float targetHoverScale =
-            isHovered && enableHoverScale
+            !interactionDisabled &&
+            isHovered &&
+            enableHoverScale
                 ? hoverScaleAmount
                 : 0f;
 
@@ -513,7 +402,9 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         );
 
         float targetAbilityScale =
-            isAbilityTargetHovered && enableAbilityTargetScale
+            !interactionDisabled &&
+            isAbilityTargetHovered &&
+            enableAbilityTargetScale
                 ? abilityTargetScaleAmount
                 : 0f;
 
@@ -538,7 +429,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         );
     }
 
-
     // ============================================================
     // ABILITY TARGET HOVER
     // ============================================================
@@ -547,7 +437,8 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     {
         isAbilityTargetHovered = false;
 
-        if (!enableAbilityTargetScale)
+        if (interactionDisabled ||
+            !enableAbilityTargetScale)
             return;
 
         if (canvasInfoManager == null)
@@ -571,7 +462,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             );
     }
 
-
     // ============================================================
     // SELECTION
     // ============================================================
@@ -581,15 +471,15 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         return isSelected;
     }
 
-
-    // ============================================================
-    // SET SELECTED
-    // ============================================================
-
     public void SetSelected(
         bool selected,
         bool playDeselectSound = true)
     {
+        // Prevent selecting units during enemy turns.
+        // Deselecting is still allowed.
+        if (interactionDisabled && selected)
+            return;
+
         if (isSelected == selected)
             return;
 
@@ -639,7 +529,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         SelectionChanged?.Invoke(this, selected);
     }
 
-
     // ============================================================
     // DISABLE
     // ============================================================
@@ -678,7 +567,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             UIManager.ClearSelection(this);
     }
 
-
     // ============================================================
     // DESTROY
     // ============================================================
@@ -688,7 +576,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         if (UIManager.CurrentSelection == this)
             UIManager.ClearSelection(this);
     }
-
 
     // ============================================================
     // CHARACTER DATA
@@ -701,7 +588,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             : null;
     }
 
-
     // ============================================================
     // ATTACK UNIT
     // ============================================================
@@ -710,7 +596,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     {
         return attackUnit;
     }
-
 
     // ============================================================
     // ABILITIES
@@ -723,13 +608,11 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             : -1;
     }
 
-
     public bool IsAbilityOnCooldown(AbilitySO ability)
     {
         return attackUnit != null &&
                attackUnit.IsAbilityOnCooldown(ability);
     }
-
 
     public int GetAbilityUsesRemaining(AbilitySO ability)
     {
@@ -737,7 +620,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             ? attackUnit.GetAbilityUsesRemaining(ability)
             : -1;
     }
-
 
     public bool IsAbilityReady(AbilitySO ability)
     {
