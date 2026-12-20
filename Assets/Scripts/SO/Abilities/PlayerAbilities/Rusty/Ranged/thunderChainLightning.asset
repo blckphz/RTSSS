@@ -24,7 +24,7 @@ MonoBehaviour:
   timeRestriction: 0
   NeedEnemy: 0
   damage: 15
-  cooldown: 2
+  cooldown: 1
   criticalChance: 12
   criticalDamageBonus: 50
   canAttackWithThisAfterMove: 1
@@ -41,7 +41,7 @@ MonoBehaviour:
   maxJumps: 3
   jumpDelay: 0
   maxJumpDistance: 4
-  stunPercentage: 84.1
+  stunPercentage: 30
   stunDuration: 1
   projectilePrefab: {fileID: 1253008432403029687, guid: 450c971267a451f40bb389db9cf5bd0e, type: 3}
   projectileSpeed: 12

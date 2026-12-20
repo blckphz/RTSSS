@@ -16,12 +16,13 @@ MonoBehaviour:
   icon: {fileID: 0}
   BackSprite: {fileID: 0}
   spawnSound: {fileID: 0}
+  Desc: 
   Songs: []
   prefabToSpawn: {fileID: 0}
   team: 2
   isPlayerCharacter: 0
-  maxHealth: 20
-  moveRange: 7
+  maxHealth: 25
+  moveRange: 6
   canwalkdiagonally: 0
   unitType: 0
   enemyFootprintSize: 1

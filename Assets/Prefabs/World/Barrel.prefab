@@ -441,6 +441,7 @@ MonoBehaviour:
   useDirectionalEnemyAttackAnimation: 1
   attackAnimatorLayerName: attackLayer
   playerLocked: 0
+  ignoreByEnemies: 0
   dayNightType: 2
   dayDamageBonus: 0
   nightDamageBonus: 10
@@ -643,7 +644,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 047c29ccbc4233e42ac006fb6ed4b4dc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  enemyPrefab: {fileID: 7208755382868029046, guid: 8a458df1211269d4dab8116572b7d02d, type: 3}
+  enemyPrefab: {fileID: 3087765002299287095, guid: 8661c951ad4b8174ebad7067d9faae16, type: 3}
+  spawnChance: 0.5
   spawnOffset: {x: 0, y: 0, z: 0}
 --- !u!1 &2107811332050471821
 GameObject:

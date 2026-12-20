@@ -12,17 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ac23e7e020365c4da72ac3352c3ce97, type: 3}
   m_Name: bonethrowskelattack
   m_EditorClassIdentifier: Assembly-CSharp::ArrowAttack
-  abilityName: bone throw
+  abilityName: Bone Throw
   abilityIcon: {fileID: 21300000, guid: 8dd6775ae6ba1bc468bd929de4bb1950, type: 3}
   description: 
   damageType: 0
-  attackType: 0
+  attackType: 1
   launchSFX: {fileID: 0}
-  hitEffectPrefab: {fileID: 0}
+  hitEffectPrefab: {fileID: 6532449447772551385, guid: 04fd5a6d8bdbd5d47b48e515d7199275, type: 3}
   hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 0
-  timeRestriction: 0
-  NeedEnemy: 0
+  timeRestriction: 2
+  NeedEnemy: 1
   damage: 10
   cooldown: 5
   criticalChance: 15

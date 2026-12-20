@@ -135,13 +135,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4fb524d9acdd1e444ba5c40de4034085, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArrowProjectile
-  spriteTransform: {fileID: 0}
+  spriteTransform: {fileID: 2868252900012629621}
   rotationOffset: 90
   rotateWhileFlying: 1
   rotationSpeed: 600
   collisionRadius: 0.15
   lifetime: 5
-  attackHitboxName: AttackHitbox
+  attackHitboxName: SkeletonBone
 --- !u!61 &1823389524823428533
 BoxCollider2D:
   m_ObjectHideFlags: 0

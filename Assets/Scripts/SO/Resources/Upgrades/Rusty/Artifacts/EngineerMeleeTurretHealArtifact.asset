@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EngineerMeleeTurretHealUpgrade
   UpgradeName: Engineer
   saveId: 101
-  Description: 'Heals (or overheals) turret when hit with Staff Melee Potenciy determined By melee damage and Health Max Health '
+  Description: 'Heals turret when hit with Melee '
   Icon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
   rarity: 2
   bonusHealPercentage: 5
-  meleeDamageHealPercentage: 50
+  meleeDamageHealPercentage: 30

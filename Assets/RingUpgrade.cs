@@ -1,19 +1,17 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 
-// A ring is a list of stat bonuses, and it is the same for every class.
+// A ring is a list of stat bonuses, reusable across classes.
 //
-// Each line says: who gets it (hero, companions, everyone friendly),
-// which ability slot (or all), which stat, and how much. Stat names
-// are plain text, see StatKeys.cs. A stat a class does not use simply
-// does nothing for that class.
+// Every purchased copy contributes its bonuses. UpdateManager
+// stores duplicate purchases and calculates their combined effect.
 //
-// Nothing is applied or stored when a ring is bought. Units ask for
-// their bonus whenever they need the number, so a ring also works for
-// units that spawn later and after loading a save.
-//
-// Upgrades that change how one specific ability works are not rings:
-// those are the artifact classes (BombStunArtifact, ...).
+// Each modifier defines:
+// - Which units receive the bonus.
+// - Which ability slot receives the bonus.
+// - Which stat is modified.
+// - How much the stat changes.
 [CreateAssetMenu(
     fileName = "NewRingUpgrade",
     menuName = "Upgrades/Ring Upgrade"
@@ -22,15 +20,17 @@ public class RingUpgrade : UpgradeSO
 {
     [Header("Stat Bonuses")]
     [SerializeField]
-    private List<StatModifier> statBonuses = new List<StatModifier>();
+    private List<StatModifier> statBonuses =
+        new List<StatModifier>();
 
-    // Offered with the normal ring rewards, unless its rarity is
-    // Artifact: then it is offered with the artifacts.
+    // Non-artifact rings appear in normal ring rewards.
+    // Artifact-rarity ring assets appear in artifact rewards.
     public override bool CountsAsRing =>
         GetRarity() != Rarity.Artifact;
 
-    // One line per bonus, e.g. "+2 damage (ability 1)".
-    public override void AppendTooltipStats(System.Text.StringBuilder builder)
+    // One line per bonus.
+    public override void AppendTooltipStats(
+        System.Text.StringBuilder builder)
     {
         if (statBonuses == null)
             return;
@@ -39,14 +39,16 @@ public class RingUpgrade : UpgradeSO
         {
             StatModifier modifier = statBonuses[i];
 
-            if (modifier == null || string.IsNullOrEmpty(modifier.stat))
+            if (modifier == null ||
+                string.IsNullOrEmpty(modifier.stat))
                 continue;
 
             string amount = modifier.amount >= 0f
                 ? $"+{modifier.amount:0.##}"
                 : $"{modifier.amount:0.##}";
 
-            string statName = modifier.stat.Replace('_', ' ');
+            string statName =
+                modifier.stat.Replace('_', ' ');
 
             List<string> details = new List<string>();
 
@@ -54,19 +56,29 @@ public class RingUpgrade : UpgradeSO
             {
                 details.Add(
                     "ability " +
-                    modifier.abilitySlot.ToString().Replace("Ability", ""));
+                    modifier.abilitySlot.ToString()
+                        .Replace("Ability", "")
+                );
             }
 
             if (modifier.appliesTo == StatModifierTarget.Companions)
+            {
                 details.Add("companions");
-            else if (modifier.appliesTo == StatModifierTarget.AllFriendly)
+            }
+            else if (
+                modifier.appliesTo ==
+                StatModifierTarget.AllFriendly)
+            {
                 details.Add("all friendly units");
+            }
 
             string suffix = details.Count > 0
                 ? $" ({string.Join(", ", details)})"
                 : string.Empty;
 
-            builder.AppendLine($"<b>{amount}</b> {statName}{suffix}");
+            builder.AppendLine(
+                $"<b>{amount}</b> {statName}{suffix}"
+            );
         }
     }
 
@@ -75,7 +87,11 @@ public class RingUpgrade : UpgradeSO
         return statBonuses;
     }
 
-    // The bonus this ring gives one character for one stat.
+    // Returns this ring asset's bonus for one character,
+    // one stat and one ability.
+    //
+    // UpdateManager calls this once for every purchased copy,
+    // which makes repeated purchases stack automatically.
     public float GetStatBonus(
         CharacterSO character,
         string statName,

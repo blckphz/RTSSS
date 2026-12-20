@@ -13,9 +13,11 @@ MonoBehaviour:
   m_Name: StunChanceRing
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
   UpgradeName: stunchance
-  saveId: 
-  Description: 
-  Icon: {fileID: 0}
+  saveId: 011
+  Description: 'Incerases all  stun chances
+
+'
+  Icon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
   rarity: 0
   statBonuses:
   - appliesTo: 0

@@ -52,6 +52,9 @@ public class ArrowProjectile : MonoBehaviour
 
     private bool initialized;
 
+    // Unique ID belonging to this specific arrow.
+    private long attackId;
+
     private readonly HashSet<GameObject> hitTargets =
         new HashSet<GameObject>();
 
@@ -64,7 +67,6 @@ public class ArrowProjectile : MonoBehaviour
         if (!initialized)
             return;
 
-        // Lifetime countdown
         lifetimeTimer -= Time.deltaTime;
 
         if (lifetimeTimer <= 0f)
@@ -84,11 +86,13 @@ public class ArrowProjectile : MonoBehaviour
 
     private void OnDestroy()
     {
-        // Release rotation lock when projectile is destroyed.
         if (initialized)
         {
             activeProjectileCount =
                 Mathf.Max(0, activeProjectileCount - 1);
+
+            // End this particular attack.
+            CombatAttackId.Unregister(attackId);
 
             initialized = false;
 
@@ -109,8 +113,24 @@ public class ArrowProjectile : MonoBehaviour
         float speed,
         int damage,
         int maxTargets,
-        AbilitySO ability)
+        AbilitySO ability,
+        long attackId)
     {
+        // Handle reinitialization safely.
+        if (initialized)
+        {
+            CombatAttackId.Unregister(this.attackId);
+        }
+        else
+        {
+            activeProjectileCount++;
+
+            Debug.Log(
+                "[ArrowProjectile] Spawned. Active projectiles: " +
+                activeProjectileCount
+            );
+        }
+
         this.owner = owner;
 
         this.direction = new Vector2(
@@ -123,22 +143,15 @@ public class ArrowProjectile : MonoBehaviour
         this.maxTargets = Mathf.Max(1, maxTargets);
         this.ability = ability;
 
+        this.attackId = attackId;
+
         targetsHit = 0;
         hitTargets.Clear();
 
-        // Reset projectile lifetime
         lifetimeTimer = lifetime;
 
-        // Register projectile exactly once.
-        if (!initialized)
-        {
-            activeProjectileCount++;
-
-            Debug.Log(
-                "[ArrowProjectile] Spawned. Active projectiles: " +
-                activeProjectileCount
-            );
-        }
+        // Register this arrow's attack.
+        CombatAttackId.Register(attackId);
 
         initialized = true;
 
@@ -217,7 +230,6 @@ public class ArrowProjectile : MonoBehaviour
             if (!hit.gameObject.activeInHierarchy)
                 continue;
 
-            // Find the unit associated with this collider.
             AttackUnit targetUnit =
                 hit.GetComponentInParent<AttackUnit>();
 
@@ -241,7 +253,6 @@ public class ArrowProjectile : MonoBehaviour
             if (attackHitbox == null)
                 continue;
 
-            // Ignore every collider except AttackHitbox.
             if (hit != attackHitbox)
                 continue;
 
@@ -256,7 +267,6 @@ public class ArrowProjectile : MonoBehaviour
             if (!CanDamage(targetObject))
                 continue;
 
-            // Register the hit.
             hitTargets.Add(targetObject);
 
             DealDamage(targetObject);
@@ -283,7 +293,6 @@ public class ArrowProjectile : MonoBehaviour
 
         Transform hitboxTransform = null;
 
-        // Search the complete hierarchy.
         foreach (Transform child in
                  target.GetComponentsInChildren<Transform>(true))
         {
@@ -333,7 +342,6 @@ public class ArrowProjectile : MonoBehaviour
     // DEAL DAMAGE
     // ============================================================
 
-
     private void DealDamage(GameObject target)
     {
         if (target == null)
@@ -355,14 +363,15 @@ public class ArrowProjectile : MonoBehaviour
                 ? ability.GetAttackType()
                 : (AbilitySO.AttackType?)null;
 
+        // Pass this arrow's unique attack ID.
         health.TakeDamage(
             damage,
             damageType,
             attackType,
-            owner
+            owner,
+            attackId
         );
     }
-
 
     // ============================================================
     // DEBUG

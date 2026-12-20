@@ -1,50 +1,25 @@
+
+using System.Collections.Generic;
+using System.Text;
 using TMPro;
-using Unity.Burst.Intrinsics;
 using UnityEngine;
 
 public class TalleyManager : MonoBehaviour
 {
-    // ============================================================
-    // SINGLETON
-    // ============================================================
-
     public static TalleyManager Instance { get; private set; }
 
-
-    // ============================================================
-    // PLAYER PREFS
-    // ============================================================
-
-    private const string TotalEnemiesKilledKey =
-        "TotalEnemiesKilled";
-
-
-    // ============================================================
-    // KILLS
-    // ============================================================
+    private const string TotalEnemiesKilledKey = "TotalEnemiesKilled";
 
     [Header("Kills")]
+    [SerializeField] private int enemiesKilledThisMatch = 0;
+    [SerializeField] private int totalEnemiesKilled = 0;
 
-    [SerializeField]
-    private int enemiesKilledThisMatch = 0;
-
-    [SerializeField]
-    private int totalEnemiesKilled = 0;
-
-
-    // ============================================================
-    // UI
-    // ============================================================
+    // Tracks kills by enemy name
+    private Dictionary<string, int> enemyKillCounts =
+        new Dictionary<string, int>();
 
     [Header("UI")]
-
-    [SerializeField]
-    private TMP_Text thisMatchKillsText;
-
-
-    // ============================================================
-    // UNITY
-    // ============================================================
+    [SerializeField] private TMP_Text thisMatchKillsText;
 
     private void Awake()
     {
@@ -54,146 +29,85 @@ public class TalleyManager : MonoBehaviour
             return;
         }
 
-
         Instance = this;
-
-
-        // --------------------------------------------------------
-        // KEEP ALIVE BETWEEN SCENES
-        // --------------------------------------------------------
 
         DontDestroyOnLoad(gameObject);
 
-
-        // --------------------------------------------------------
-        // LOAD TOTAL KILLS
-        // --------------------------------------------------------
-
         LoadTotalKills();
-
-
-        // --------------------------------------------------------
-        // UPDATE UI
-        // --------------------------------------------------------
-
         UpdateKillText();
     }
-
 
     private void OnEnable()
     {
         HealthManager.OnDie += HandleUnitDied;
     }
 
-
     private void OnDisable()
     {
         HealthManager.OnDie -= HandleUnitDied;
     }
 
-
-    // ============================================================
-    // UNIT DIED
-    // ============================================================
-
-    private void HandleUnitDied(
-        HealthManager healthManager
-    )
+    private void HandleUnitDied(HealthManager healthManager)
     {
         if (healthManager == null)
-        {
             return;
-        }
-
-
-        // --------------------------------------------------------
-        // IGNORE PLAYER DEATH
-        // --------------------------------------------------------
 
         if (healthManager.IsPlayerCharacter())
-        {
             return;
+
+        // Get enemy name
+        string enemyName = healthManager.gameObject.name;
+
+        // Remove Unity's clone suffix
+        enemyName = enemyName.Replace("(Clone)", "").Trim();
+
+        // Update individual enemy count
+        if (!enemyKillCounts.ContainsKey(enemyName))
+        {
+            enemyKillCounts[enemyName] = 0;
         }
 
+        enemyKillCounts[enemyName]++;
 
-        // --------------------------------------------------------
-        // THIS MATCH
-        // --------------------------------------------------------
-
+        // Update totals
         enemiesKilledThisMatch++;
-
-
-        // --------------------------------------------------------
-        // TOTAL
-        // --------------------------------------------------------
-
         totalEnemiesKilled++;
 
-
-        // --------------------------------------------------------
-        // SAVE TOTAL
-        // --------------------------------------------------------
-
         SaveTotalKills();
-
-
-        // --------------------------------------------------------
-        // UPDATE UI
-        // --------------------------------------------------------
-
         UpdateKillText();
-
-
     }
-
-
-    // ============================================================
-    // START NEW MATCH
-    // ============================================================
 
     public void StartNewMatch()
     {
         enemiesKilledThisMatch = 0;
-
-
-        // --------------------------------------------------------
-        // UPDATE UI
-        // --------------------------------------------------------
+        enemyKillCounts.Clear();
 
         UpdateKillText();
 
-
-        Debug.Log(
-            "[TalleyManager] New match started. " +
-            "This Match kills reset to 0. " +
-            "Total kills remain at " +
-            totalEnemiesKilled +
-            ".",
-            this
-        );
+        Debug.Log("[TalleyManager] New match started.");
     }
-
-
-    // ============================================================
-    // UPDATE KILL TEXT
-    // ============================================================
 
     private void UpdateKillText()
     {
         if (thisMatchKillsText == null)
-        {
             return;
+
+        StringBuilder text = new StringBuilder();
+
+        text.AppendLine("Enemies Killed:");
+
+        foreach (var enemy in enemyKillCounts)
+        {
+            text.AppendLine(
+                enemy.Key + ": " + enemy.Value
+            );
         }
 
+        text.AppendLine();
+        text.Append("Total: " + enemiesKilledThisMatch);
 
-        thisMatchKillsText.text =
-            "Enemies Killed: " + enemiesKilledThisMatch;
+        thisMatchKillsText.text = text.ToString();
     }
-
-
-    // ============================================================
-    // SAVE TOTAL
-    // ============================================================
 
     private void SaveTotalKills()
     {
@@ -202,79 +116,38 @@ public class TalleyManager : MonoBehaviour
             totalEnemiesKilled
         );
 
-
         PlayerPrefs.Save();
     }
-
-
-    // ============================================================
-    // LOAD TOTAL
-    // ============================================================
 
     private void LoadTotalKills()
     {
         totalEnemiesKilled =
-            PlayerPrefs.GetInt(
-                TotalEnemiesKilledKey,
-                0
-            );
+            PlayerPrefs.GetInt(TotalEnemiesKilledKey, 0);
     }
-
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public int GetEnemiesKilledThisMatch()
     {
         return enemiesKilledThisMatch;
     }
 
-
     public int GetTotalEnemiesKilled()
     {
         return totalEnemiesKilled;
     }
 
-
-    // ============================================================
-    // RESET TOTAL
-    // ============================================================
-
     public void ResetTotalKills()
     {
         totalEnemiesKilled = 0;
-
-
         SaveTotalKills();
-
-
-        Debug.Log(
-            "[TalleyManager] Total enemy kills reset.",
-            this
-        );
     }
-
-
-    // ============================================================
-    // RESET EVERYTHING
-    // ============================================================
 
     public void ResetAllKills()
     {
         enemiesKilledThisMatch = 0;
         totalEnemiesKilled = 0;
-
+        enemyKillCounts.Clear();
 
         SaveTotalKills();
-
-
         UpdateKillText();
-
-
-        Debug.Log(
-            "[TalleyManager] All kill statistics reset.",
-            this
-        );
     }
 }

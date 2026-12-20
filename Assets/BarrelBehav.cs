@@ -24,14 +24,20 @@ public class BarrelBehav : MonoBehaviour
 
     private void HandleUnitDeath(HealthManager deadUnit)
     {
+        if (deadUnit == null)
+            return;
+
         // Only react when this barrel dies.
         if (deadUnit.gameObject != gameObject)
             return;
 
-        SpawnEnemy();
+        // Capture the ID before the barrel is deactivated.
+        long killingAttackId = deadUnit.LastDamageAttackId;
+
+        SpawnEnemy(killingAttackId);
     }
 
-    private void SpawnEnemy()
+    private void SpawnEnemy(long killingAttackId)
     {
         if (enemyPrefab == null)
         {
@@ -42,16 +48,36 @@ public class BarrelBehav : MonoBehaviour
             return;
         }
 
-        // 50/50 chance by default.
         if (Random.value > spawnChance)
             return;
 
-        Vector3 spawnPosition = transform.position + spawnOffset;
+        Vector3 spawnPosition =
+            transform.position + spawnOffset;
 
-        Instantiate(
+        GameObject spawnedEnemy = Instantiate(
             enemyPrefab,
             spawnPosition,
             Quaternion.identity
         );
+
+        if (spawnedEnemy == null)
+            return;
+
+        // Protect the spawned enemy from the attack
+        // that destroyed this barrel.
+        HealthManager spawnedHealth =
+            spawnedEnemy.GetComponent<HealthManager>();
+
+        if (spawnedHealth != null)
+        {
+            spawnedHealth.SetProtectedAttackId(killingAttackId);
+        }
+        else
+        {
+            Debug.LogWarning(
+                "Spawned enemy has no HealthManager component.",
+                spawnedEnemy
+            );
+        }
     }
 }

@@ -87,7 +87,6 @@ public class HealthManager : MonoBehaviour
     // PASSIVE SYSTEM
     private PassiveManager passiveManager;
 
-    // Reused list for the components that change incoming damage.
     private readonly List<IIncomingDamageModifier> incomingDamageModifiers =
         new List<IIncomingDamageModifier>();
 
@@ -107,6 +106,27 @@ public class HealthManager : MonoBehaviour
         combinedDamageManagers = new HashSet<HealthManager>();
 
     private int combinedDamage;
+
+    // =========================================================
+    // ATTACK-SPECIFIC PROTECTION
+    // =========================================================
+
+    private long protectedAttackId;
+
+    public long LastDamageAttackId { get; private set; }
+
+    public void SetProtectedAttackId(long attackId)
+    {
+        if (attackId != 0 &&
+            CombatAttackId.IsActive(attackId))
+        {
+            protectedAttackId = attackId;
+        }
+        else
+        {
+            protectedAttackId = 0;
+        }
+    }
 
     // =========================================================
     // UNITY
@@ -233,8 +253,6 @@ public class HealthManager : MonoBehaviour
 
         team = character.team;
 
-        // Max health from a ring's Stat Bonuses is added
-        // here, when the unit spawns.
         int bonusMaxHealth = UpdateManager.Instance != null
             ? Mathf.RoundToInt(
                 UpdateManager.Instance.GetStatUpgradeBonus(
@@ -300,16 +318,46 @@ public class HealthManager : MonoBehaviour
     // DAMAGE
     // =========================================================
 
-    // Full damage overload.
-    // Includes DamageType, optional AttackType and attacker.
+    // Original overload.
+    // Existing scripts can continue calling this normally.
     public void TakeDamage(
         int damage,
         AbilitySO.DamageType damageType,
         AbilitySO.AttackType? attackType,
         GameObject source)
     {
+        TakeDamage(
+            damage,
+            damageType,
+            attackType,
+            source,
+            0
+        );
+    }
+
+    // Attack-ID overload.
+    public void TakeDamage(
+        int damage,
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType,
+        GameObject source,
+        long attackId)
+    {
         if (damage <= 0 || IsDead())
             return;
+
+        // Ignore only the exact attack that this unit is protected from.
+        // Protection expires automatically when that attack ends.
+        if (attackId != 0 &&
+            attackId == protectedAttackId &&
+            CombatAttackId.IsActive(attackId))
+        {
+            return;
+        }
+
+        // Remember the attack that dealt this damage.
+        // This is set before death can invoke OnDie.
+        LastDamageAttackId = attackId;
 
         int originalDamage = damage;
 
@@ -343,7 +391,6 @@ public class HealthManager : MonoBehaviour
         }
 
         // OTHER INCOMING DAMAGE MODIFIERS
-        // Existing interface remains unchanged for now.
         if (damage > 0)
         {
             GetComponents(incomingDamageModifiers);
@@ -412,7 +459,6 @@ public class HealthManager : MonoBehaviour
             Die();
         }
     }
-
 
     // =========================================================
     // COMBINED DAMAGE
@@ -831,7 +877,6 @@ public class HealthManager : MonoBehaviour
             PlayHealSound();
         }
 
-        // Without this, healing was forgotten at the next encounter.
         SavePlayerHealth();
         NotifyHealthChanged();
     }
@@ -852,7 +897,6 @@ public class HealthManager : MonoBehaviour
             PlayHealSound();
         }
 
-        // Without this, healing was forgotten at the next encounter.
         SavePlayerHealth();
         NotifyHealthChanged();
     }
@@ -962,11 +1006,6 @@ public class HealthManager : MonoBehaviour
 
     // =========================================================
     // TEMPORARY TEAM (BRAIN CONTROL)
-    //
-    // A unit can fight for another side for a while. GetTeam() then
-    // returns the side it fights for right now; GetHomeTeam() keeps
-    // returning the side it really belongs to. Winning and losing the
-    // fight go by the home team.
     // =========================================================
 
     private bool hasTemporaryTeam;

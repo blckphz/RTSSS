@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6aa115d444c3e4468e4a72d25b20489, type: 3}
   m_Name: MeleeResistance
   m_EditorClassIdentifier: Assembly-CSharp::AttackResistancePassive
-  passiveName: Scrap Armour
+  passiveName: Magical Resistance
   passiveIcon: {fileID: 21300000, guid: 0bd749487aacdd14881a891a2a6612b0, type: 3}
   description: 
   resistedAttackType: 1

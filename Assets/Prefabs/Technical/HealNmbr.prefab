@@ -57,6 +57,7 @@ Canvas:
   m_OverridePixelPerfect: 0
   m_SortingBucketNormalizedSize: 0
   m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
@@ -169,8 +170,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 100
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
-  m_sharedMaterial: {fileID: -1167126454935301970, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: ac00d7d55ac27df46b7e3280fa2cb3f8, type: 2}
+  m_sharedMaterial: {fileID: 2561299269386309301, guid: ac00d7d55ac27df46b7e3280fa2cb3f8, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -205,6 +206,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -216,7 +218,7 @@ MonoBehaviour:
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
-  m_ActiveFontFeatures: 6e72656b
+  m_ActiveFontFeatures: 6e72656bu
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
@@ -288,14 +290,19 @@ MonoBehaviour:
   isHealNumber: 1
   damageColor: {r: 1, g: 0, b: 0, a: 1}
   healColor: {r: 0, g: 1, b: 0, a: 1}
-  upwardForce: 3
-  sidewaysForce: 1
-  minHorizontalForce: -1
-  maxHorizontalForce: 1
+  popDuration: 0.24
+  popOvershoot: 1.22
+  squashAmount: 0.04
+  popRotation: 4
+  pauseDuration: 1
+  damageRiseDistance: 0.85
+  damageSidewaysDistance: 0.35
+  floatWobbleDistance: 0.035
+  floatWobbleCycles: 1.25
   healHorizontalDistance: 0.25
   healHorizontalSpeed: 3
   healVerticalSpeed: 1.5
-  duration: 0.6
+  movementDuration: 0.85
   fadeCurve:
     serializedVersion: 2
     m_Curve:

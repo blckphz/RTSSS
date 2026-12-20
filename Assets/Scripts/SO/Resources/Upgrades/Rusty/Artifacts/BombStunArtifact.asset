@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BombStunArtifact
   UpgradeName: Bomb Stun
   saveId: 104
-  Description: 
+  Description: Bombs may stun Enemies
   Icon: {fileID: 21300000, guid: b546d674f6de3e1489fbbd03249ac627, type: 3}
   rarity: 2
   stunChance: 0.226

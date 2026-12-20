@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RingUpgrade
   UpgradeName: Chain Bounce
   saveId: 003
-  Description: +1 Chain Target
+  Description: 'Increases Chain Target +1 '
   Icon: {fileID: 21300000, guid: eb0767ddd397d154b8b6b07f4a4ef1ba, type: 3}
   rarity: 1
   statBonuses:

@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -29,6 +28,7 @@ public class AttackUnit : MonoBehaviour
 
     [Header("AI Targeting")]
     [SerializeField] private bool playerLocked;
+    [SerializeField] private bool ignoreByEnemies;
 
     [Header("Day / Night Bonuses")]
     [SerializeField] private DayNightType dayNightType = DayNightType.NeutralType;
@@ -182,7 +182,7 @@ public class AttackUnit : MonoBehaviour
     }
 
     // ============================================================
-    // PLAYER LOCKED
+    // PLAYER LOCKED / IGNORE BY ENEMIES
     // ============================================================
 
     public bool IsPlayerLocked()
@@ -193,6 +193,16 @@ public class AttackUnit : MonoBehaviour
     public void SetPlayerLocked(bool value)
     {
         playerLocked = value;
+    }
+
+    public bool IsIgnoredByEnemies()
+    {
+        return ignoreByEnemies;
+    }
+
+    public void SetIgnoreByEnemies(bool value)
+    {
+        ignoreByEnemies = value;
     }
 
     // ============================================================
@@ -609,7 +619,6 @@ public class AttackUnit : MonoBehaviour
     // COMPLETE ABILITY
     // ============================================================
 
-
     private void CompleteAbilityUse(AbilitySO abilitySO)
     {
         if (abilitySO == null)
@@ -635,7 +644,6 @@ public class AttackUnit : MonoBehaviour
 
         OnAbilityUsed?.Invoke(this, abilitySO);
     }
-
 
     // ============================================================
     // ANIMATION EVENTS
@@ -911,6 +919,26 @@ public class AttackUnit : MonoBehaviour
 
         Team attackerTeam = healthManager.GetTeam();
         Team targetTeam = targetHealth.GetTeam();
+
+        // Units on the Enemy team cannot target objects marked
+        // Ignore By Enemies. This check is intentionally before
+        // ability-specific overrides, so the protection is absolute.
+        if (attackerTeam == Team.Enemy)
+        {
+            AttackUnit targetAttackUnit = target.GetComponent<AttackUnit>();
+
+            if (targetAttackUnit == null)
+                targetAttackUnit = target.GetComponentInParent<AttackUnit>();
+
+            if (targetAttackUnit == null)
+                targetAttackUnit = targetHealth.GetComponent<AttackUnit>();
+
+            if (targetAttackUnit == null)
+                targetAttackUnit = targetHealth.GetComponentInParent<AttackUnit>();
+
+            if (targetAttackUnit != null && targetAttackUnit.IsIgnoredByEnemies())
+                return false;
+        }
 
         if (playerLocked && targetTeam != Team.Player)
             return false;
@@ -1319,7 +1347,7 @@ public class AttackUnit : MonoBehaviour
         return total;
     }
 
-    // Components on this unit that add to its stats while some state
+    // Components on this unit that add to their stats while some state
     // of their own is active (see IStatBonusSource).
     private IStatBonusSource[] statBonusSources;
 

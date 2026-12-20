@@ -156,7 +156,6 @@ GameObject:
   m_Component:
   - component: {fileID: 6286300453236175647}
   - component: {fileID: 6969132976543298214}
-  - component: {fileID: 2284575106442552342}
   - component: {fileID: 6373748655396422859}
   - component: {fileID: 138922374335066243}
   - component: {fileID: 4779642248280523626}
@@ -251,49 +250,6 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 1
   m_BlendShapeWeights: []
---- !u!114 &2284575106442552342
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1182546828467328297}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 958c6e53865aa8040930da3ffd13a872, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HealthManager
-  team: 3
-  isPlayerCharacter: 0
-  maxHealth: 15
-  health: 0
-  healthBarFill: {fileID: 1525627359784882356}
-  overhealBarFill: {fileID: 0}
-  healthText: {fileID: 9092013385942770787}
-  healthBarContainer: {fileID: 0}
-  healthTextPopScale: 1.25
-  healthTextPopDuration: 0.12
-  healthBarShakeAmount: 0.5
-  healthBarShakeDuration: 0.12
-  spriteRenderer: {fileID: 0}
-  flashIntensity: 1
-  flashDuration: 0.15
-  enableDamageScreenShake: 1
-  damageScreenShakeMagnitude: 1
-  damageScreenShakeDuration: 0.15
-  enableDamageSound: 1
-  damageSoundClip: {fileID: 0}
-  damageSoundVolume: 1
-  enableHealSound: 1
-  damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}
-  damageNumberParent: {fileID: 0}
-  damageNumberOffset: {x: 0, y: 1, z: 0}
-  healNumberPrefab: {fileID: 0}
-  healNumberParent: {fileID: 0}
-  healNumberOffset: {x: 0, y: 1, z: 0}
-  queueDamageFlashes: 1
-  minimumFlashInterval: 0.03
-  logDamage: 0
 --- !u!114 &6373748655396422859
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -306,16 +262,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fce4ece8eca951c4da0c20b80bfe4a9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  characterData: {fileID: 11400000, guid: 584db5a154c28974db14ce025a51cdeb, type: 2}
+  characterData: {fileID: 0}
   unitData: {fileID: 0}
   abilities: []
-  healthManager: {fileID: 2284575106442552342}
+  healthManager: {fileID: 0}
   animationController: {fileID: 0}
   upgradeableCombatUnit: {fileID: 0}
   dayNightManager: {fileID: 0}
   useDirectionalEnemyAttackAnimation: 1
   attackAnimatorLayerName: attackLayer
   playerLocked: 0
+  ignoreByEnemies: 1
   dayNightType: 2
   dayDamageBonus: 0
   nightDamageBonus: 10
@@ -844,7 +801,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 72b1770a3386d424eb5b35120b4272ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  player: {fileID: 0}
   visibilityRadius: 2
   trees: []
 --- !u!1 &6924916886329636374

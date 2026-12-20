@@ -518,7 +518,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &52489594
 RectTransform:
   m_ObjectHideFlags: 0
@@ -94342,7 +94342,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1642932751}
         m_TargetAssemblyTypeName: squadsetter, Assembly-CSharp
-        m_MethodName: onNextButtonPressed
+        m_MethodName: onPrevButtonPressed
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -97258,7 +97258,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 42.89, y: -23.34}
+  m_AnchoredPosition: {x: 48, y: -27}
   m_SizeDelta: {x: 28.399452, y: 5.324898}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &809421334
@@ -98616,7 +98616,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: -7883779674286137895, guid: 0e8a17acf160cad46a5d026eb1bdbc51, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 1, g: 0.9254902, b: 0.75686276, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -118317,7 +118317,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1785771900
 RectTransform:
   m_ObjectHideFlags: 0

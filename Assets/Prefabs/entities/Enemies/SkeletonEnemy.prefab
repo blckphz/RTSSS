@@ -771,7 +771,7 @@ MonoBehaviour:
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
   enableDamageSound: 1
-  damageSoundClip: {fileID: 8300000, guid: 82a57f2c41aee9f439dbd4b41e589ee1, type: 3}
+  damageSoundClip: {fileID: 8300000, guid: 6a079bbb175f52840bdd9222bcf34706, type: 3}
   damageSoundVolume: 1
   enableHealSound: 1
   damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}

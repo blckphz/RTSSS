@@ -18,7 +18,7 @@ MonoBehaviour:
   difficulty: 0
   biomeGameObjectName: GrassLevel
   dayNight: 0
-  music: {fileID: 0}
+  music: {fileID: 8300000, guid: f3996a234c01ce34e9530e7e17ca0a16, type: 3}
   BackgroundFX: []
   width: 19
   height: 19
@@ -34,7 +34,7 @@ MonoBehaviour:
   protectedObjectName: Protected Object
   obstacles:
   - prefab: {fileID: 1182546828467328297, guid: c480209803c9d1a4592ed82f4faf4427, type: 3}
-    amount: 10
+    amount: 4
   bushes: []
   enemies:
   - prefab: {fileID: 5869547761387176993, guid: 266c59e96afb90049a7c61e16add1449, type: 3}

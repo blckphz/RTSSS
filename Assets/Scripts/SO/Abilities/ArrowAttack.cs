@@ -21,10 +21,7 @@ public class ArrowAttack : AbilitySO
     [SerializeField]
     private string targetPointName = "VisualTargetPoint";
 
-    // ============================================================
-    // BARREL TARGETING
-    // ============================================================
-
+    // Barrel targeting
     public override bool CanTargetObject(
         GameObject user,
         GameObject target)
@@ -52,10 +49,7 @@ public class ArrowAttack : AbilitySO
         return base.CanTargetObject(user, target);
     }
 
-    // ============================================================
-    // USE
-    // ============================================================
-
+    // Use
     public override bool Use(GameObject user, GameObject target)
     {
         if (user == null || target == null)
@@ -136,12 +130,9 @@ public class ArrowAttack : AbilitySO
 
         direction.Normalize();
 
-        // Both values already include everything the user has: rings,
-        // status effects and its own state (a charged turret).
         int effectiveDamage = GetEffectiveDamage(user);
         int effectiveMaxTargets = GetEffectiveMaxTargets(user);
 
-        // Spawn projectile.
         GameObject projectile = Instantiate(
             arrowPrefab,
             spawnPosition,
@@ -165,23 +156,23 @@ public class ArrowAttack : AbilitySO
             return false;
         }
 
+        // Create a unique ID for this particular arrow attack.
+        long attackId = CombatAttackId.Create();
+
         arrow.Initialize(
             user,
             direction,
             arrowSpeed,
             effectiveDamage,
             effectiveMaxTargets,
-            this
+            this,
+            attackId
         );
 
         return true;
     }
 
-    // ============================================================
-    // CALCULATE DIRECTION USING TARGET FOOTPRINT
-    // SUPPORTS ALL 8 DIRECTIONS INCLUDING DIAGONALS
-    // ============================================================
-
+    // Calculate direction using target footprint
     private Vector2 GetFootprintAttackDirection(
         GameObject user,
         AttackUnit targetUnit,
@@ -190,8 +181,7 @@ public class ArrowAttack : AbilitySO
         if (user == null || targetUnit == null)
             return Vector2.zero;
 
-        GridManager gridManager =
-            FindGrid();
+        GridManager gridManager = FindGrid();
 
         AttackUnit userUnit = FindComponent<AttackUnit>(user);
 
@@ -228,7 +218,6 @@ public class ArrowAttack : AbilitySO
         int maxX = minX + footprintSize - 1;
         int maxY = minY + footprintSize - 1;
 
-        // Find the closest occupied tile of the target.
         int closestX = Mathf.Clamp(
             userGrid.x,
             minX,
@@ -244,12 +233,9 @@ public class ArrowAttack : AbilitySO
         Vector2Int closestTargetTile =
             new Vector2Int(closestX, closestY);
 
-        // Calculate grid direction.
         Vector2Int gridDifference =
             closestTargetTile - userGrid;
 
-        // If the user is inside the footprint,
-        // use the target's anchor position instead.
         if (gridDifference == Vector2Int.zero)
         {
             gridDifference = targetGrid - userGrid;
@@ -264,8 +250,6 @@ public class ArrowAttack : AbilitySO
             );
         }
 
-        // Convert grid direction into world direction.
-        // This preserves diagonal directions.
         Vector3 worldStart =
             gridManager.GridToWorldPosition(userGrid);
 
@@ -291,10 +275,7 @@ public class ArrowAttack : AbilitySO
         return ((Vector2)worldDirection).normalized;
     }
 
-    // ============================================================
-    // FALLBACK DIRECTION
-    // ============================================================
-
+    // Fallback direction
     private Vector2 GetFallbackDirection(
         GameObject user,
         GameObject target,
@@ -320,10 +301,7 @@ public class ArrowAttack : AbilitySO
         return ((Vector2)direction).normalized;
     }
 
-    // ============================================================
-    // FIND SPAWN POINT
-    // ============================================================
-
+    // Find spawn point
     private Transform FindAbilitySpawnPoint(GameObject user)
     {
         if (user == null)
@@ -344,10 +322,7 @@ public class ArrowAttack : AbilitySO
         return null;
     }
 
-    // ============================================================
-    // FIND TARGET POINT
-    // ============================================================
-
+    // Find target point
     private Transform FindTargetPoint(GameObject target)
     {
         if (target == null)
@@ -368,16 +343,12 @@ public class ArrowAttack : AbilitySO
         return null;
     }
 
-    // ============================================================
-    // GET MAX TARGETS
-    // ============================================================
-
+    // Get max targets
     public int GetMaxTargets()
     {
         return maxTargets;
     }
 
-    // The base value plus the user's "pierce" stat.
     public int GetEffectiveMaxTargets(GameObject user)
     {
         int pierce = Mathf.RoundToInt(
@@ -386,23 +357,19 @@ public class ArrowAttack : AbilitySO
         return Mathf.Max(1, maxTargets + pierce);
     }
 
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
-
+    // Ability hooks
     public override void AddBehaviours(
         List<AbilityBehaviour> behaviours,
         AttackUnit user)
     {
         base.AddBehaviours(behaviours, user);
 
-        int maxTargets = GetEffectiveMaxTargets(
+        int effectiveMaxTargets = GetEffectiveMaxTargets(
             user != null ? user.gameObject : null);
 
-        // Shown even at 0, since rings can add pierce.
-        int pierces = maxTargets - 1;
+        int pierces = effectiveMaxTargets - 1;
 
-        string pierceText = maxTargets >= 99
+        string pierceText = effectiveMaxTargets >= 99
             ? "All targets"
             : pierces == 1 ? "1 target" : $"{pierces} targets";
 
