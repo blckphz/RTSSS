@@ -392,6 +392,43 @@ public abstract class AbilitySO : ScriptableObject
     // selected should use the ability on it instead of selecting it.
     public virtual bool CanTargetFriendlyUnits => false;
 
+    // True when a clicked target must stand on one of the ability's
+    // range tiles. False when the ability's own CanHit decides range
+    // instead (for example bounce range or "only yourself").
+    public virtual bool RequiresTargetInRangeTiles => true;
+
+    // How a click on the board picks a tile instead of a unit.
+    //   None:          the ability only targets units.
+    //   AlwaysTile:    every click targets the clicked tile, even one
+    //                  with a unit on it (bear traps). CanHitTile must
+    //                  allow the tile.
+    //   EmptyTileOnly: clicking a unit targets the unit; clicking an
+    //                  empty tile in range targets the tile (bombs).
+    public enum ClickTileTargeting
+    {
+        None,
+        AlwaysTile,
+        EmptyTileOnly
+    }
+
+    public virtual ClickTileTargeting TileTargeting => ClickTileTargeting.None;
+
+    // True when clicking a friendly turret with this ability selected
+    // repairs/heals it (needs the melee turret-heal upgrade).
+    public virtual bool HealsFriendlyTurrets => false;
+
+    // Stun chance (0-100) and duration in turns this ability applies,
+    // for tooltips. False when the ability does not stun.
+    public virtual bool TryGetStunInfo(
+        GameObject user,
+        out float chancePercent,
+        out int duration)
+    {
+        chancePercent = 0f;
+        duration = 1;
+        return false;
+    }
+
     // True when the range preview should use the healing colours.
     public virtual bool IsHealing => false;
 

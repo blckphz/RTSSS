@@ -10,6 +10,9 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
     private const string StunIntensityProperty = "_StunIntensity";
 
+    private static readonly int StunIntensityID =
+        Shader.PropertyToID(StunIntensityProperty);
+
     private const float StunIntensityOn = 0.3f;
     private const float StunIntensityOff = 0f;
 
@@ -31,6 +34,11 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     private Renderer[] cachedRenderers;
     private MaterialPropertyBlock propertyBlock;
     private float currentStunIntensity;
+
+    // Last value written to the renderers. The property block is only
+    // written again when the intensity actually changes, instead of on
+    // every renderer of every unit every frame.
+    private float appliedStunIntensity = float.NaN;
 
     // ============================================================
     // CONDITION REMOVAL SHAKE
@@ -189,6 +197,11 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
         if (!useStunVisual || cachedRenderers == null)
             return;
 
+        if (intensity == appliedStunIntensity)
+            return;
+
+        appliedStunIntensity = intensity;
+
         for (int i = 0; i < cachedRenderers.Length; i++)
         {
             Renderer renderer = cachedRenderers[i];
@@ -197,8 +210,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
                 continue;
 
             if (renderer.sharedMaterial == null ||
-                !renderer.sharedMaterial.HasProperty(
-                    StunIntensityProperty))
+                !renderer.sharedMaterial.HasProperty(StunIntensityID))
             {
                 continue;
             }
@@ -206,7 +218,7 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
             renderer.GetPropertyBlock(propertyBlock);
 
             propertyBlock.SetFloat(
-                StunIntensityProperty,
+                StunIntensityID,
                 intensity
             );
 

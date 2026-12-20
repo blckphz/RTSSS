@@ -860,6 +860,9 @@ public class FrontAttack : AbilitySO
 
     public override bool IsDirectional => true;
 
+    // Clicking a friendly turret heals it (with the upgrade).
+    public override bool HealsFriendlyTurrets => true;
+
     public override void OnAttackStart(GameObject user, GameObject target)
     {
         PlayAttackStart(user, target);

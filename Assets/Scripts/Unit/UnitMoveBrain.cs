@@ -192,6 +192,10 @@ public class UnitMoveBrain : MonoBehaviour
 
             isMoving = false;
 
+            activeMovePath.Clear();
+            activeMoveStepIndex = 0;
+            activeMoveLastIndex = 0;
+
             movingUnitCount = Mathf.Max(0, movingUnitCount - 1);
             IsAnyUnitMoving = movingUnitCount > 0;
 
@@ -212,6 +216,44 @@ public class UnitMoveBrain : MonoBehaviour
     public bool IsMoving()
     {
         return isMoving;
+    }
+
+    // ------------------------------------------------------------
+    // ACTIVE MOVE PATH
+    // The tiles of the walk in progress, so the walk-path line can
+    // show where the unit is going instead of following the mouse.
+    // ------------------------------------------------------------
+
+    private readonly List<Vector2Int> activeMovePath =
+        new List<Vector2Int>(32);
+
+    // Index in activeMovePath of the tile being walked to.
+    private int activeMoveStepIndex;
+
+    // Index in activeMovePath of the final tile of this walk.
+    private int activeMoveLastIndex;
+
+    // Fills result with the tiles still ahead of the unit, ending
+    // with its destination. False when it is not walking a path.
+    public bool TryGetRemainingMovePath(List<Vector2Int> result)
+    {
+        if (result == null)
+            return false;
+
+        result.Clear();
+
+        if (!isMoving ||
+            activeMovePath.Count < 2 ||
+            activeMoveStepIndex < 1 ||
+            activeMoveLastIndex >= activeMovePath.Count)
+        {
+            return false;
+        }
+
+        for (int i = activeMoveStepIndex; i <= activeMoveLastIndex; i++)
+            result.Add(activeMovePath[i]);
+
+        return result.Count > 0;
     }
 
     // ============================================================
@@ -768,6 +810,11 @@ public class UnitMoveBrain : MonoBehaviour
         Vector2Int originalTile = path[0];
         Vector2Int finalTile = path[actualSteps];
 
+        activeMovePath.Clear();
+        activeMovePath.AddRange(path);
+        activeMoveStepIndex = 1;
+        activeMoveLastIndex = actualSteps;
+
         if (isFlying)
         {
             UnitMoveBrainManager manager =
@@ -790,6 +837,8 @@ public class UnitMoveBrain : MonoBehaviour
                 yield break;
             }
 
+            activeMoveLastIndex = actualSteps;
+
             // Register only the final landing tile.
             if (!gridManager.StartMoveUnit(
                 gameObject,
@@ -808,6 +857,8 @@ public class UnitMoveBrain : MonoBehaviour
             {
                 if (currentMovementSequence != movementSequence)
                     break;
+
+                activeMoveStepIndex = i;
 
                 Vector2Int fromTile = path[i - 1];
                 Vector2Int toTile = path[i];
@@ -880,6 +931,8 @@ public class UnitMoveBrain : MonoBehaviour
             {
                 if (currentMovementSequence != movementSequence)
                     break;
+
+                activeMoveStepIndex = i;
 
                 Vector2Int fromTile = path[i - 1];
                 Vector2Int toTile = path[i];

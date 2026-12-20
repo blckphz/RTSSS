@@ -263,6 +263,19 @@ public class LineWalkPreview : MonoBehaviour
 
 
         // --------------------------------------------------------
+        // WALKING
+        // While the unit walks to the tile you picked, the line
+        // shows that route (shrinking behind the unit) and ignores
+        // the mouse.
+        // --------------------------------------------------------
+
+        if (TryDrawActiveWalk(moveBrain))
+        {
+            return;
+        }
+
+
+        // --------------------------------------------------------
         // MOVEMENT USED
         // --------------------------------------------------------
 
@@ -281,6 +294,63 @@ public class LineWalkPreview : MonoBehaviour
         // --------------------------------------------------------
 
         UpdateHoveredCell();
+    }
+
+
+    // ============================================================
+    // ACTIVE WALK
+    // ============================================================
+
+    private readonly List<Vector2Int> activeWalkPath =
+        new List<Vector2Int>(32);
+
+    private bool showingActiveWalk;
+
+    private bool TryDrawActiveWalk(UnitMoveBrain moveBrain)
+    {
+        if (
+            moveBrain == null ||
+            gridManager == null ||
+            lineRenderer == null ||
+            !moveBrain.TryGetRemainingMovePath(activeWalkPath)
+        )
+        {
+            if (showingActiveWalk)
+            {
+                // The walk just ended: build a fresh mouse preview
+                // (or hide it if no movement is left).
+                showingActiveWalk = false;
+                hasHoveredCell = false;
+                path.Clear();
+                previewPath.Clear();
+                HideLine();
+            }
+
+            return false;
+        }
+
+        showingActiveWalk = true;
+
+        lineRenderer.positionCount = activeWalkPath.Count + 1;
+
+        // Start at the unit itself so the line shrinks as it walks.
+        Vector3 unitPosition = moveBrain.transform.position;
+        unitPosition.z = lineHeight;
+        lineRenderer.SetPosition(0, unitPosition);
+
+        for (int i = 0; i < activeWalkPath.Count; i++)
+        {
+            Vector3 position =
+                gridManager.GridToWorldPosition(activeWalkPath[i]);
+
+            position.z = lineHeight;
+
+            lineRenderer.SetPosition(i + 1, position);
+        }
+
+        lineRenderer.enabled = true;
+
+        return true;
     }
 
 

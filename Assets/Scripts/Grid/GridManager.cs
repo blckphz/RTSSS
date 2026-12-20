@@ -155,6 +155,15 @@ public class GridManager : MonoBehaviour
     [SerializeField] private GridHighlightManager highlightManager;
 
     // =========================================================
+    // TIDE PUSH JUICE
+    // =========================================================
+
+    [Header("Tide Push Juice")]
+    [Tooltip("Hop and splash for units the tide pushes off a flooded tile.")]
+    [SerializeField] private TidePushEffect.Settings tidePushEffect =
+        new TidePushEffect.Settings();
+
+    // =========================================================
     // GIZMOS
     // =========================================================
 
@@ -402,7 +411,8 @@ public class GridManager : MonoBehaviour
         int newHeight = -1,
         int newMinRadius = -1,
         int newMaxRadius = -1,
-        bool destroyInvalidUnits = true)
+        bool destroyInvalidUnits = true,
+        bool pushInvalidUnits = false)
     {
         if (newWidth > 0)
             width = newWidth;
@@ -449,7 +459,8 @@ public class GridManager : MonoBehaviour
         {
             RestorePreviousOccupants(
                 previousOccupants,
-                destroyInvalidUnits
+                destroyInvalidUnits,
+                pushInvalidUnits
             );
         }
 
@@ -525,10 +536,16 @@ public class GridManager : MonoBehaviour
 
     private void RestorePreviousOccupants(
         GameObject[,] previousOccupants,
-        bool destroyInvalidUnits)
+        bool destroyInvalidUnits,
+        bool pushInvalidUnits = false)
     {
         if (previousOccupants == null)
             return;
+
+        // Units that lost their tile. With pushInvalidUnits they are
+        // moved to the closest free tile after everyone else is back.
+        List<GameObject> displacedUnits = new List<GameObject>();
+        List<Vector2Int> displacedFrom = new List<Vector2Int>();
 
         int oldWidth = previousOccupants.GetLength(0);
         int oldHeight = previousOccupants.GetLength(1);
@@ -575,22 +592,185 @@ public class GridManager : MonoBehaviour
                         }
                         else
                         {
-                            if (destroyInvalidUnits)
-                                Destroy(unit);
-                            else
-                                unit.SetActive(false);
+                            RemoveOrDisplaceUnit(
+                                unit,
+                                logicalPos,
+                                destroyInvalidUnits,
+                                pushInvalidUnits,
+                                displacedUnits,
+                                displacedFrom
+                            );
                         }
                     }
                 }
                 else
                 {
-                    if (destroyInvalidUnits)
-                        Destroy(unit);
-                    else
-                        unit.SetActive(false);
+                    RemoveOrDisplaceUnit(
+                        unit,
+                        logicalPos,
+                        destroyInvalidUnits,
+                        pushInvalidUnits,
+                        displacedUnits,
+                        displacedFrom
+                    );
                 }
             }
         }
+
+        PushDisplacedUnits(
+            displacedUnits,
+            displacedFrom,
+            destroyInvalidUnits
+        );
+    }
+
+    // =========================================================
+    // PUSH UNITS OFF REMOVED TILES
+    //
+    // Used when the tide shrinks the board: units (anything with an
+    // AttackUnit) on a tile that is gone are pushed to the closest
+    // free tile instead of being destroyed. Other objects, such as
+    // obstacles, are still removed as before.
+    // =========================================================
+
+    private void RemoveOrDisplaceUnit(
+        GameObject unit,
+        Vector2Int oldPosition,
+        bool destroyInvalidUnits,
+        bool pushInvalidUnits,
+        List<GameObject> displacedUnits,
+        List<Vector2Int> displacedFrom)
+    {
+        if (unit == null)
+            return;
+
+        if (pushInvalidUnits &&
+            unit.GetComponent<AttackUnit>() != null)
+        {
+            if (!displacedUnits.Contains(unit))
+            {
+                displacedUnits.Add(unit);
+                displacedFrom.Add(oldPosition);
+            }
+
+            return;
+        }
+
+        if (destroyInvalidUnits)
+            Destroy(unit);
+        else
+            unit.SetActive(false);
+    }
+
+    private void PushDisplacedUnits(
+        List<GameObject> displacedUnits,
+        List<Vector2Int> displacedFrom,
+        bool destroyInvalidUnits)
+    {
+        if (displacedUnits == null || displacedUnits.Count == 0)
+            return;
+
+        // Biggest units first, so they still find a spot that fits.
+        List<int> order = new List<int>();
+
+        for (int i = 0; i < displacedUnits.Count; i++)
+            order.Add(i);
+
+        order.Sort((a, b) =>
+            GetUnitFootprintSize(displacedUnits[b])
+                .CompareTo(GetUnitFootprintSize(displacedUnits[a])));
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            GameObject unit = displacedUnits[order[i]];
+            Vector2Int origin = displacedFrom[order[i]];
+
+            if (unit == null)
+                continue;
+
+            // Where the unit is drawn before it is pushed.
+            Vector3 fromWorldPosition = unit.transform.position;
+
+            if (TryPushToClosestFreeTile(unit, origin, out Vector2Int to))
+            {
+                AttackUnit attackUnit = unit.GetComponent<AttackUnit>();
+
+                if (attackUnit != null)
+                    attackUnit.SetLogicalGridPosition(to);
+
+                TidePushEffect.Play(
+                    unit,
+                    fromWorldPosition,
+                    tidePushEffect);
+
+                continue;
+            }
+
+            // The board is full: nowhere to go.
+            Debug.LogWarning(
+                $"[GridManager] No free tile to push {unit.name} to.",
+                unit
+            );
+
+            if (destroyInvalidUnits)
+                Destroy(unit);
+            else
+                unit.SetActive(false);
+        }
+    }
+
+    private bool TryPushToClosestFreeTile(
+        GameObject unit,
+        Vector2Int origin,
+        out Vector2Int result)
+    {
+        result = origin;
+
+        int minX = GetMinX();
+        int maxX = GetMaxX();
+        int minY = GetMinY();
+        int maxY = GetMaxY();
+
+        List<Vector2Int> candidates = new List<Vector2Int>();
+
+        for (int x = minX; x <= maxX; x++)
+        {
+            for (int y = minY; y <= maxY; y++)
+            {
+                Vector2Int cell = new Vector2Int(x, y);
+
+                if (IsInsideGrid(cell))
+                    candidates.Add(cell);
+            }
+        }
+
+        // Closest first: straight-line distance, then steps.
+        candidates.Sort((a, b) =>
+        {
+            int distanceA = (a - origin).sqrMagnitude;
+            int distanceB = (b - origin).sqrMagnitude;
+
+            if (distanceA != distanceB)
+                return distanceA.CompareTo(distanceB);
+
+            int stepsA = Mathf.Abs(a.x - origin.x) + Mathf.Abs(a.y - origin.y);
+            int stepsB = Mathf.Abs(b.x - origin.x) + Mathf.Abs(b.y - origin.y);
+
+            return stepsA.CompareTo(stepsB);
+        });
+
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            // PlaceUnit checks the footprint, other units and
+            // obstacles, and only places the unit when it fits.
+            if (PlaceUnit(unit, candidates[i], false))
+            {
+                result = candidates[i];
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // =========================================================

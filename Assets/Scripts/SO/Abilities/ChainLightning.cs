@@ -926,6 +926,20 @@ public class ChainLightning : AbilitySO
     // Clicking a friendly turret charges it instead of selecting it.
     public override bool CanTargetFriendlyUnits => true;
 
+    // The first target only has to be within bounce range, which
+    // CanHit checks, not on the ability's range tiles.
+    public override bool RequiresTargetInRangeTiles => false;
+
+    public override bool TryGetStunInfo(
+        GameObject user,
+        out float chancePercent,
+        out int duration)
+    {
+        chancePercent = GetEffectiveStunPercentage(user);
+        duration = GetStunDuration();
+        return true;
+    }
+
     // Chain Lightning may also target a player turret that has
     // unlocked charging.
     public override bool TryOverrideTargetValidity(

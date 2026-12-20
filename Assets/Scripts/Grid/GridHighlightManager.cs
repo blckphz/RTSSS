@@ -134,8 +134,57 @@ public class GridHighlightManager : MonoBehaviour
 
     private void OnEnable()
     {
+        UnitMoveBrain.OnMovementStarted += HandleAnyUnitMovementStarted;
+        UnitMoveBrain.OnMovementFinished += HandleAnyUnitMovementFinished;
+        combatVisualsHiddenWhileMoving = UnitMoveBrain.IsAnyUnitMoving;
+
         if (refreshGridOnEnable)
             StartCoroutine(RefreshGridDelayed());
+    }
+
+    private void OnDisable()
+    {
+        UnitMoveBrain.OnMovementStarted -= HandleAnyUnitMovementStarted;
+        UnitMoveBrain.OnMovementFinished -= HandleAnyUnitMovementFinished;
+    }
+
+    // ============================================================
+    // HIDE WHILE ANY UNIT MOVES
+    // ============================================================
+    // While any unit (player or enemy) is walking, the grid stops
+    // drawing ability ranges, bomb previews, target outlines and
+    // pulses, drag previews and the movement range. The underlying
+    // state is kept, so everything comes back as it was once the last
+    // unit has finished moving.
+
+    private bool combatVisualsHiddenWhileMoving;
+
+    public bool AreCombatVisualsHiddenWhileMoving()
+    {
+        return combatVisualsHiddenWhileMoving;
+    }
+
+    private void HandleAnyUnitMovementStarted(UnitMoveBrain movingUnit)
+    {
+        if (combatVisualsHiddenWhileMoving)
+            return;
+
+        combatVisualsHiddenWhileMoving = true;
+
+        ClearAllTargetHovers();
+        ClearAllTargetPulse();
+        RefreshAllVisibleCells();
+    }
+
+    private void HandleAnyUnitMovementFinished(UnitMoveBrain movingUnit)
+    {
+        if (!combatVisualsHiddenWhileMoving || UnitMoveBrain.IsAnyUnitMoving)
+            return;
+
+        combatVisualsHiddenWhileMoving = false;
+
+        RefreshAllVisibleCells();
+        RefreshCells(dragPreviewCells);
     }
 
     private IEnumerator RefreshGridDelayed()
@@ -146,6 +195,10 @@ public class GridHighlightManager : MonoBehaviour
 
     private void Update()
     {
+        // Nothing combat-related is drawn while a unit walks.
+        if (combatVisualsHiddenWhileMoving)
+            return;
+
         RefreshAbilityPreview();
         RefreshBombExplosionPreview();
         UpdateTargetPulse();
@@ -309,6 +362,13 @@ public class GridHighlightManager : MonoBehaviour
         if (playerHighlightsDisabled)
             return;
 
+        if (combatVisualsHiddenWhileMoving)
+        {
+            ClearAllTargetHovers();
+            ClearAllTargetPulse();
+            return;
+        }
+
         RefreshCells(movementCells);
         RefreshCells(abilityCells);
         RefreshCells(bombPreviewCells);
@@ -339,6 +399,12 @@ public class GridHighlightManager : MonoBehaviour
             return;
 
         if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
+        {
+            visual.Reset();
+            return;
+        }
+
+        if (combatVisualsHiddenWhileMoving)
         {
             visual.Reset();
             return;
@@ -616,6 +682,9 @@ public class GridHighlightManager : MonoBehaviour
 
     public void RefreshAbilityPreview()
     {
+        if (combatVisualsHiddenWhileMoving)
+            return;
+
         if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
             return;
 
@@ -1195,6 +1264,9 @@ public class GridHighlightManager : MonoBehaviour
     private void RefreshTargetHoverForTile(Vector2Int position)
     {
         if (gridManager == null || !abilityCells.Contains(position))
+            return;
+
+        if (combatVisualsHiddenWhileMoving)
             return;
 
         GameObject unit = gridManager.GetUnitAt(position);

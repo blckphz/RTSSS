@@ -81,11 +81,15 @@ public class HologramManager : MonoBehaviour
     private void OnEnable()
     {
         HoverInfoTrigger.SelectionChanged += OnSelectionChanged;
+        UnitMoveBrain.OnMovementStarted += OnAnyUnitMovementStarted;
+        UnitMoveBrain.OnMovementFinished += OnAnyUnitMovementFinished;
     }
 
     private void OnDisable()
     {
         HoverInfoTrigger.SelectionChanged -= OnSelectionChanged;
+        UnitMoveBrain.OnMovementStarted -= OnAnyUnitMovementStarted;
+        UnitMoveBrain.OnMovementFinished -= OnAnyUnitMovementFinished;
 
         StopEffectsCoroutine();
         ClearSelection();
@@ -93,6 +97,14 @@ public class HologramManager : MonoBehaviour
 
     private void Update()
     {
+        // The tracked unit was destroyed (killed, level cleared).
+        if (isShowing &&
+            (selectedEnemy == null || selectedMoveBrain == null))
+        {
+            ClearSelection();
+            return;
+        }
+
         if (isBoardRotating || !showHologram || hiddenForBomb)
             return;
 
@@ -467,19 +479,21 @@ public class HologramManager : MonoBehaviour
 
         AttackUnit unit = trigger.GetAttackUnit();
 
+        // Deselecting keeps the hologram: the last enemy you inspected
+        // keeps showing where it will move while you move your units.
         if (!selected)
-        {
-            if (unit == selectedEnemy)
-                ClearSelection();
-
             return;
-        }
 
         if (unit == null || unit.IsDead())
-        {
-            ClearSelection();
             return;
-        }
+
+        // Selecting one of your own units (to move it) keeps the
+        // current enemy hologram instead of hiding it. Only units with
+        // a movement prediction (AI-controlled) replace it.
+        UnitMoveBrain newMoveBrain = unit.GetComponent<UnitMoveBrain>();
+
+        if (newMoveBrain == null || !newMoveBrain.CanUseAIMovement())
+            return;
 
         hiddenForBomb = false;
 
@@ -522,6 +536,31 @@ public class HologramManager : MonoBehaviour
         UpdateHologramSprite();
         RefreshHologram();
         StartEffectsCoroutine();
+    }
+
+    // ============================================================
+    // MOVEMENT
+    // ============================================================
+
+    // The tracked enemy walking means its predicted move is happening:
+    // the hologram has done its job.
+    private void OnAnyUnitMovementStarted(UnitMoveBrain movingUnit)
+    {
+        if (movingUnit != null && movingUnit == selectedMoveBrain)
+            ClearSelection();
+    }
+
+    // Another unit moved, so the enemy's predicted tile may have
+    // changed: recalculate it.
+    private void OnAnyUnitMovementFinished(UnitMoveBrain movingUnit)
+    {
+        if (selectedEnemy == null || selectedMoveBrain == null)
+            return;
+
+        if (movingUnit == selectedMoveBrain)
+            return;
+
+        Refresh();
     }
 
     // ============================================================

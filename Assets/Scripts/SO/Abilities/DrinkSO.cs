@@ -17,6 +17,9 @@ public class DrinkSO : AbilitySO
 
     public override bool CanTargetFriendlyUnits => true;
 
+    // You can only drink yourself; CanHit checks that, not range tiles.
+    public override bool RequiresTargetInRangeTiles => false;
+
     // =========================================================
     // USE ON FRIENDLY UNIT
     // =========================================================
@@ -119,11 +122,14 @@ public class DrinkSO : AbilitySO
         Vector3 spawnPosition =
             gridManager.GridToWorldPosition(targetTile) + bottleOffset;
 
-        Instantiate(
+        GameObject bottle = Instantiate(
             bottlePrefab,
             spawnPosition,
             Quaternion.identity
         );
+
+        // Cleared with the board when the level ends.
+        EncounterLeftovers.Register(bottle);
 
         Debug.Log($"[DrinkSO] Bottle spawned at {spawnPosition}");
 

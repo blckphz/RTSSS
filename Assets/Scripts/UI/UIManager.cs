@@ -16,8 +16,14 @@ public class UIManager : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private bool allowPlayerMovement = true;
 
+    // Kept so the scene reference still works. Every other aim preview
+    // in the scene (anything implementing IAbilityAimPreview) is found
+    // automatically.
     [Header("Chain Lightning")]
     [SerializeField] private GridChainHighlight gridChainHighlight;
+
+    private readonly List<IAbilityAimPreview> aimPreviews =
+        new List<IAbilityAimPreview>();
 
     [Header("Debug")]
     [SerializeField] private bool debugTurretHealing = true;
@@ -41,6 +47,42 @@ public class UIManager : MonoBehaviour
 
         if (gridChainHighlight == null)
             gridChainHighlight = FindFirstObjectByType<GridChainHighlight>();
+
+        FindAimPreviews();
+    }
+
+    private void FindAimPreviews()
+    {
+        aimPreviews.Clear();
+
+        if (gridChainHighlight != null)
+            aimPreviews.Add(gridChainHighlight);
+
+        MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(
+            FindObjectsSortMode.None);
+
+        for (int i = 0; i < behaviours.Length; i++)
+        {
+            if (behaviours[i] is IAbilityAimPreview preview &&
+                !aimPreviews.Contains(preview))
+            {
+                aimPreviews.Add(preview);
+            }
+        }
+    }
+
+    private void EndAllAimPreviews()
+    {
+        for (int i = 0; i < aimPreviews.Count; i++)
+        {
+            IAbilityAimPreview preview = aimPreviews[i];
+
+            // Destroyed previews compare equal to null through Unity.
+            if (preview is Object unityObject && unityObject == null)
+                continue;
+
+            preview?.EndPreview();
+        }
     }
 
     private void Update()
@@ -51,7 +93,7 @@ public class UIManager : MonoBehaviour
 
         CheckRightClick();
         CheckMouseClick();
-        UpdateChainLightningPreview();
+        UpdateAimPreviews();
         UpdateAbilityPreview();
     }
 
@@ -110,10 +152,11 @@ public class UIManager : MonoBehaviour
             if (clickedTrigger != null &&
                 IsPlayerControlledUnit(clickedTrigger.gameObject))
             {
-                if (selectedAbility is FrontAttack)
+                if (selectedAbility != null &&
+                    selectedAbility.HealsFriendlyTurrets)
                 {
                     LogTurret(
-                        "Friendly target clicked with FrontAttack. " +
+                        $"Friendly target clicked with {selectedAbility.name}. " +
                         "Attempting turret healing."
                     );
 
@@ -235,7 +278,7 @@ public class UIManager : MonoBehaviour
 
         if (!attackUnit.IsAbilityReady(ability))
         {
-            LogTurret("FrontAttack is not ready.");
+            LogTurret($"{ability.name} is not ready.");
             return false;
         }
 
@@ -338,53 +381,48 @@ public class UIManager : MonoBehaviour
         return hit.collider.GetComponentInParent<HoverInfoTrigger>();
     }
 
-    private void UpdateChainLightningPreview()
+    // Shows the aim preview that belongs to the selected ability (for
+    // example the chain lightning line) and hides all the others.
+    private void UpdateAimPreviews()
     {
-        if (gridChainHighlight == null)
+        if (aimPreviews.Count == 0)
             return;
 
-        if (CurrentSelection == null ||
-            canvasInfoManager == null ||
-            !canvasInfoManager.HasSelectedAbility())
+        AbilitySO ability = null;
+        AttackUnit attackUnit = null;
+
+        if (CurrentSelection != null &&
+            canvasInfoManager != null &&
+            canvasInfoManager.HasSelectedAbility())
         {
-            gridChainHighlight.EndPreview();
-            return;
+            ability = canvasInfoManager.GetSelectedAbility();
+            attackUnit = CurrentSelection.GetAttackUnit();
         }
 
-        AbilitySO ability = canvasInfoManager.GetSelectedAbility();
+        // Aim previews (like the thunder line) hide while any unit walks.
+        bool canPreview =
+            !UnitMoveBrain.IsAnyUnitMoving &&
+            ability != null &&
+            attackUnit != null &&
+            (attackUnit.GetTeam() == Team.Player ||
+             attackUnit.GetTeam() == Team.Ally) &&
+            attackUnit.IsAbilityReady(ability);
 
-        if (ability is not ChainLightning chainLightning)
+        for (int i = 0; i < aimPreviews.Count; i++)
         {
-            gridChainHighlight.EndPreview();
-            return;
+            IAbilityAimPreview preview = aimPreviews[i];
+
+            if (preview == null ||
+                (preview is Object unityObject && unityObject == null))
+            {
+                continue;
+            }
+
+            if (canPreview && preview.CanPreview(ability))
+                preview.BeginPreview(attackUnit.gameObject, ability);
+            else
+                preview.EndPreview();
         }
-
-        AttackUnit attackUnit = CurrentSelection.GetAttackUnit();
-
-        if (attackUnit == null)
-        {
-            gridChainHighlight.EndPreview();
-            return;
-        }
-
-        Team team = attackUnit.GetTeam();
-
-        if (team != Team.Player && team != Team.Ally)
-        {
-            gridChainHighlight.EndPreview();
-            return;
-        }
-
-        if (!attackUnit.IsAbilityReady(chainLightning))
-        {
-            gridChainHighlight.EndPreview();
-            return;
-        }
-
-        gridChainHighlight.BeginPreview(
-            attackUnit.gameObject,
-            chainLightning
-        );
     }
 
     private void UpdateAbilityPreview()
@@ -439,8 +477,7 @@ public class UIManager : MonoBehaviour
 
     private void ClearSelectedAbility(bool returnCameraToUnit = true)
     {
-        if (gridChainHighlight != null)
-            gridChainHighlight.EndPreview();
+        EndAllAimPreviews();
 
         if (canvasInfoManager != null)
             canvasInfoManager.ClearSelectedAbility();
@@ -488,25 +525,25 @@ public class UIManager : MonoBehaviour
         if (gridManager == null)
             return false;
 
-        if (ability is BearTrapAttack)
+        if (ability.TileTargeting == AbilitySO.ClickTileTargeting.AlwaysTile)
         {
-            Vector2Int bearTrapTile =
+            Vector2Int clickedTile =
                 ScreenToGridPosition(mousePosition, gridManager);
 
-            if (!gridManager.IsInsideGrid(bearTrapTile))
+            if (!gridManager.IsInsideGrid(clickedTile))
                 return false;
 
-            List<Vector2Int> bearTrapRange =
+            List<Vector2Int> tileRange =
                 ability.GetRangeTiles(gridManager, selectedObject);
 
-            if (bearTrapRange == null ||
-                !bearTrapRange.Contains(bearTrapTile))
+            if (tileRange == null ||
+                !tileRange.Contains(clickedTile))
                 return false;
 
-            return UseBearTrapAbility(
+            return UseCheckedTileAbility(
                 attackUnit,
                 ability,
-                bearTrapTile
+                clickedTile
             );
         }
 
@@ -533,7 +570,7 @@ public class UIManager : MonoBehaviour
                 return false;
             }
 
-            if (ability is not ChainLightning && ability is not DrinkSO)
+            if (ability.RequiresTargetInRangeTiles)
             {
                 List<Vector2Int> rangeTiles =
                     ability.GetRangeTiles(gridManager, selectedObject);
@@ -577,9 +614,9 @@ public class UIManager : MonoBehaviour
             !abilityTiles.Contains(targetTileFromMouse))
             return false;
 
-        if (ability is BombAttack)
+        if (ability.TileTargeting == AbilitySO.ClickTileTargeting.EmptyTileOnly)
         {
-            return UseBombAbility(
+            return UseTileAbility(
                 attackUnit,
                 ability,
                 targetTileFromMouse
@@ -640,7 +677,8 @@ public class UIManager : MonoBehaviour
         return false;
     }
 
-    private bool UseBombAbility(
+    // Fires a tile ability on the tile (bombs).
+    private bool UseTileAbility(
         AttackUnit attackUnit,
         AbilitySO ability,
         Vector2Int targetTile)
@@ -654,7 +692,9 @@ public class UIManager : MonoBehaviour
         return true;
     }
 
-    private bool UseBearTrapAbility(
+    // Fires a tile ability after its CanHitTile accepts the tile
+    // (bear traps).
+    private bool UseCheckedTileAbility(
         AttackUnit attackUnit,
         AbilitySO ability,
         Vector2Int targetTile)
@@ -847,8 +887,7 @@ public class UIManager : MonoBehaviour
 
         if (Instance != null)
         {
-            if (Instance.gridChainHighlight != null)
-                Instance.gridChainHighlight.EndPreview();
+            Instance.EndAllAimPreviews();
 
             if (Instance.canvasInfoManager != null)
                 Instance.canvasInfoManager.ClearInfo();

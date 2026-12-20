@@ -206,6 +206,10 @@ public class BombAttack : AbilitySO
         }
     }
 
+    // Clicking an empty tile in range throws the bomb there.
+    public override ClickTileTargeting TileTargeting =>
+        ClickTileTargeting.EmptyTileOnly;
+
     // ============================================================
     // USE ON OBJECT
     // ============================================================

@@ -1,4 +1,5 @@
 
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Unity.Cinemachine;
@@ -35,8 +36,17 @@ public class cameraMoveScript : MonoBehaviour
     [Tooltip("Minimum interval between free-camera movement logs.")]
     [SerializeField] private float movementLogInterval = 0.5f;
 
+    [Header("Map Zoom")]
+    [Tooltip("Seconds to zoom back out to the map view after a level.")]
+    [SerializeField, Min(0f)] private float mapZoomReturnDuration = 0.8f;
+
     private bool freeMode = true;
     private float nextMovementLogTime;
+
+    // Zoom when the scene first showed the map.
+    private float mapZoom;
+    private bool hasMapZoom;
+    private Coroutine mapZoomRoutine;
 
     private void Awake()
     {
@@ -59,7 +69,69 @@ public class cameraMoveScript : MonoBehaviour
                 this
             );
         }
-      
+
+    }
+
+    private void Start()
+    {
+        SaveMapZoom();
+    }
+
+    // Remembers the current zoom as the map view. Called once when the
+    // scene starts, while the whole map is in view.
+    public void SaveMapZoom()
+    {
+        if (cinemachineCamera == null)
+            return;
+
+        mapZoom = cinemachineCamera.Lens.OrthographicSize;
+        hasMapZoom = true;
+    }
+
+    // Smoothly zooms back to the zoom saved for the map view.
+    public void ReturnToMapZoom()
+    {
+        if (!hasMapZoom || cinemachineCamera == null)
+            return;
+
+        if (mapZoomRoutine != null)
+            StopCoroutine(mapZoomRoutine);
+
+        if (mapZoomReturnDuration <= 0f || !isActiveAndEnabled)
+        {
+            cinemachineCamera.Lens.OrthographicSize = mapZoom;
+            mapZoomRoutine = null;
+            return;
+        }
+
+        mapZoomRoutine = StartCoroutine(ZoomToMapRoutine());
+    }
+
+    private IEnumerator ZoomToMapRoutine()
+    {
+        float startZoom = cinemachineCamera.Lens.OrthographicSize;
+        float elapsed = 0f;
+
+        while (elapsed < mapZoomReturnDuration)
+        {
+            if (cinemachineCamera == null)
+                yield break;
+
+            elapsed += Time.unscaledDeltaTime;
+
+            float t = Mathf.Clamp01(elapsed / mapZoomReturnDuration);
+            t = t * t * (3f - 2f * t);
+
+            cinemachineCamera.Lens.OrthographicSize =
+                Mathf.Lerp(startZoom, mapZoom, t);
+
+            yield return null;
+        }
+
+        if (cinemachineCamera != null)
+            cinemachineCamera.Lens.OrthographicSize = mapZoom;
+
+        mapZoomRoutine = null;
     }
 
     private void Update()
@@ -180,6 +252,13 @@ public class cameraMoveScript : MonoBehaviour
 
         if (Mathf.Abs(scroll.y) < 0.01f)
             return;
+
+        // The player scrolling takes over from the map zoom-out.
+        if (mapZoomRoutine != null)
+        {
+            StopCoroutine(mapZoomRoutine);
+            mapZoomRoutine = null;
+        }
 
         float oldSize =
             cinemachineCamera.Lens.OrthographicSize;

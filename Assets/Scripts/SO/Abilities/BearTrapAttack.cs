@@ -33,6 +33,10 @@ public class BearTrapAttack : AbilitySO
         return destroyAfterTrigger;
     }
 
+    // Every click places the trap on the clicked tile.
+    public override ClickTileTargeting TileTargeting =>
+        ClickTileTargeting.AlwaysTile;
+
 
     // ============================================================
     // CAN HIT TILE

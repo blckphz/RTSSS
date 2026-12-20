@@ -46,6 +46,15 @@ public class CardUI :
     private int dragPreviewAbilityIndex;
     private float abilityPreviewTimer;
 
+    // What the grid preview currently shows, so dragging inside the
+    // same tile does not recompute and redraw the whole range on
+    // every mouse move.
+    private AbilitySO shownPreviewAbility;
+    private Vector2Int shownPreviewTile;
+    private bool hasShownPreview;
+
+    private AttackUnit ghostAttackUnit;
+
     private Vector2 originalAnchoredPosition;
     private Transform originalParent;
     private Vector3 originalScale;
@@ -451,8 +460,15 @@ public class CardUI :
             return;
         }
 
-        AttackUnit ghostAttackUnit =
-            ghostObject.GetComponent<AttackUnit>();
+        if (hasShownPreview &&
+            shownPreviewAbility == dragPreviewAbility &&
+            shownPreviewTile == currentGridPosition)
+        {
+            return;
+        }
+
+        if (ghostAttackUnit == null)
+            ghostAttackUnit = ghostObject.GetComponent<AttackUnit>();
 
         if (ghostAttackUnit != null)
             ghostAttackUnit.SetLogicalGridPosition(currentGridPosition);
@@ -462,11 +478,18 @@ public class CardUI :
             ghostObject,
             currentGridPosition
         );
+
+        shownPreviewAbility = dragPreviewAbility;
+        shownPreviewTile = currentGridPosition;
+        hasShownPreview = true;
     }
 
     private void ClearDragPreview()
     {
         abilityPreviewTimer = 0f;
+
+        hasShownPreview = false;
+        shownPreviewAbility = null;
 
         if (highlightManager != null)
             highlightManager.ClearDragAbilityPreview();
@@ -911,6 +934,7 @@ public class CardUI :
         Destroy(ghostObject);
 
         ghostObject = null;
+        ghostAttackUnit = null;
     }
 
     // =====================================================

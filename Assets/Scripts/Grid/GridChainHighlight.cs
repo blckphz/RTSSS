@@ -1,376 +1,180 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class GridChainHighlight : MonoBehaviour
+// Chain lightning aiming line, ported from the RTSSS-NewMain copy of
+// the game. The line itself is straight; the ElectricLightning shader
+// draws the jagged, forking bolt on it, one bolt per link of the chain.
+public class GridChainHighlight : MonoBehaviour, IAbilityAimPreview
 {
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     [Header("References")]
+    [SerializeField] private Camera mainCamera;
+    [SerializeField] private LineRenderer lineRenderer;
+    [SerializeField] private string abilitySpawnPointName = "AbilitySpawnPoint";
 
-    [SerializeField]
-    private Camera mainCamera;
-
-    [SerializeField]
-    private LineRenderer lineRenderer;
-
-    [SerializeField]
-    private string abilitySpawnPointName = "AbilitySpawnPoint";
-
-
-    // ============================================================
-    // VISUAL
-    // ============================================================
-
+    // New field names on purpose: the scene still stores this project's
+    // old Line Height / Line Width (1 and 1), and these defaults are the
+    // values the other copy of the game uses.
     [Header("Visual")]
+    [SerializeField] private float thunderLineHeight = 0.8f;
+    [SerializeField] private float thunderLineWidth = 0.72f;
+    [SerializeField] private bool enableDebugLogs;
 
-    [SerializeField]
-    private float lineHeight = 0.15f;
-
-    [SerializeField]
-    private float lineWidth = 0.08f;
-
-
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    [Header("Debug")]
-
-    [SerializeField]
-    private bool enableDebugLogs = false;
-
-
-    // ============================================================
-    // STATE
-    // ============================================================
-
+    private readonly List<GameObject> chain = new List<GameObject>(8);
     private GameObject user;
     private ChainLightning chainLightning;
-
     private GridManager gridManager;
-
     private Transform abilitySpawnPoint;
-
-
-    // ============================================================
-    // UNITY
-    // ============================================================
+    private AttackUnit lastTarget;
+    private float refreshAfter;
 
     private void Awake()
     {
+        if (lineRenderer == null)
+            lineRenderer = GetComponent<LineRenderer>();
+        if (lineRenderer == null)
+            return;
+
+        lineRenderer.widthMultiplier = 1f;
+        lineRenderer.startWidth = thunderLineWidth;
+        lineRenderer.endWidth = thunderLineWidth;
+        lineRenderer.useWorldSpace = true;
+        // A whole UV interval per link pins the shader to every hit point.
+        lineRenderer.textureMode = LineTextureMode.RepeatPerSegment;
+        Hide();
+    }
+
+    // IAbilityAimPreview: this preview is for chain lightning.
+    public bool CanPreview(AbilitySO ability) => ability is ChainLightning;
+
+    void IAbilityAimPreview.BeginPreview(GameObject source, AbilitySO ability)
+    {
+        if (ability is ChainLightning chainLightningAbility)
+            BeginPreview(source, chainLightningAbility);
+        else
+            EndPreview();
+    }
+
+    public void BeginPreview(GameObject source, ChainLightning ability)
+    {
+        if (user == source && chainLightning == ability)
+            return;
+
+        user = source;
+        chainLightning = ability;
+        lastTarget = null;
+        if (gridManager == null)
+            gridManager = FindAnyObjectByType<GridManager>();
         if (mainCamera == null)
             mainCamera = Camera.main;
 
-        if (lineRenderer == null)
-            lineRenderer = GetComponent<LineRenderer>();
-
-        if (lineRenderer != null)
-        {
-            lineRenderer.positionCount = 0;
-            lineRenderer.startWidth = lineWidth;
-            lineRenderer.endWidth = lineWidth;
-            lineRenderer.useWorldSpace = true;
-            lineRenderer.enabled = false;
-        }
-
-        RefreshGridManager();
-    }
-
-    private void Update()
-    {
-        UpdatePreview();
-    }
-
-
-    // ============================================================
-    // BEGIN
-    // ============================================================
-
-    public void BeginPreview(
-        GameObject user,
-        ChainLightning ability)
-    {
-        this.user = user;
-        this.chainLightning = ability;
-
-        RefreshGridManager();
-        FindAbilitySpawnPoint();
-
-        UpdatePreview();
-
-        DebugLog("Preview started.");
-    }
-
-
-    // ============================================================
-    // GRID MANAGER
-    // ============================================================
-
-    private void RefreshGridManager()
-    {
-        if (gridManager == null)
-            gridManager = FindFirstObjectByType<GridManager>();
-    }
-
-
-    // ============================================================
-    // SPAWN POINT
-    // ============================================================
-
-    private void FindAbilitySpawnPoint()
-    {
-        abilitySpawnPoint = null;
-
+        abilitySpawnPoint = user != null ? user.transform : null;
         if (user == null)
             return;
 
-        Transform[] children =
-            user.GetComponentsInChildren<Transform>(true);
-
-        for (int i = 0; i < children.Length; i++)
+        foreach (var child in user.GetComponentsInChildren<Transform>(true))
         {
-            Transform child = children[i];
-
-            if (child == null)
+            if (child.name != abilitySpawnPointName)
                 continue;
 
-            if (child.name == abilitySpawnPointName)
-            {
-                abilitySpawnPoint = child;
-                return;
-            }
+            abilitySpawnPoint = child;
+            break;
         }
     }
-
-
-    // ============================================================
-    // END
-    // ============================================================
 
     public void EndPreview()
     {
+        if (chainLightning == null && lastTarget == null)
+            return;
+
         user = null;
         chainLightning = null;
         abilitySpawnPoint = null;
-
         Hide();
-
-        DebugLog("Preview ended.");
     }
 
+    private void OnDisable() => EndPreview();
 
-    // ============================================================
-    // UPDATE PREVIEW
-    // ============================================================
-
-    private void UpdatePreview()
+    private void LateUpdate()
     {
-        if (user == null || chainLightning == null)
-        {
-            Hide();
+        if (chainLightning == null || lineRenderer == null)
             return;
-        }
 
-        if (abilitySpawnPoint == null)
-            FindAbilitySpawnPoint();
-
+        if (gridManager == null)
+            gridManager = FindAnyObjectByType<GridManager>();
         if (mainCamera == null)
             mainCamera = Camera.main;
 
-        RefreshGridManager();
-
-        if (mainCamera == null || gridManager == null)
+        if (user == null || mainCamera == null || gridManager == null ||
+            Mouse.current == null || EscManager.isPaused ||
+            (BoardViewController.Instance != null && BoardViewController.Instance.IsRotating()))
         {
             Hide();
             return;
         }
 
-        if (Mouse.current == null)
+        Ray ray = mainCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        var hit = Physics2D.GetRayIntersection(ray);
+        var trigger = hit.collider != null ? hit.collider.GetComponentInParent<HoverInfoTrigger>() : null;
+        var target = trigger != null ? trigger.GetAttackUnit() : null;
+        if (target == null || target.gameObject == user || target.IsDead())
         {
             Hide();
             return;
         }
 
-        Vector2 mousePosition =
-            Mouse.current.position.ReadValue();
-
-        Ray ray = mainCamera.ScreenPointToRay(mousePosition);
-
-        RaycastHit2D hit =
-            Physics2D.GetRayIntersection(ray, Mathf.Infinity);
-
-        if (hit.collider == null)
+        // Re-evaluate on a new target, and a few times a second to catch
+        // units moving, statuses and upgrades.
+        if (lastTarget != target || Time.time >= refreshAfter)
         {
-            Hide();
-            return;
+            lastTarget = target;
+            refreshAfter = Time.time + 0.25f;
+
+            chain.Clear();
+
+            if (chainLightning.IsInitialTargetInRange(user, target.gameObject))
+            {
+                List<GameObject> preview = chainLightning.GetChainPreview(
+                    user,
+                    target.gameObject,
+                    gridManager);
+
+                if (preview != null)
+                    chain.AddRange(preview);
+            }
+
+            if (enableDebugLogs)
+                Debug.Log($"[GridChainHighlight] {target.name} links {chain.Count}", this);
+
+            lineRenderer.positionCount = chain.Count > 0 ? chain.Count + 1 : 0;
+            lineRenderer.enabled = chain.Count > 0;
         }
 
-        HoverInfoTrigger trigger =
-            hit.collider.GetComponentInParent<HoverInfoTrigger>();
-
-        if (trigger == null)
-        {
-            Hide();
-            return;
-        }
-
-        AttackUnit targetUnit = trigger.GetAttackUnit();
-
-        if (targetUnit == null)
-        {
-            Hide();
-            return;
-        }
-
-        GameObject target = targetUnit.gameObject;
-
-        if (target == null || target == user)
-        {
-            Hide();
-            return;
-        }
-
-        AttackUnit userUnit = user.GetComponent<AttackUnit>();
-
-        if (userUnit == null)
-        {
-            Hide();
-            return;
-        }
-
-        if (targetUnit.GetTeam() == userUnit.GetTeam())
-        {
-            Hide();
-            return;
-        }
-
-        if (targetUnit.IsDead())
-        {
-            Hide();
-            return;
-        }
-
-        // ========================================================
-        // INITIAL TARGET RANGE VALIDATION
-        // ========================================================
-
-        if (!chainLightning.IsInitialTargetInRange(user, target))
-        {
-            DebugLog("Target outside bounce range.");
-            Hide();
-            return;
-        }
-
-        // ========================================================
-        // CALCULATE CHAIN
-        // ========================================================
-
-        List<GameObject> chain =
-            chainLightning.GetChainPreview(
-                user,
-                target,
-                gridManager
-            );
-
-        if (chain == null || chain.Count == 0)
-        {
-            Hide();
-            return;
-        }
-
-        DrawChain(chain);
-    }
-
-
-    // ============================================================
-    // DRAW
-    // ============================================================
-
-    private void DrawChain(List<GameObject> chain)
-    {
-        if (lineRenderer == null)
+        if (chain.Count == 0)
             return;
 
-        if (user == null || chain == null || chain.Count == 0)
-        {
-            Hide();
-            return;
-        }
-
-        if (abilitySpawnPoint == null)
-            FindAbilitySpawnPoint();
-
-        if (abilitySpawnPoint == null)
-        {
-            Hide();
-            return;
-        }
-
-        lineRenderer.positionCount = chain.Count + 1;
-
-        Vector3 spawnPosition = abilitySpawnPoint.position;
-        spawnPosition.y += lineHeight;
-
-        lineRenderer.SetPosition(0, spawnPosition);
-
-        int validPointCount = 1;
-
+        var start = abilitySpawnPoint != null ? abilitySpawnPoint : user.transform;
+        var offset = Vector3.up * thunderLineHeight;
+        lineRenderer.SetPosition(0, start.position + offset);
         for (int i = 0; i < chain.Count; i++)
         {
-            GameObject target = chain[i];
-
-            if (target == null)
-                continue;
-
-            Vector3 position = target.transform.position;
-            position.y += lineHeight;
-
-            lineRenderer.SetPosition(
-                validPointCount,
-                position
-            );
-
-            validPointCount++;
+            if (chain[i] == null || !chain[i].activeInHierarchy)
+            {
+                Hide();
+                return;
+            }
+            lineRenderer.SetPosition(i + 1, chain[i].transform.position + offset);
         }
-
-        if (validPointCount <= 1)
-        {
-            Hide();
-            return;
-        }
-
-        lineRenderer.positionCount = validPointCount;
-        lineRenderer.enabled = true;
     }
-
-
-    // ============================================================
-    // HIDE
-    // ============================================================
 
     private void Hide()
     {
-        if (lineRenderer == null)
+        lastTarget = null;
+        chain.Clear();
+        if (lineRenderer == null || (!lineRenderer.enabled && lineRenderer.positionCount == 0))
             return;
 
         lineRenderer.positionCount = 0;
         lineRenderer.enabled = false;
-    }
-
-
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    private void DebugLog(string message)
-    {
-        if (!enableDebugLogs)
-            return;
-
-        Debug.Log("[GridChainHighlight] " + message);
     }
 }

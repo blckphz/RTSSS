@@ -174,6 +174,13 @@ public class VictoryManager : MonoBehaviour
             );
         }
 
+        // The level is over: clear leftover units and obstacles.
+        EncounterManager encounterManager =
+            FindFirstObjectByType<EncounterManager>();
+
+        if (encounterManager != null)
+            encounterManager.ClearBoardAfterVictory();
+
         // Make sure the map is visible before displaying upgrades.
         if (levelMapManager == null)
             levelMapManager = FindFirstObjectByType<LevelMapManager>();

@@ -312,7 +312,8 @@ public class EncounterManager : MonoBehaviour
             height,
             currentEncounter.minRadius,
             currentEncounter.maxRadius,
-            true
+            true,
+            true // push units off flooded tiles instead of destroying them
         );
 
         RefreshGridHighlights();
@@ -819,6 +820,16 @@ public class EncounterManager : MonoBehaviour
     // CLEANUP
     // ========================================================
 
+    // Removes every unit and obstacle left on the board after a
+    // level is won, so the map isn't shown over the old fight.
+    public void ClearBoardAfterVictory()
+    {
+        if (encounterRunning)
+            return;
+
+        ClearPreviousEncounter();
+    }
+
     private void ClearPreviousEncounter()
     {
         AttackUnit[] units = FindObjectsByType<AttackUnit>(
@@ -839,6 +850,9 @@ public class EncounterManager : MonoBehaviour
         // Obstacles and bushes of the last encounter.
         if (encounterSpawner != null)
             encounterSpawner.ClearSpawnedProps();
+
+        // Bear traps, drink bottles and other things abilities left.
+        EncounterLeftovers.DestroyAll(gridManager);
 
         if (gridManager != null)
             gridManager.CleanupDeadUnits();

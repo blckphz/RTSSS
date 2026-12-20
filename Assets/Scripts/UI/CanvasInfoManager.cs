@@ -1845,15 +1845,18 @@ private void AppendPassiveNames(AttackUnit unit)
         int stunDuration = 1;
         float critDamageBonus = 0f;
 
-        if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase) &&
-            ability is ChainLightning chainLightning)
+        if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase))
         {
             AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
 
-            stunChance = chainLightning.GetEffectiveStunPercentage(
-                unit != null ? unit.gameObject : null);
-
-            stunDuration = chainLightning.GetStunDuration();
+            if (ability.TryGetStunInfo(
+                    unit != null ? unit.gameObject : null,
+                    out float chance,
+                    out int duration))
+            {
+                stunChance = chance;
+                stunDuration = duration;
+            }
         }
 
         if (statusId.Equals("crit", StringComparison.OrdinalIgnoreCase))

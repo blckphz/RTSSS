@@ -22,6 +22,14 @@ public class trapbehav : MonoBehaviour
     private void Awake()
     {
         SetupTriggerCollider();
+
+        // Cleared with the board when the level ends.
+        EncounterLeftovers.Register(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        EncounterLeftovers.Unregister(gameObject);
     }
 
 

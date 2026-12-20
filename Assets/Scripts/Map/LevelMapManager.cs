@@ -1478,6 +1478,13 @@ public class LevelMapManager : MonoBehaviour
     {
         ShowMap();
 
+        // The level may have left the camera zoomed in; go back to
+        // the zoom the map had when the scene first opened.
+        cameraMoveScript mapCamera = FindFirstObjectByType<cameraMoveScript>();
+
+        if (mapCamera != null)
+            mapCamera.ReturnToMapZoom();
+
         if (!pendingUpgradeReward)
             return;
 
