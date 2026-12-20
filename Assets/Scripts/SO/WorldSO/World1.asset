@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed2e930f9e4fc684e916a94e18497c62, type: 3}
+  m_Name: World1
+  m_EditorClassIdentifier: Assembly-CSharp::WorldSO
+  worldId: world1
+  worldName: Outskirts
+  description: 
+  worldIcon: {fileID: 0}
+  worldBackground: {fileID: 0}
+  startEncounter: {fileID: 11400000, guid: ca6ccdd4a43fcc24580381e073601757, type: 2}
+  normalEncounters:
+  - {fileID: 11400000, guid: cde556c52b245814d95d6a17b1e8ed42, type: 2}
+  - {fileID: 11400000, guid: 84a22564f6cdd2a4d835ba2987ba9b86, type: 2}
+  - {fileID: 11400000, guid: a4c9c20bf4fdb394faed0030b13436e6, type: 2}
+  - {fileID: 11400000, guid: ca6ccdd4a43fcc24580381e073601757, type: 2}
+  eliteEncounters: []
+  bossEncounter: {fileID: 11400000, guid: 2e4b5488ead43db4f8f219b1a85b6ed5, type: 2}
+  allowEncounterRepeats: 1
+  easyRows: 2
+  mediumRows: 3
+  hardRows: 2
+  rows: 5
+  minNodesPerRow: 2
+  maxNodesPerRow: 3
+  maxRandomOffset: 45.9
+  spawnHeightOffset: 27.8
+  minNodeDistance: 14.6
+  maxPositionAttempts: 30
+  horizontalSpacing: 130
+  verticalSpacing: 300
+  spawnWidthOffset: 105.2
+  lineWidth: 2
+  lineEndPadding: 3
+  centerLine: 1
+  defaultNodeIcon: {fileID: 0}
+  bossIconScale: 1.2
+  iconSortingLayerName: Default
+  lockedIconSortingOrder: 1
+  unlockedIconSortingOrder: 2
+  completedIconSortingOrder: 1
+  hideMapDuringEncounter: 1

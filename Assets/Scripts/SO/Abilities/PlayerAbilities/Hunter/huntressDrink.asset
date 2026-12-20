@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0217dfbdff3c024eb760596e6ea200a, type: 3}
+  m_Name: huntressDrink
+  m_EditorClassIdentifier: Assembly-CSharp::DrinkSO
+  abilityName: Drink
+  abilityIcon: {fileID: 0}
+  description: 
+  damageType: 2
+  attackType: 1
+  launchSFX: {fileID: 0}
+  hitEffectPrefab: {fileID: 0}
+  hitEffectOffset: {x: 0, y: 0, z: 0}
+  abilitySlot: 0
+  timeRestriction: 0
+  NeedEnemy: 0
+  damage: 0
+  cooldown: 1
+  criticalChance: 0
+  criticalDamageBonus: 100
+  canAttackWithThisAfterMove: 0
+  usesPerTurn: 1
+  useDuration: 0.25
+  enableScreenShake: 1
+  screenShakeIntensity: 1.5
+  screenShakeDuration: 0.15
+  targetType: 3
+  groundtype: 0
+  range: 1
+  minDistance: 0
+  rangeShape: 0
+  drinkEffect: {fileID: 11400000, guid: bcf66642c3e536d408908167889f5223, type: 2}
+  effectDuration: 2
+  bottlePrefab: {fileID: 6604974210069931893, guid: bff6f61c7a8e4b642bdf5fe9a59a2d0d, type: 3}
+  bottleOffset: {x: 0, y: 0, z: 0}

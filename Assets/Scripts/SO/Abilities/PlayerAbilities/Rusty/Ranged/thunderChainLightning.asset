@@ -38,7 +38,7 @@ MonoBehaviour:
   range: 5
   minDistance: 0
   rangeShape: 0
-  maxJumps: 3
+  maxJumps: 2
   jumpDelay: 0
   maxJumpDistance: 4
   stunPercentage: 30

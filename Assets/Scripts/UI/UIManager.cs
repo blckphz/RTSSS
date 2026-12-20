@@ -533,7 +533,7 @@ public class UIManager : MonoBehaviour
                 return false;
             }
 
-            if (ability is not ChainLightning)
+            if (ability is not ChainLightning && ability is not DrinkSO)
             {
                 List<Vector2Int> rangeTiles =
                     ability.GetRangeTiles(gridManager, selectedObject);

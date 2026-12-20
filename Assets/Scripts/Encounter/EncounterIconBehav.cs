@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -308,6 +307,9 @@ public class IconBehav :
             return;
         }
 
+        // Hide the world name when entering an encounter.
+        mapManager.SetWorldNameVisible(false);
+
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayLevelEnter();
 
@@ -442,7 +444,6 @@ public class IconBehav :
 
         if (levelDesc == null)
         {
-
             return;
         }
 

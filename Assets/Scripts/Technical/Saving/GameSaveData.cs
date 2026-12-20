@@ -1,16 +1,20 @@
+
 using System;
 using System.Collections.Generic;
 
 [Serializable]
 public class GameSaveData
 {
-    // Version 2 added playerHealth.
-    public const int CurrentSaveVersion = 2;
+    // Version 3 added worldId.
+    public const int CurrentSaveVersion = 3;
 
     // Saves written before playerHealth existed have no value for it.
     public const int UnknownHealth = -1;
 
     public int saveVersion = CurrentSaveVersion;
+
+    // Identifies which WorldSO this save belongs to.
+    public string worldId;
 
     public string selectedSquadId;
 
