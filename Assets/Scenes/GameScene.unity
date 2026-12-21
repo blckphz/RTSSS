@@ -161849,7 +161849,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 12.272727
+  orthographic size: 3.6363637
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -165552,6 +165552,63 @@ MonoBehaviour:
   typewriterCharacterVolume: 0.35
   randomizeTypewriterPitch: 1
   typewriterPitchVariation: 0.12
+--- !u!1001 &1026735939
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 794.8204
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 522.3454
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -90
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2421486370811286353, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5361881056744452216, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
+      propertyPath: m_Name
+      value: Clouds
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3248c89ddc425a84db646d5875010c1a, type: 3}
 --- !u!1 &1042608042
 GameObject:
   m_ObjectHideFlags: 0
@@ -300838,3 +300895,4 @@ SceneRoots:
   - {fileID: 1656699714}
   - {fileID: 4525884646747413901}
   - {fileID: 7300400100000000002}
+  - {fileID: 1026735939}
