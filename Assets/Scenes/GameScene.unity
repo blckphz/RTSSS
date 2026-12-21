@@ -120567,7 +120567,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -140406,7 +140405,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -140482,7 +140480,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -162686,7 +162683,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -164453,7 +164449,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -164736,7 +164731,6 @@ MonoBehaviour:
   cardPlacementParticlePrefab: {fileID: 6532449447772551385, guid: 04fd5a6d8bdbd5d47b48e515d7199275, type: 3}
   cardPlacementParticleOffset: {x: 0, y: 0, z: 0}
   testCharacter: {fileID: 0}
-  spawnCardAction: {fileID: -2262610305529611961, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   rippleDistance: 25
   rippleDuration: 0.2
   rippleDelay: 0.24
@@ -164863,8 +164857,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f72a001108243c429325917e04b5e55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LEVELMAPMANAGER
-  world1: {fileID: 0}
-  world2: {fileID: 0}
+  world1: {fileID: 11400000, guid: 3183fd5f0d8a62448b65a4bb01f2f094, type: 2}
+  world2: {fileID: 11400000, guid: 3183fd5f0d8a62448b65a4bb01f2f094, type: 2}
   currentWorld: {fileID: 11400000, guid: 3183fd5f0d8a62448b65a4bb01f2f094, type: 2}
   worldNameText: {fileID: 2345595482431000643}
   routeNotesTitle: {fileID: 7355276000296872005}
@@ -231002,7 +230996,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -231180,7 +231173,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -261644,7 +261636,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 1
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -262973,7 +262964,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -263394,7 +263384,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -263807,7 +263796,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -264295,7 +264283,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
@@ -298029,7 +298016,6 @@ MonoBehaviour:
   mapManager: {fileID: 819778747}
   isUnlocked: 0
   isCompleted: 0
-  tooltipManager: {fileID: 0}
   lockedVisual: {fileID: 0}
   unlockedVisual: {fileID: 0}
   completedVisual: {fileID: 0}
