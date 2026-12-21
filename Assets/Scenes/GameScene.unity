@@ -140576,7 +140576,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 
+  m_text: 123131
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
   m_sharedMaterial: {fileID: -1167126454935301970, guid: ef887ff1185900445b7a147ad9eb8031, type: 2}
@@ -140996,8 +140996,13 @@ MonoBehaviour:
   bottomBar: {fileID: 1066572817}
   enemyTurnText: Enemy Turn
   playerTurnText: PLAYER TURN
+  victoryText: VICTORY
   playerTurnColor: {r: 1, g: 1, b: 1, a: 1}
   enemyTurnColor: {r: 1, g: 0, b: 0, a: 1}
+  victoryColor: {r: 1, g: 0.84, b: 0.35, a: 1}
+  victoryVisibleDuration: 1.1
+  victoryClip: {fileID: 8300000, guid: 11204586436c4512876efa16ca75b1ca, type: 3}
+  victoryVolume: 0.9
   roundAudioSource: {fileID: 345656233}
   enemyRoundStartClip: {fileID: 8300000, guid: 413394adce5da614884c08bfde2cf002, type: 3}
   enemyRoundStartVolume: 0.8
@@ -141037,11 +141042,6 @@ MonoBehaviour:
   barMoveDistance: 120
   barMoveDuration: 0.25
   barOvershootAmount: 0.08
-  victoryText: VICTORY
-  victoryColor: {r: 1, g: 0.84, b: 0.35, a: 1}
-  victoryVisibleDuration: 1.1
-  victoryClip: {fileID: 8300000, guid: 11204586436c4512876efa16ca75b1ca, type: 3}
-  victoryVolume: 0.9
 --- !u!82 &345656233
 AudioSource:
   m_ObjectHideFlags: 0
@@ -141157,6 +141157,9 @@ MonoBehaviour:
   lineRendererManagerObject: {fileID: 1539745032}
   lineOffset: {x: 0, y: 0, z: 0}
   showHologram: 1
+  onlyDuringPlayerTurn: 0
+  hideWhenAbilitySelected: 1
+  refreshInterval: 0.2
   pulseHologram: 1
   pulseSpeed: 1
   pulseAmount: 0.08
@@ -142476,6 +142479,9 @@ MonoBehaviour:
   victoryCanvas: {fileID: 1560622092}
   continueButton: {fileID: 16959554}
   maxTransitionWait: 15
+  autoReturnToMap: 1
+  autoReturnDelay: 0.15
+  turnBanner: {fileID: 0}
 --- !u!1 &467808212
 GameObject:
   m_ObjectHideFlags: 0
@@ -161854,7 +161860,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 3.6363637
+  orthographic size: 12.272727
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -165549,6 +165555,10 @@ MonoBehaviour:
   mapNodeHoverVolume: 1
   levelEnterClip: {fileID: 8300000, guid: d2b11c5c615a2b44abaeb5d2cd9c4e4b, type: 3}
   levelEnterVolume: 1
+  transitionWooshClip: {fileID: 8300000, guid: 14c127bd04cc4c2a949416bdcba087b4, type: 3}
+  transitionWooshVolume: 0.8
+  staticClip: {fileID: 8300000, guid: 6ec4da1a9d494b6f81cfee08b8a841be, type: 3}
+  staticVolume: 0.5
   turnBannerClip: {fileID: 8300000, guid: 413394adce5da614884c08bfde2cf002, type: 3}
   turnBannerVolume: 0.029
   explosionClip: {fileID: 8300000, guid: d59fc5ca8d514d24cbde604ff6ca92f4, type: 3}
@@ -165564,17 +165574,13 @@ MonoBehaviour:
   uiClickVolume: 0.7
   enemyHoverClip: {fileID: 8300000, guid: dc49df44090849c3bf3a12e82a550e99, type: 3}
   enemyHoverVolume: 0.7
-  enemySelectClip: {fileID: 8300000, guid: 7921cc7cdfb842c3879f6a496da59057, type: 3}
+  enemySelectClip: {fileID: 8300000, guid: 358770bb0828a3247a851b634818e872, type: 3}
   enemySelectVolume: 0.8
   newGameClip: {fileID: 8300000, guid: fee8096967a84f4a86b2c781c1676c4e, type: 3}
   newGameVolume: 0.9
   characterNextClip: {fileID: 8300000, guid: 7e92bbd489d747b29534f691709db877, type: 3}
   characterPreviousClip: {fileID: 8300000, guid: 1d73a558660f47dda2a9f7bb4a6588ba, type: 3}
   characterSwitchVolume: 0.75
-  transitionWooshClip: {fileID: 8300000, guid: 14c127bd04cc4c2a949416bdcba087b4, type: 3}
-  transitionWooshVolume: 0.8
-  staticClip: {fileID: 8300000, guid: 6ec4da1a9d494b6f81cfee08b8a841be, type: 3}
-  staticVolume: 0.5
 --- !u!1001 &1026735939
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -166929,7 +166935,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1217808352
 RectTransform:
   m_ObjectHideFlags: 0
@@ -231992,6 +231998,7 @@ RectTransform:
   - {fileID: 1066572817}
   - {fileID: 936309633}
   - {fileID: 1902741705}
+  - {fileID: 2066631537}
   m_Father: {fileID: 1659253926}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -263946,7 +263953,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1902741705
 RectTransform:
   m_ObjectHideFlags: 0
@@ -264020,6 +264027,7 @@ MonoBehaviour:
   backgroundPunchDuration: 0.4
   textSquashAmount: 0.12
   rotationPunchAmount: 5
+  showModeTooltip: 1
 --- !u!1 &1905845022
 GameObject:
   m_ObjectHideFlags: 0
@@ -297890,6 +297898,143 @@ MonoBehaviour:
           m_BoolArgument: 0
         m_CallState: 2
   m_IsOn: 1
+--- !u!1 &2066631536
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2066631537}
+  - component: {fileID: 2066631539}
+  - component: {fileID: 2066631538}
+  m_Layer: 5
+  m_Name: Text (TMP)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2066631537
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2066631536}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1509373674}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 200, y: 50}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &2066631538
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2066631536}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: New Text
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 386a45e8e5cc62d4abb80426b5db22d0, type: 2}
+  m_sharedMaterial: {fileID: 497173236566244979, guid: 386a45e8e5cc62d4abb80426b5db22d0, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 36
+  m_fontSizeBase: 36
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 0
+  m_HorizontalAlignment: 1
+  m_VerticalAlignment: 256
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656bu
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &2066631539
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2066631536}
+  m_CullTransparentMesh: 1
 --- !u!1 &2067287562
 GameObject:
   m_ObjectHideFlags: 0
@@ -300443,6 +300588,66 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6883014491144780492}
   m_CullTransparentMesh: 1
+--- !u!1 &7300200000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7300200000000000002}
+  - component: {fileID: 7300200000000000003}
+  m_Layer: 0
+  m_Name: Enemy Intents
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 0
+--- !u!4 &7300200000000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300200000000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7300200000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300200000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8271cb00dda43d3a5df4b7b7f2015c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyIntentIcons
+  attackIcon: {fileID: 21300000, guid: 675d1e8cc138435e85f451045f858d5a, type: 3}
+  advanceIcon: {fileID: 21300000, guid: d5cb4911a4b1475588b1d8cc738396d6, type: 3}
+  idleIcon: {fileID: 21300000, guid: 3ce572fd114447508499920c71d4f7fe, type: 3}
+  targetMarker: {fileID: 21300000, guid: 6bfd2842ccce46bbbc6d9a8cd5e83e91, type: 3}
+  iconScale: 0.6
+  iconHeadroom: 0.3
+  targetMarkerScale: 1
+  sortingLayerName: Default
+  sortingOrder: 500
+  lastEnemyAlpha: 0.5
+  afterMoveAlpha: 0.8
+  bobAmount: 0.04
+  bobSpeed: 2.5
+  targetPulseSpeed: 3
+  fadeSpeed: 8
+  refreshInterval: 0.2
 --- !u!1 &7300400100000000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -300909,66 +301114,6 @@ RectTransform:
   m_AnchoredPosition: {x: 415, y: 0}
   m_SizeDelta: {x: 7, y: 7}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &7300200000000000001
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 7300200000000000002}
-  - component: {fileID: 7300200000000000003}
-  m_Layer: 0
-  m_Name: Enemy Intents
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 0
---- !u!4 &7300200000000000002
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300200000000000001}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &7300200000000000003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7300200000000000001}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c8271cb00dda43d3a5df4b7b7f2015c5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyIntentIcons
-  attackIcon: {fileID: 21300000, guid: 675d1e8cc138435e85f451045f858d5a, type: 3}
-  advanceIcon: {fileID: 21300000, guid: d5cb4911a4b1475588b1d8cc738396d6, type: 3}
-  idleIcon: {fileID: 21300000, guid: 3ce572fd114447508499920c71d4f7fe, type: 3}
-  targetMarker: {fileID: 21300000, guid: 6bfd2842ccce46bbbc6d9a8cd5e83e91, type: 3}
-  iconScale: 0.6
-  iconHeadroom: 0.3
-  targetMarkerScale: 1
-  sortingLayerName: Default
-  sortingOrder: 500
-  lastEnemyAlpha: 0.5
-  afterMoveAlpha: 0.8
-  bobAmount: 0.04
-  bobSpeed: 2.5
-  targetPulseSpeed: 3
-  fadeSpeed: 8
-  refreshInterval: 0.2
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
