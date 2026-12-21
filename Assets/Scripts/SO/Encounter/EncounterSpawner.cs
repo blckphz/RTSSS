@@ -556,8 +556,9 @@ public class EncounterSpawner : MonoBehaviour
         if (unitData == null)
             unitData = unit.AddComponent<UnitData>();
 
+        // The character decides health, team, abilities and movement.
         if (character != null)
-            unitData.Initialize(character);
+            AttackUnit.ApplyCharacter(unit, character);
         else
             character = unitData.GetCharacter();
 

@@ -313,7 +313,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fce4ece8eca951c4da0c20b80bfe4a9d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  characterData: {fileID: 11400000, guid: ad18bbb26e16b984498d916f39746623, type: 2}
+  characterData: {fileID: 11400000, guid: 64f350c3fa2acfe42b8b70824533b3fa, type: 2}
   unitData: {fileID: 0}
   abilities: []
   healthManager: {fileID: 4933836166059831416}

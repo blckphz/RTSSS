@@ -92,6 +92,8 @@ public class OptionsMenu : MonoBehaviour
             sfxSlider.SetValueWithoutNotify(GameSettings.SfxVolume);
     }
 
+    public bool IsOpen => optionsPanel != null && optionsPanel.activeSelf;
+
     public void OpenOptions()
     {
         if (optionsPanel == null)

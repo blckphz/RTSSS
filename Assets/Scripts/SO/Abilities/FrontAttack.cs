@@ -423,16 +423,25 @@ public class FrontAttack : AbilitySO
                 continue;
             }
 
-            if (HitUnit(userRoot, candidate, finalDamage))
-                hitSomething = true;
-        }
+            // One swing does both: damages every enemy in the hitbox and,
+            // with the engineer's turret artifact, repairs every friendly
+            // turret in it.
+            bool repairing = IsFriendlyTurretHealTarget(userRoot, candidate);
 
-        if (hitSomething && targetRoot != null)
-        {
-            PlayHitEffect(
-                targetRoot,
-                ConvertDirectionToWorldDirection(attackDirection)
-            );
+            if (HitUnit(userRoot, candidate, finalDamage))
+            {
+                hitSomething = true;
+
+                if (repairing)
+                    continue;
+
+                // Every enemy the swing connects with gets its own impact,
+                // so a multi-hit reads as one.
+                PlayHitEffect(
+                    candidate,
+                    ConvertDirectionToWorldDirection(attackDirection)
+                );
+            }
         }
 
         return hitSomething;
@@ -774,7 +783,17 @@ public class FrontAttack : AbilitySO
         );
 
         if (effect != null)
+        {
             Object.Destroy(effect, attackStartDuration);
+
+            // The hero keeps facing the swing (back sprite for an upward
+            // attack) until the swoosh is gone.
+            PlayerSpriteAimController facing =
+                user.GetComponentInChildren<PlayerSpriteAimController>();
+
+            if (facing != null)
+                facing.HoldSpriteUntilGone(effect, worldDirection.y > 0);
+        }
     }
 
     private void PlayHitEffect(

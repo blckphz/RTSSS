@@ -18,9 +18,9 @@ MonoBehaviour:
   spawnSound: {fileID: 0}
   Songs: []
   prefabToSpawn: {fileID: 0}
-  team: 3
+  team: 2
   isPlayerCharacter: 0
-  maxHealth: 35
+  maxHealth: 15
   moveRange: 0
   canwalkdiagonally: 0
   unitType: 0

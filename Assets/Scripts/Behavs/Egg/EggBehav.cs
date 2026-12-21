@@ -284,16 +284,9 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             return;
         }
 
+        // The hatch character decides health, team, abilities and movement.
         if (hatchCharacter != null)
-        {
-            UnitData unitData =
-                enemy.GetComponent<UnitData>();
-
-            if (unitData == null)
-                unitData = enemy.AddComponent<UnitData>();
-
-            unitData.Initialize(hatchCharacter);
-        }
+            AttackUnit.ApplyCharacter(enemy, hatchCharacter);
 
         bool placed = gridManager.PlaceUnit(
             enemy,

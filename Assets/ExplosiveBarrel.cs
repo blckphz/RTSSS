@@ -169,6 +169,11 @@ public class ExplosiveBarrel : MonoBehaviour
             explosionShape
         );
 
+        // Crits and damage type come from the barrel's ability.
+        explosion.SetSourceAbility(
+            explosionAbility
+        );
+
         explosion.Explode();
     }
 }

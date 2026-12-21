@@ -28,8 +28,6 @@ public class IconBehav :
     [SerializeField] private bool isUnlocked;
     [SerializeField] private bool isCompleted;
 
-    [Header("Tooltip")]
-    [SerializeField] private tooltipManager tooltipManager;
 
     [Header("Visuals")]
     [SerializeField] private GameObject lockedVisual;
@@ -113,8 +111,8 @@ public class IconBehav :
 
         transform.localScale = originalScale;
 
-        if (tooltipManager != null)
-            tooltipManager.HideTooltip();
+        if (mapManager != null)
+            mapManager.ClearRouteNotes();
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -142,11 +140,12 @@ public class IconBehav :
 
         StartScaleAnimation(originalScale * hoverScale);
 
-        if (tooltipManager == null)
-            tooltipManager = FindFirstObjectByType<tooltipManager>();
+        // The level's info goes into the map's route notes.
+        if (mapManager == null)
+            mapManager = FindFirstObjectByType<LevelMapManager>();
 
-        if (tooltipManager != null && encounter != null)
-            tooltipManager.ShowEncounterTooltip(encounter);
+        if (mapManager != null && encounter != null)
+            mapManager.ShowRouteNotes(encounter);
 
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayMapNodeHover();
@@ -156,8 +155,8 @@ public class IconBehav :
     {
         isHovering = false;
 
-        if (tooltipManager != null)
-            tooltipManager.HideTooltip();
+        if (mapManager != null)
+            mapManager.ClearRouteNotes();
 
         StartScaleAnimation(originalScale);
     }
@@ -229,6 +228,7 @@ public class IconBehav :
         }
 
         // Hide the world name when entering an encounter.
+        mapManager.ClearRouteNotes();
         mapManager.SetWorldNameVisible(false);
 
         if (AudioFXManager.Instance != null)

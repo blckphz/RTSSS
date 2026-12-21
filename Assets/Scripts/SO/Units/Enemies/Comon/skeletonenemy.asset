@@ -21,7 +21,7 @@ MonoBehaviour:
   prefabToSpawn: {fileID: 0}
   team: 2
   isPlayerCharacter: 0
-  maxHealth: 3
+  maxHealth: 50
   moveRange: 3
   canwalkdiagonally: 0
   unitType: 0

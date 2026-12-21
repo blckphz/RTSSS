@@ -14,15 +14,12 @@ public class CamMainMenu : MonoBehaviour
     [Tooltip("Second camera destination")]
     [SerializeField] private Transform secondTarget;
 
-    [Header("Movement Settings")]
-    [SerializeField, Min(0.01f)] private float moveDuration = 1.1f;
+    [Header("Camera Motion")]
+    [Tooltip("Seconds for the camera to travel and zoom to a target and settle.")]
+    [SerializeField, Min(0.05f)] private float transitionDuration = 0.6f;
 
-    [SerializeField]
-    private AnimationCurve moveCurve = new AnimationCurve(
-        new Keyframe(0f, 0f, 0f, 1.8f),
-        new Keyframe(0.75f, 1.06f, 0.2f, -0.4f),
-        new Keyframe(1f, 1f, 0f, 0f)
-    );
+    [Tooltip("0 = glides straight in. Higher = travels a little past the target and springs back.")]
+    [SerializeField, Range(0f, 1f)] private float overshoot = 0.75f;
 
     [Header("Zoom Settings")]
     [SerializeField, Min(1f)] private float baseZoom = 5f;
@@ -33,19 +30,12 @@ public class CamMainMenu : MonoBehaviour
     [Tooltip("Zoom amount for second target")]
     [SerializeField] private float secondZoomAmount = 2.5f;
 
-    [SerializeField, Min(0.01f)] private float zoomDuration = 1.35f;
-
-    [SerializeField]
-    private AnimationCurve zoomCurve = new AnimationCurve(
-        new Keyframe(0f, 0f, 0f, 0.6f),
-        new Keyframe(0.55f, 0.45f, 1.3f, 1.3f),
-        new Keyframe(1f, 1f, 0f, 0f)
-    );
-
     [Header("Juice: Subtle Camera Drift at Target")]
     [SerializeField] private bool enableTargetDrift = true;
     [SerializeField] private float driftAmplitude = 0.08f;
     [SerializeField] private float driftFrequency = 1.2f;
+    [Tooltip("Seconds for the drift to fade in after the camera arrives, so it never jumps.")]
+    [SerializeField, Min(0.01f)] private float driftFadeIn = 0.8f;
 
     [Header("Main Menu UI")]
     [SerializeField] private GameObject menuObject;
@@ -78,6 +68,7 @@ public class CamMainMenu : MonoBehaviour
 
     private bool _isAtTarget;
     private bool _isTransitioning;
+    private float _arrivedTime;
 
     private Coroutine _cameraCoroutine;
     private Coroutine _uiCoroutine;
@@ -147,13 +138,16 @@ public class CamMainMenu : MonoBehaviour
             !_isTransitioning &&
             mainCamera != null)
         {
-            float t = Time.time * driftFrequency;
+            // Starts at zero and fades in, so there is no jump on arrival.
+            float since = Time.time - _arrivedTime;
+            float weight = Mathf.SmoothStep(0f, 1f, since / driftFadeIn);
+            float t = since * driftFrequency;
 
             _activeDriftOffset = new Vector3(
-                Mathf.Sin(t) * driftAmplitude,
-                Mathf.Cos(t * 0.85f) * driftAmplitude * 0.75f,
+                Mathf.Sin(t),
+                Mathf.Sin(t * 0.85f + 0.6f) - Mathf.Sin(0.6f),
                 0f
-            );
+            ) * (driftAmplitude * weight);
 
             mainCamera.transform.position =
                 _targetDestination + _activeDriftOffset;
@@ -181,11 +175,7 @@ public class CamMainMenu : MonoBehaviour
             baseZoom - zoomAmount
         );
 
-        StartCameraMoveAndZoom(
-            _targetDestination,
-            _targetZoomValue,
-            snapOnFinish: false
-        );
+        StartCameraMoveAndZoom(_targetDestination, _targetZoomValue);
 
         RestartUISequence(ShowZoomUISequence());
     }
@@ -211,11 +201,7 @@ public class CamMainMenu : MonoBehaviour
             baseZoom - secondZoomAmount
         );
 
-        StartCameraMoveAndZoom(
-            _targetDestination,
-            _targetZoomValue,
-            snapOnFinish: false
-        );
+        StartCameraMoveAndZoom(_targetDestination, _targetZoomValue);
 
         RestartUISequence(ShowZoomUISequence());
     }
@@ -234,102 +220,74 @@ public class CamMainMenu : MonoBehaviour
 
         _targetZoomValue = Mathf.Max(1f, baseZoom);
 
-        StartCameraMoveAndZoom(
-            _targetDestination,
-            _targetZoomValue,
-            snapOnFinish: true
-        );
+        StartCameraMoveAndZoom(_targetDestination, _targetZoomValue);
 
         RestartUISequence(HideZoomUISequence());
     }
 
-    private void StartCameraMoveAndZoom(
-        Vector3 destination,
-        float desiredZoom,
-        bool snapOnFinish)
+    private void StartCameraMoveAndZoom(Vector3 destination, float desiredZoom)
     {
         if (_cameraCoroutine != null)
             StopCoroutine(_cameraCoroutine);
 
         _cameraCoroutine = StartCoroutine(
-            CameraMoveAndZoomRoutine(
-                destination,
-                desiredZoom,
-                snapOnFinish
-            )
-        );
+            CameraMoveAndZoomRoutine(destination, desiredZoom));
     }
 
-    private IEnumerator CameraMoveAndZoomRoutine(
-        Vector3 destination,
-        float desiredZoom,
-        bool snapOnFinish)
+    // Position and zoom follow one damped spring, so they start, overshoot
+    // and settle together. The spring starts at rest and its speed never
+    // jumps, which keeps the move smooth from the first frame to the last.
+    private IEnumerator CameraMoveAndZoomRoutine(Vector3 destination, float desiredZoom)
     {
         _isTransitioning = true;
 
         Transform camTransform = mainCamera.transform;
-
         Vector3 startPos = camTransform.position;
-
         float startZoom = GetCurrentZoom();
 
-        float moveDur = Mathf.Max(0.01f, moveDuration);
-        float zoomDur = Mathf.Max(0.01f, zoomDuration);
-
-        float totalDuration = Mathf.Max(moveDur, zoomDur);
-
+        float duration = Mathf.Max(0.05f, transitionDuration);
         float elapsed = 0f;
 
-        while (elapsed < totalDuration)
+        while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
 
-            float moveNormalized = Mathf.Clamp01(
-                elapsed / moveDur
-            );
+            // Ease in: time starts slow and reaches full speed, then the
+            // spring carries it past the target and eases it back out.
+            float u = Mathf.Min(elapsed, duration) / duration;
+            float easedTime = (2f * u * u - u * u * u) * duration;
+            float p = SpringProgress(easedTime, duration);
 
-            float moveEval = moveCurve.Evaluate(
-                moveNormalized
-            );
-
-            camTransform.position = Vector3.LerpUnclamped(
-                startPos,
-                destination,
-                moveEval
-            );
-
-            float zoomNormalized = Mathf.Clamp01(
-                elapsed / zoomDur
-            );
-
-            float zoomEval = zoomCurve.Evaluate(
-                zoomNormalized
-            );
-
-            float currentZoom = Mathf.LerpUnclamped(
-                startZoom,
-                desiredZoom,
-                zoomEval
-            );
-
-            ApplyZoomImmediate(
-                Mathf.Max(1f, currentZoom)
-            );
+            camTransform.position = Vector3.LerpUnclamped(startPos, destination, p);
+            ApplyZoomImmediate(Mathf.Max(1f, Mathf.LerpUnclamped(startZoom, desiredZoom, p)));
 
             yield return null;
         }
 
         camTransform.position = destination;
-
         ApplyZoomImmediate(desiredZoom);
 
-        if (snapOnFinish)
-            ResetCameraZoom();
-
+        _arrivedTime = Time.time;
         _isTransitioning = false;
         _cameraCoroutine = null;
     }
 
+    // Step response of a damped spring, scaled so it has settled (within
+    // about 0.2%) at the end of the duration. Damping 1 never overshoots;
+    // lower damping overshoots more (about 2% at the default setting).
+    private float SpringProgress(float time, float duration)
+    {
+        float damping = Mathf.Lerp(1f, 0.55f, overshoot);
+        float omega = 6.2f / (damping * duration);
+        float decay = Mathf.Exp(-damping * omega * time);
+
+        if (damping >= 0.999f)
+            return 1f - decay * (1f + omega * time);
+
+        float omegaD = omega * Mathf.Sqrt(1f - damping * damping);
+        return 1f - decay * (Mathf.Cos(omegaD * time) +
+                             damping * omega / omegaD * Mathf.Sin(omegaD * time));
+    }
     private float GetCurrentZoom()
     {
         LensSettings lens = mainCamera.Lens;
@@ -349,15 +307,6 @@ public class CamMainMenu : MonoBehaviour
             lens.FieldOfView = zoomValue;
 
         mainCamera.Lens = lens;
-    }
-
-    private void ResetCameraZoom()
-    {
-        float safeBase = Mathf.Max(1f, baseZoom);
-
-        _targetZoomValue = safeBase;
-
-        ApplyZoomImmediate(safeBase);
     }
 
     private void RestartUISequence(IEnumerator routine)
@@ -427,8 +376,6 @@ public class CamMainMenu : MonoBehaviour
                 targetAlpha: 1f
             );
         }
-
-        ResetCameraZoom();
 
         _uiCoroutine = null;
     }

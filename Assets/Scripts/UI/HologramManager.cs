@@ -348,22 +348,20 @@ public class HologramManager : MonoBehaviour
         StartEffectsCoroutine();
     }
 
-    // The tracked enemy walking means its predicted move is happening:
-    // the hologram has done its job.
+    // While the tracked enemy walks, its ghost would sit on the tile it is
+    // walking to, so hide it for the walk only. The enemy stays tracked.
     private void OnAnyUnitMovementStarted(UnitMoveBrain movingUnit)
     {
         if (movingUnit != null && movingUnit == selectedMoveBrain)
-            ClearSelection();
+            HideHologram();
     }
 
-    // Another unit moved, so the enemy's predicted tile may have
-    // changed: recalculate it.
+    // Any unit finished moving, so the tracked enemy's next move may have
+    // changed: show the new prediction. This includes the enemy itself,
+    // so the ghost comes back showing where it goes next.
     private void OnAnyUnitMovementFinished(UnitMoveBrain movingUnit)
     {
         if (selectedEnemy == null || selectedMoveBrain == null)
-            return;
-
-        if (movingUnit == selectedMoveBrain)
             return;
 
         Refresh();

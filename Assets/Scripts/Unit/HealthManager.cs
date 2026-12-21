@@ -142,6 +142,26 @@ public class HealthManager : MonoBehaviour
 
         SetupHealthUI();
         UpdateHealthUI();
+
+        // The CharacterSO is the source of truth: max health and team
+        // come from it, not from the numbers on the prefab. Heroes are
+        // set up by whoever places them (their health is saved per run).
+        CharacterSO character = FindOwnCharacter();
+
+        if (character != null && !character.isPlayerCharacter)
+            Initialize(character);
+    }
+
+    private CharacterSO FindOwnCharacter()
+    {
+        AttackUnit attackUnit = GetComponent<AttackUnit>();
+
+        if (attackUnit != null && attackUnit.GetCharacterData() != null)
+            return attackUnit.GetCharacterData();
+
+        UnitData unitData = GetComponent<UnitData>();
+
+        return unitData != null ? unitData.GetCharacter() : null;
     }
 
     private void OnEnable()

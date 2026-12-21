@@ -234,6 +234,10 @@ public class EscManager : MonoBehaviour
         if (isReturningToMainMenu)
             return;
 
+        // Esc with the options open goes back to the pause menu first.
+        if (isPaused && CloseOptionsIfOpen())
+            return;
+
         if (isPaused)
             ResumeGame();
         else
@@ -277,6 +281,10 @@ public class EscManager : MonoBehaviour
 
         PlayUISound(resumeSound, resumeVolume);
 
+        // The options panel lives outside the pause menu; left open it
+        // would cover the board and swallow every click.
+        CloseOptionsIfOpen();
+
         SetChromaticAberration(0f);
 
         isPaused = false;
@@ -311,6 +319,9 @@ public class EscManager : MonoBehaviour
             return;
 
         PlayUISound(mainMenuSound, mainMenuVolume);
+
+        // The options panel survives scene changes, so close it here.
+        CloseOptionsIfOpen();
 
         isReturningToMainMenu = true;
 
@@ -367,6 +378,15 @@ public class EscManager : MonoBehaviour
             Destroy(runtimeProfile);
             runtimeProfile = null;
         }
+    }
+
+    private bool CloseOptionsIfOpen()
+    {
+        if (OptionsMenu.Instance == null || !OptionsMenu.Instance.IsOpen)
+            return false;
+
+        OptionsMenu.Instance.CloseOptions();
+        return true;
     }
 
     public void OpenOptionsMenu()

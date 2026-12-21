@@ -18,7 +18,7 @@ MonoBehaviour:
   damageType: 0
   attackType: 0
   launchSFX: {fileID: 8300000, guid: 81cb8df7794585c4a84783df0d31ec20, type: 3}
-  hitEffectPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
+  hitEffectPrefab: {fileID: 6532449447772551385, guid: 04fd5a6d8bdbd5d47b48e515d7199275, type: 3}
   hitEffectOffset: {x: 0, y: 0, z: 0}
   abilitySlot: 0
   timeRestriction: 0
@@ -38,13 +38,13 @@ MonoBehaviour:
   range: 2
   minDistance: 0
   rangeShape: 1
-  attackStartPrefab: {fileID: 0}
+  attackStartPrefab: {fileID: 8258134237854485465, guid: 0aaf66061ad5a6a459ee155d35960db8, type: 3}
   attackStartOffset: {x: 0, y: 0, z: 0}
-  attackStartDuration: 2
+  attackStartDuration: 1
   meleeForwardOffset: 0
   rotationOffset: 90
-  upRotation: 0
-  rightRotation: -90
-  downRotation: 180
-  leftRotation: 90
+  upRotation: 180
+  rightRotation: 90
+  downRotation: 0
+  leftRotation: -90
   enableAttackDebug: 0

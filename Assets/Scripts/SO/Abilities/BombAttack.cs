@@ -12,6 +12,8 @@ public class BombAttack : AbilitySO
     [SerializeField] private GameObject explosionPrefab;
     [SerializeField, Min(0)] private int explosionRadius = 3;
     [SerializeField, Min(0f)] private float explosionDelay = 1f;
+    [SerializeField]
+    private AbilitySO.RangeShape explosionShape = AbilitySO.RangeShape.Circle;
 
     private ExplosionAttack cachedExplosionAttack;
 
@@ -67,22 +69,16 @@ public class BombAttack : AbilitySO
         return projectileSpeed;
     }
 
+    // This ability is the source of truth for the blast; the numbers on
+    // the explosion prefab are only its defaults.
     public int GetExplosionRadius()
     {
-        ExplosionAttack explosion = GetExplosionAttack();
-
-        return explosion != null
-            ? Mathf.Max(0, explosion.GetRadius())
-            : Mathf.Max(0, explosionRadius);
+        return Mathf.Max(0, explosionRadius);
     }
 
     public AbilitySO.RangeShape GetExplosionShape()
     {
-        ExplosionAttack explosion = GetExplosionAttack();
-
-        return explosion != null
-            ? explosion.GetExplosionShape()
-            : AbilitySO.RangeShape.Diamond;
+        return explosionShape;
     }
 
     public int GetEffectiveExplosionRadius(GameObject user)

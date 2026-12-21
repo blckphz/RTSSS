@@ -62,8 +62,10 @@ public class ArrowProjectile : MonoBehaviour
             return;
         }
 
+        Vector2 previousPosition = transform.position;
+
         Move();
-        CheckForTargets();
+        CheckForTargets(previousPosition);
 
         if (rotateWhileFlying)
             RotateWhileFlying();
@@ -175,15 +177,40 @@ public class ArrowProjectile : MonoBehaviour
             transform.rotation = rotation;
     }
 
-    private void CheckForTargets()
-    {
-        Collider2D[] hits =
-            Physics2D.OverlapCircleAll(
-                transform.position,
-                collisionRadius
-            );
+    private readonly List<Collider2D> frameHits = new List<Collider2D>();
 
-        foreach (Collider2D hit in hits)
+    // Checks the whole path travelled this frame, not just where the
+    // projectile ended up, so a fast projectile (or a slow frame) cannot
+    // skip over a small hitbox.
+    private void CheckForTargets(Vector2 previousPosition)
+    {
+        frameHits.Clear();
+
+        Vector2 currentPosition = transform.position;
+        Vector2 travel = currentPosition - previousPosition;
+
+        if (travel.sqrMagnitude > 0.000001f)
+        {
+            foreach (RaycastHit2D sweep in Physics2D.CircleCastAll(
+                         previousPosition,
+                         collisionRadius,
+                         travel.normalized,
+                         travel.magnitude))
+            {
+                if (sweep.collider != null && !frameHits.Contains(sweep.collider))
+                    frameHits.Add(sweep.collider);
+            }
+        }
+
+        foreach (Collider2D overlap in Physics2D.OverlapCircleAll(
+                     currentPosition,
+                     collisionRadius))
+        {
+            if (overlap != null && !frameHits.Contains(overlap))
+                frameHits.Add(overlap);
+        }
+
+        foreach (Collider2D hit in frameHits)
         {
             if (hit == null)
                 continue;
@@ -207,14 +234,13 @@ public class ArrowProjectile : MonoBehaviour
             if (hitTargets.Contains(targetObject))
                 continue;
 
-            // Find the dedicated AttackHitbox collider.
+            // Units with a dedicated AttackHitbox are only hit there.
+            // Units without one (the heroes, turrets, pets) are hit on
+            // any of their own colliders.
             Collider2D attackHitbox =
                 GetAttackHitbox(targetObject);
 
-            if (attackHitbox == null)
-                continue;
-
-            if (hit != attackHitbox)
+            if (attackHitbox != null && hit != attackHitbox)
                 continue;
 
             // Check whether the target is alive.

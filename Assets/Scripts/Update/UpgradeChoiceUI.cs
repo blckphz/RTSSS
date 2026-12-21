@@ -110,8 +110,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private int remainingRerolls;
     private int currentlyHoveredCard = -1;
-    private readonly Vector3[] hoverAnchors = new Vector3[CHOICE_COUNT];
-    private readonly Vector3[] restingPositions = new Vector3[CHOICE_COUNT];
     private readonly List<RaycastResult> pointerHits = new List<RaycastResult>(16);
 
     private readonly List<UpgradeSO> excludedUpgrades = new List<UpgradeSO>();
@@ -168,19 +166,11 @@ public class UpgradeChoiceUI : MonoBehaviour
             Vector3 desiredScale =
                 originalScales[i] * targetScale;
 
-            Transform card = upgradeCardParents[i];
-            if (card.localScale != desiredScale)
-            {
-                Vector3 scale = Vector3.Lerp(card.localScale, desiredScale, scaleBlend);
-                if ((scale - desiredScale).sqrMagnitude < 0.000001f)
-                    scale = desiredScale;
-
-                // The prefab's visible card is offset from its root. Grow from
-                // the bottom of the artwork so it stays under the pointer.
-                card.localScale = scale;
-                card.localPosition = restingPositions[i] + card.localRotation *
-                    Vector3.Scale(hoverAnchors[i], originalScales[i] - scale);
-            }
+            upgradeCardParents[i].localScale = Vector3.Lerp(
+                upgradeCardParents[i].localScale,
+                desiredScale,
+                scaleBlend
+            );
 
             float brightness = isHovering[i]
                 ? hoverBrightness
@@ -1037,28 +1027,11 @@ public class UpgradeChoiceUI : MonoBehaviour
                 yield return cardThrowCoroutines[i];
         }
 
-        // Restore every card's scale and remember where it landed, so the
-        // hover can grow it from the bottom of its artwork.
+        // Every card ends at its normal size before hover takes over.
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
-            if (currentChoices[i] == null ||
-                upgradeCardParents[i] == null)
-                continue;
-
-            Transform card = upgradeCardParents[i];
-            card.localScale = originalScales[i];
-            restingPositions[i] = card.localPosition;
-
-            if (backgrounds[i] != null)
-            {
-                RectTransform art = backgrounds[i].rectTransform;
-                Vector3 bottom = new Vector3(art.rect.center.x, art.rect.yMin, 0f);
-                hoverAnchors[i] = card.InverseTransformPoint(art.TransformPoint(bottom));
-            }
-            else
-            {
-                hoverAnchors[i] = Vector3.zero;
-            }
+            if (currentChoices[i] != null && upgradeCardParents[i] != null)
+                upgradeCardParents[i].localScale = originalScales[i];
         }
 
         ResetHoverStates();
@@ -1225,40 +1198,42 @@ public class UpgradeChoiceUI : MonoBehaviour
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, throwDuration);
 
+        // Same throw as before, with curves that all land exactly on the
+        // final values, so nothing snaps at the end:
+        //   travel - quartic ease out (fast throw, soft arrival)
+        //   spin   - eases out with a tiny settle past the landing angle
+        //   size   - grows in with a small pop (Throw Overshoot) and a
+        //            gentle swell in flight (Landing Bounce) that fades out
+        float popStrength = Mathf.Clamp01((throwOvershoot - 1f) / 0.24f) * 3f;
+        float startAngle = -throwRotation;
+
         while (elapsed < duration)
         {
             elapsed += Time.unscaledDeltaTime;
 
             float t = Mathf.Clamp01(elapsed / duration);
 
-            float movement = 1f - Mathf.Pow(1f - t, 3f);
-            float bounce = Mathf.Sin(t * Mathf.PI);
+            float movement = 1f - Mathf.Pow(1f - t, 4f);
 
-            card.localPosition = Vector3.Lerp(
+            card.localPosition = Vector3.LerpUnclamped(
                 startPosition,
                 targetPosition,
                 movement
             );
 
-            card.localRotation = Quaternion.Slerp(
-                startRotation,
-                targetRotation,
-                movement
-            );
+            float spin = EaseOutBack(t, 1.2f);
 
-            float scale = Mathf.Lerp(
-                0f,
-                throwOvershoot,
-                movement
-            );
+            card.localRotation = targetRotation *
+                Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(startAngle, 0f, spin));
 
-            scale += bounce * landingBounce;
+            float swell = Mathf.Sin(t * Mathf.PI);
+            float scale = EaseOutBack(t, popStrength) +
+                          swell * swell * landingBounce * 0.3f;
 
-            card.localScale = targetScale * scale;
+            card.localScale = targetScale * Mathf.Max(0f, scale);
 
             yield return null;
         }
-
         card.localPosition = targetPosition;
         card.localRotation = targetRotation;
         card.localScale = targetScale;
@@ -1266,6 +1241,12 @@ public class UpgradeChoiceUI : MonoBehaviour
         cardThrowCoroutines[index] = null;
     }
 
+    // 0 to 1, overshooting a little before settling (0 = no overshoot).
+    private static float EaseOutBack(float t, float overshoot)
+    {
+        float u = t - 1f;
+        return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u;
+    }
     private void StopCardThrowAnimations()
     {
         for (int i = 0; i < CHOICE_COUNT; i++)

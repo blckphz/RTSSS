@@ -141,7 +141,7 @@ MonoBehaviour:
   rotationSpeed: 600
   collisionRadius: 0.15
   lifetime: 5
-  attackHitboxName: SkeletonBone
+  attackHitboxName: AttackHitbox
 --- !u!61 &1823389524823428533
 BoxCollider2D:
   m_ObjectHideFlags: 0

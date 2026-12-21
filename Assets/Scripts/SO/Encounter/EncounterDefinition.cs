@@ -137,8 +137,7 @@ public class EnemySpawnData
 
     [Header("Character")]
     [Tooltip(
-        "Sets the name and passives. " +
-        "Health, team and abilities come from the prefab. " +
+        "Sets health, team, abilities, movement and passives. " +
         "Empty = use the character that is on the prefab."
     )]
     public CharacterSO character;

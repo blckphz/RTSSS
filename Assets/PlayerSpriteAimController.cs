@@ -14,6 +14,19 @@ public class PlayerSpriteAimController : MonoBehaviour
     private HoverInfoTrigger hoverInfoTrigger;
     private bool isAiming;
 
+    // While this object exists (an attack swoosh), the sprite stays as it is.
+    private GameObject spriteHold;
+    private bool holding;
+
+    public void HoldSpriteUntilGone(GameObject effect, bool facingUp)
+    {
+        spriteHold = effect;
+        holding = effect != null;
+
+        if (holding && spriteRenderer != null)
+            spriteRenderer.sprite = facingUp ? backSprite : frontSprite;
+    }
+
     private void Awake()
     {
         if (spriteRenderer == null)
@@ -54,6 +67,17 @@ public class PlayerSpriteAimController : MonoBehaviour
 
             // Hide health bars while aiming.
             UpdateHealthBarVisibility(!isAiming);
+        }
+
+        // An attack is still playing: keep facing the way it swung.
+        // (A destroyed object compares equal to null in Unity.)
+        if (holding)
+        {
+            if (spriteHold != null)
+                return;
+
+            holding = false;
+            spriteHold = null;
         }
 
         // Normal gameplay: front sprite.

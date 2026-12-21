@@ -17,7 +17,7 @@ MonoBehaviour:
   prefabToSpawn: {fileID: 3672387048786953020, guid: 6e00f55d2c6a7db47b62e33575cb0e37, type: 3}
   team: 2
   isPlayerCharacter: 0
-  maxHealth: 100
+  maxHealth: 60
   moveRange: 4
   canwalkdiagonally: 0
   enemyFootprintSize: 1

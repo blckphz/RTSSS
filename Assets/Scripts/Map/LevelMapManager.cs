@@ -66,7 +66,92 @@ public class LevelMapManager : MonoBehaviour
         if (visible)
             UpdateWorldName();
 
-        worldNameText.enabled = visible;
+        // Turn the text's whole canvas on or off (the world header and
+        // everything on it), not just the text.
+        worldNameText.enabled = true;
+        Canvas canvas = worldNameText.canvas;
+
+        if (canvas != null)
+            canvas.enabled = visible;
+        else
+            worldNameText.enabled = visible;
+    }
+
+    [Header("Route Notes")]
+    [Tooltip("Shows the hovered level's name. Back to its own text when nothing is hovered.")]
+    [SerializeField] private TMP_Text routeNotesTitle;
+    [Tooltip("Shows the hovered level's objective and description.")]
+    [SerializeField] private TMP_Text routeNotesBody;
+
+    private string routeNotesDefaultTitle;
+    private string routeNotesDefaultBody;
+    private bool routeNotesDefaultsSaved;
+
+    // The level under the mouse, written into the route notes instead of
+    // a floating tooltip.
+    public void ShowRouteNotes(EncounterDefinition encounter)
+    {
+        if (encounter == null)
+            return;
+
+        SaveRouteNotesDefaults();
+
+        if (routeNotesTitle != null)
+            routeNotesTitle.text = encounter.encounterName;
+
+        if (routeNotesBody != null)
+        {
+            string objective = GetObjectiveText(encounter);
+
+            routeNotesBody.text = string.IsNullOrWhiteSpace(encounter.description)
+                ? objective
+                : objective + "  " + encounter.description;
+        }
+    }
+
+    public void ClearRouteNotes()
+    {
+        if (!routeNotesDefaultsSaved)
+            return;
+
+        if (routeNotesTitle != null)
+            routeNotesTitle.text = routeNotesDefaultTitle;
+
+        if (routeNotesBody != null)
+            routeNotesBody.text = routeNotesDefaultBody;
+    }
+
+    private void SaveRouteNotesDefaults()
+    {
+        if (routeNotesDefaultsSaved)
+            return;
+
+        routeNotesDefaultTitle = routeNotesTitle != null ? routeNotesTitle.text : null;
+        routeNotesDefaultBody = routeNotesBody != null ? routeNotesBody.text : null;
+        routeNotesDefaultsSaved = true;
+    }
+
+    private static string GetObjectiveText(EncounterDefinition encounter)
+    {
+        switch (encounter.victoryCondition)
+        {
+            case VictoryCondition.DefeatAllEnemies:
+                return "Defeat all enemies.";
+
+            case VictoryCondition.SurviveRounds:
+                return $"Survive {encounter.roundsToSurvive} rounds.";
+
+            case VictoryCondition.DefeatSpecificEnemy:
+                return string.IsNullOrWhiteSpace(encounter.targetEnemyId)
+                    ? "Defeat the target enemy."
+                    : $"Defeat {encounter.targetEnemyId}.";
+
+            case VictoryCondition.ProtectObject:
+                return $"Protect {encounter.protectedObjectName}.";
+
+            default:
+                return string.Empty;
+        }
     }
 
     private Sprite defaultNodeIcon =>

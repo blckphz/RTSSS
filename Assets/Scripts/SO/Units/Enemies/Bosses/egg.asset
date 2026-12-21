@@ -15,9 +15,9 @@ MonoBehaviour:
   characterName: Lobster Egg
   icon: {fileID: 0}
   prefabToSpawn: {fileID: 0}
-  team: 3
+  team: 2
   isPlayerCharacter: 0
-  maxHealth: 10
+  maxHealth: 1
   moveRange: 0
   canwalkdiagonally: 0
   enemyFootprintSize: 1

@@ -29,9 +29,6 @@ public class CardManager : MonoBehaviour
     [Header("Runtime Card Test")]
     [SerializeField] private CharacterSO testCharacter;
 
-    [Header("Input")]
-    [SerializeField] private InputActionReference spawnCardAction;
-
     [Header("Hand Ripple Animation")]
     [SerializeField] private float rippleDistance = 25f;
     [SerializeField] private float rippleDuration = 0.3f;
@@ -50,21 +47,8 @@ public class CardManager : MonoBehaviour
         InitializeReferences();
     }
 
-    private void OnEnable()
-    {
-        if (spawnCardAction != null)
-        {
-            spawnCardAction.action.Enable();
-        }
-    }
-
     private void OnDisable()
     {
-        if (spawnCardAction != null)
-        {
-            spawnCardAction.action.Disable();
-        }
-
         StopHandRipple();
     }
 

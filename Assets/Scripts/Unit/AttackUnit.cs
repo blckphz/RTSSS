@@ -222,6 +222,32 @@ public class AttackUnit : MonoBehaviour
         RegisterWithUpdateManager();
     }
 
+    // Applies a CharacterSO to the whole unit (abilities, unit data,
+    // max health and team), for units created at runtime from a
+    // prefab plus a character.
+    public static void ApplyCharacter(GameObject unit, CharacterSO character)
+    {
+        if (unit == null || character == null)
+            return;
+
+        UnitData unitData = unit.GetComponent<UnitData>();
+
+        if (unitData == null)
+            unitData = unit.AddComponent<UnitData>();
+
+        unitData.Initialize(character);
+
+        AttackUnit attackUnit = unit.GetComponent<AttackUnit>();
+
+        if (attackUnit != null)
+            attackUnit.Initialize(character);
+
+        HealthManager health = unit.GetComponent<HealthManager>();
+
+        if (health != null)
+            health.Initialize(character);
+    }
+
     private void RegisterWithUpdateManager()
     {
         FindUnitData();
