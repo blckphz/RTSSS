@@ -164862,21 +164862,54 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f72a001108243c429325917e04b5e55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LEVELMAPMANAGER
-  world1: {fileID: 0}
-  world2: {fileID: 0}
-  currentWorld: {fileID: 11400000, guid: 3183fd5f0d8a62448b65a4bb01f2f094, type: 2}
-  worldNameText: {fileID: 2345595482431000643}
   musicManager: {fileID: 389218103}
   iconParent: {fileID: 1601042491}
   lineParent: {fileID: 1500464521}
   mapCanvas: {fileID: 1596020169}
+  mapPaper: {fileID: 695831757}
+  mapTable: {fileID: 1561271332}
+  mapView: {fileID: 5731076228499142299}
   iconPrefab: {fileID: 1784517331387123534, guid: 9d9e6953cba7fb1479b7869c4f527191, type: 3}
   linePrefab: {fileID: 1727385545579419359, guid: 54d127cf67a435942940785adb490e86, type: 3}
+  defaultNodeIcon: {fileID: 21300000, guid: 471dae2c603e9384390fd14179385acb, type: 3}
+  bossIconScale: 1.65
+  startEncounter: {fileID: 11400000, guid: ca6ccdd4a43fcc24580381e073601757, type: 2}
+  normalEncounters:
+  - {fileID: 11400000, guid: cde556c52b245814d95d6a17b1e8ed42, type: 2}
+  - {fileID: 11400000, guid: a4c9c20bf4fdb394faed0030b13436e6, type: 2}
+  - {fileID: 11400000, guid: 84a22564f6cdd2a4d835ba2987ba9b86, type: 2}
+  eliteEncounters:
+  - {fileID: 11400000, guid: cde556c52b245814d95d6a17b1e8ed42, type: 2}
+  bossEncounter: {fileID: 11400000, guid: 2e4b5488ead43db4f8f219b1a85b6ed5, type: 2}
+  allowEncounterRepeats: 0
+  easyRows: 2
+  mediumRows: 3
+  hardRows: 2
+  rows: 6
+  minNodesPerRow: 2
+  maxNodesPerRow: 3
+  maxRandomOffset: 33
+  spawnHeightOffset: 520
+  minNodeDistance: 112
+  maxPositionAttempts: 30
+  horizontalSpacing: 170
+  verticalSpacing: 287
+  spawnWidthOffset: -320
+  lineWidth: 4
+  lineEndPadding: 39
+  centerLine: 1
+  iconSortingLayerName: Default
+  lockedIconSortingOrder: 1
+  unlockedIconSortingOrder: 2
+  completedIconSortingOrder: 1
+  hideMapDuringEncounter: 1
   upgradeChoiceUI: {fileID: 0}
   victoryManager: {fileID: 0}
   availableSquads:
   - {fileID: 11400000, guid: ccb6c8735d5b38b46b42a6f74028dfc5, type: 2}
   - {fileID: 11400000, guid: 00aa6aa5afefc604c9095486696d4547, type: 2}
+  worlds:
+  - {fileID: 11400000, guid: 9a498f2ddcc841a6a4c0cf3d8f26aec7, type: 2}
 --- !u!114 &819778748
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -299371,6 +299404,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1924217555906978060}
+  - component: {fileID: 5731076228499142299}
   m_Layer: 0
   m_Name: Region
   m_TagString: Untagged
@@ -299818,3 +299852,25 @@ SceneRoots:
   - {fileID: 1298431002}
   - {fileID: 1656699714}
   - {fileID: 4525884646747413901}
+--- !u!114 &5731076228499142299
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5731076228499142265}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fcdb6529f0c4474ba960cd000ff5e6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CampaignMapView
+  worldNumberText: {fileID: 603546449573836453}
+  worldNameText: {fileID: 2345595482431000643}
+  routeNotes: {fileID: 5577043311632281566}
+  headingText: {fileID: 7355276000296872005}
+  detailText: {fileID: 4225113726839113048}
+  accentParts: []
+  worldAccents:
+  - {r: 0.4862745, g: 0.21176471, b: 0.11372549, a: 1}
+  - {r: 0.14901961, g: 0.32941177, b: 0.21568628, a: 1}
+  - {r: 0.3137255, g: 0.18039216, b: 0.3882353, a: 1}

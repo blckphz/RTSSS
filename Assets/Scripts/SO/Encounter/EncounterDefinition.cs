@@ -45,6 +45,10 @@ public class EncounterDefinition : ScriptableObject
     [Header("Encounter")]
     public string encounterName = "New Encounter";
 
+    [Tooltip("Keep this ID stable across renames. Defaults to the asset name.")]
+    [SerializeField] private string saveId;
+    public string SaveId => string.IsNullOrEmpty(saveId) ? name : saveId;
+
     [TextArea(2, 5)]
     public string description;
 
@@ -205,10 +209,19 @@ public class EnemySpawnData
     [Header("Character")]
     [Tooltip(
         "Sets the name and passives. " +
-        "Health, team and abilities come from the prefab. " +
+        "By default health, team and abilities come from the prefab. " +
         "Empty = use the character that is on the prefab."
     )]
     public CharacterSO character;
+
+    [Tooltip("Use this character's health and abilities with the existing prefab and animations.")]
+    public bool useCharacterStats;
+
+    [Min(0.5f)] public float visualScale = 1f;
+    [Tooltip("Optional headpiece, positioned in the prefab's local coordinates.")]
+    public Sprite crest;
+    public Vector2 crestOffset;
+    [Min(0.01f)] public float crestWidth = 0.65f;
 
     [Header("Encounter ID")]
     [Tooltip(

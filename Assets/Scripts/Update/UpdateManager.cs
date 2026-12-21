@@ -20,6 +20,25 @@ public class UpdateManager : MonoBehaviour
     private readonly List<UpgradeSO> purchasedUpgrades =
         new List<UpgradeSO>();
 
+    // Keep a single slot per item. The save format already supports repeated IDs.
+    private readonly Dictionary<UpgradeSO, int> purchaseCounts = new();
+    public event System.Action PurchasesChanged;
+
+    public int GetPurchaseCount(UpgradeSO upgrade) =>
+        upgrade != null && purchaseCounts.TryGetValue(upgrade, out int count) ? count : 0;
+
+    private bool RecordPurchase(UpgradeSO upgrade)
+    {
+        int count = GetPurchaseCount(upgrade);
+        if (count > 0 && !upgrade.CountsAsRing)
+            return false;
+
+        if (count == 0)
+            purchasedUpgrades.Add(upgrade);
+        purchaseCounts[upgrade] = count + 1;
+        return true;
+    }
+
     private readonly Dictionary<UnitData, HashSet<UpgradeSO>>
         appliedToUnits =
         new Dictionary<UnitData, HashSet<UpgradeSO>>();
@@ -40,6 +59,7 @@ public class UpdateManager : MonoBehaviour
         }
 
         Instance = this;
+        UseSquad(GameSession.Instance != null ? GameSession.Instance.SelectedSquad : null);
     }
 
     private void OnDestroy()
@@ -52,6 +72,13 @@ public class UpdateManager : MonoBehaviour
     // REGISTER PLAYER
     // =====================================================
 
+    public void UseSquad(SquadSO squad)
+    {
+        if (squad?.squadMembers != null && squad.squadMembers.Length > 0 &&
+            squad.squadMembers[0] != null)
+            currentCharacter = squad.squadMembers[0];
+    }
+
     public void SetCurrentUnit(UnitData unit)
     {
         if (unit == null)
@@ -60,7 +87,7 @@ public class UpdateManager : MonoBehaviour
 
         CharacterSO character = unit.GetCharacter();
 
-        if (currentUnit == unit)
+        if (character == null || !character.isPlayerCharacter || currentUnit == unit)
             return;
 
         currentUnit = unit;
@@ -102,6 +129,9 @@ public class UpdateManager : MonoBehaviour
             return;
         }
 
+        if (!character.isPlayerCharacter)
+            return;
+
         currentUnit = unit;
         currentCharacter = character;
 
@@ -140,7 +170,12 @@ public class UpdateManager : MonoBehaviour
             if (upgrade == null)
                 continue;
 
-            if (purchasedUpgrades.Contains(upgrade))
+            if ((!upgrade.CountsAsRing && purchaseCounts.ContainsKey(upgrade)) ||
+                result.Contains(upgrade))
+                continue;
+
+            if (upgrade is RingUpgrade ring && GameSession.Instance != null &&
+                !ring.CanEquip(GameSession.Instance.SelectedSquad))
                 continue;
 
             result.Add(upgrade);
@@ -163,25 +198,21 @@ public class UpdateManager : MonoBehaviour
         if (upgrade == null)
             return;
 
-        if (purchasedUpgrades.Contains(upgrade))
-        {
-            Debug.LogWarning(
-                "[UPGRADE IGNORED] Already purchased: " +
-                upgrade.UpgradeName
-            );
+        if (!RecordPurchase(upgrade))
+            return;
 
+        if (upgrade is RingUpgrade ring)
+        {
+            // Restored purchases skip this step. Their health is already saved.
+            if (PlayerDataManager.Instance != null)
+                PlayerDataManager.Instance.GainMaxHealth(
+                    Mathf.RoundToInt(ring.GetStatBonus(currentCharacter, StatKeys.MaxHealth, null)));
+
+            PurchasesChanged?.Invoke();
             return;
         }
 
-        purchasedUpgrades.Add(upgrade);
-
-        Debug.Log(
-            "[UPGRADE PURCHASED] " +
-            upgrade.UpgradeName
-        );
-
-        if (upgrade is RingUpgrade)
-            return;
+        PurchasesChanged?.Invoke();
 
         // TURRET CHARGE
 
@@ -487,7 +518,7 @@ public class UpdateManager : MonoBehaviour
         for (int i = 0; i < purchasedUpgrades.Count; i++)
         {
             if (purchasedUpgrades[i] is RingUpgrade ring)
-                total += ring.GetStatBonus(character, stat, ability);
+                total += ring.GetStatBonus(character, stat, ability) * GetPurchaseCount(ring);
         }
 
         return total;
@@ -511,6 +542,7 @@ public class UpdateManager : MonoBehaviour
     public void ResetRuntimeUpgrades()
     {
         purchasedUpgrades.Clear();
+        purchaseCounts.Clear();
 
         appliedToUnits.Clear();
         appliedToCharacters.Clear();
@@ -520,6 +552,7 @@ public class UpdateManager : MonoBehaviour
 
 
         currentUnit = null;
+        PurchasesChanged?.Invoke();
 
         Debug.Log(
             "[UPGRADE RESET] Runtime upgrades cleared."
@@ -558,7 +591,8 @@ public class UpdateManager : MonoBehaviour
 
             string id = GetUpgradeSaveKey(upgrade);
 
-            if (!ids.Contains(id))
+            int copies = GetPurchaseCount(upgrade);
+            for (int i = 0; i < copies; i++)
                 ids.Add(id);
         }
 
@@ -581,6 +615,7 @@ public class UpdateManager : MonoBehaviour
         }
 
         purchasedUpgrades.Clear();
+        purchaseCounts.Clear();
 
         appliedToUnits.Clear();
         appliedToCharacters.Clear();
@@ -602,10 +637,10 @@ public class UpdateManager : MonoBehaviour
                 continue;
             }
 
-            if (!purchasedUpgrades.Contains(upgrade))
-                purchasedUpgrades.Add(upgrade);
+            RecordPurchase(upgrade);
         }
 
+        PurchasesChanged?.Invoke();
         Debug.Log(
             "[UpdateManager] Restored " +
             purchasedUpgrades.Count +
@@ -646,7 +681,7 @@ public class UpdateManager : MonoBehaviour
     private UpgradeSO FindUpgradeById(string id)
     {
         if (allUpgradesCache == null)
-            allUpgradesCache = Resources.LoadAll<UpgradeSO>("");
+            allUpgradesCache = Resources.LoadAll<UpgradeSO>("Upgrades");
 
         // SaveId first: that is what current saves contain.
         foreach (UpgradeSO upgrade in allUpgradesCache)

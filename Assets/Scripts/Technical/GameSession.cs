@@ -5,6 +5,73 @@ public class GameSession : MonoBehaviour
     public static GameSession Instance { get; private set; }
 
     public SquadSO SelectedSquad { get; private set; }
+    public const int PetNameLimit = 16;
+    public string PetName { get; private set; }
+    public bool AlternateLoadout { get; private set; }
+
+    private SquadSO runtimeSquad;
+    private CharacterSO runtimeCompanion;
+
+    private void Equip(SquadSO squad, bool alternate)
+    {
+        ClearRuntimeCopies();
+        SelectedSquad = squad;
+        AlternateLoadout = alternate && squad.HasAlternative && squad.IsUnlocked;
+        if (!AlternateLoadout)
+            return;
+
+        // A run owns its equipment. Never mutate the shared character asset.
+        runtimeSquad = Instantiate(squad);
+        runtimeSquad.name = squad.name;
+        if (squad.alternateCompanion != null)
+        {
+            runtimeSquad.squadMembers[1] = squad.alternateCompanion;
+        }
+        else
+        {
+            runtimeCompanion = Instantiate(squad.squadMembers[1]);
+            runtimeCompanion.name = squad.squadMembers[1].name;
+            runtimeCompanion.ReplaceAbility(0, squad.alternateFirstAbility);
+            runtimeSquad.squadMembers[1] = runtimeCompanion;
+        }
+        SelectedSquad = runtimeSquad;
+    }
+
+    private void ClearRuntimeCopies()
+    {
+        if (runtimeCompanion != null)
+            Destroy(runtimeCompanion);
+        if (runtimeSquad != null)
+            Destroy(runtimeSquad);
+        runtimeSquad = null;
+        runtimeCompanion = null;
+        AlternateLoadout = false;
+    }
+
+    private void SetPetName(string name)
+    {
+        // This is plain text inside a rich-text tooltip.
+        string value = (name ?? "").Replace("<", "").Replace(">", "")
+            .Replace("\r", "").Replace("\n", "").Trim();
+
+        if (value.Length > PetNameLimit)
+            value = value.Substring(0, char.IsHighSurrogate(value[PetNameLimit - 1])
+                ? PetNameLimit - 1 : PetNameLimit);
+
+        PetName = value;
+    }
+
+    public string DisplayName(CharacterSO character)
+    {
+        if (!string.IsNullOrEmpty(PetName) && SelectedSquad != null &&
+            SelectedSquad.squadMembers != null && SelectedSquad.squadMembers.Length > 1 &&
+            SelectedSquad.squadMembers[1] == character)
+        {
+            return PetName;
+        }
+
+        return character.characterName;
+    }
 
     // The game scene still has to build the map for this run:
     // generate it (new run) or load it (IsLoadingSavedRun).
@@ -35,12 +102,13 @@ public class GameSession : MonoBehaviour
     }
 
     // NEW GAME
-    public void SetSelectedSquad(SquadSO squad)
+    public void SetSelectedSquad(SquadSO squad, string petName = null, bool alternate = false)
     {
         if (squad == null)
             return;
 
-        SelectedSquad = squad;
+        Equip(squad, alternate && squad.IsUnlocked);
+        SetPetName(petName);
         NewRunPending = true;
         IsLoadingSavedRun = false;
         StartingUpgradePending = true;
@@ -54,12 +122,14 @@ public class GameSession : MonoBehaviour
         StartingUpgradePending = false;
     }
 
-    public void RestoreSelectedSquad(SquadSO squad)
+    public void RestoreSelectedSquad(SquadSO squad, string petName = null, bool alternate = false)
     {
         if (squad == null)
             return;
 
-        SelectedSquad = squad;
+        // Continue exactly the saved loadout, even after moving a save to a new device.
+        Equip(squad, alternate);
+        SetPetName(petName);
         NewRunPending = false;
         IsLoadingSavedRun = true;
         StartingUpgradePending = false;
@@ -103,7 +173,9 @@ public class GameSession : MonoBehaviour
     // CLEAR SESSION
     public void ClearSelectedSquad()
     {
+        ClearRuntimeCopies();
         SelectedSquad = null;
+        PetName = null;
         NewRunPending = false;
         IsLoadingSavedRun = false;
         StartingUpgradePending = false;
@@ -111,6 +183,7 @@ public class GameSession : MonoBehaviour
 
     private void OnDestroy()
     {
+        ClearRuntimeCopies();
         if (Instance == this)
             Instance = null;
     }

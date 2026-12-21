@@ -1,22 +1,29 @@
-
 using System;
 using System.Collections.Generic;
+
+public enum MapReward { None, Ring, Artifact }
 
 [Serializable]
 public class GameSaveData
 {
-    // Version 3 added worldId.
-    public const int CurrentSaveVersion = 3;
+    // Version 2 added playerHealth.
+    // Version 3 keeps pet names and stable encounter IDs independent of UI text.
+    // Version 4 adds the campaign world and the equipped companion preset.
+    public const int CurrentSaveVersion = 4;
 
     // Saves written before playerHealth existed have no value for it.
     public const int UnknownHealth = -1;
 
     public int saveVersion = CurrentSaveVersion;
 
-    // Identifies which WorldSO this save belongs to.
+    // Identifies which WorldSO this save belongs to (kept from RTSSS).
     public string worldId;
 
     public string selectedSquadId;
+    public string petName;
+    public int worldIndex;
+    public bool alternateLoadout;
+    public MapReward pendingReward;
 
     // Hero health at the moment of the save.
     // UnknownHealth means "start the hero at full health".
@@ -26,6 +33,7 @@ public class GameSaveData
 
     // Each entry is UpgradeSO.SaveId, or the asset name when the
     // upgrade has no SaveId.
+    // Repeated ring IDs represent additional copies. Artifacts remain unique.
     public List<string> purchasedUpgradeIds =
         new List<string>();
 
@@ -50,6 +58,7 @@ public class SavedNode
     public float y;
 
     public string encounterName;
+    public string encounterId;
 
     public bool isUnlocked;
     public bool isCompleted;
