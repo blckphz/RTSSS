@@ -20,9 +20,6 @@ public class transitionGameManager : MonoBehaviour
     [SerializeField]
     private GameObject transitionObject;
 
-    public bool IsTransitionPlaying =>
-        transitionObject != null && transitionObject.activeInHierarchy;
-
 
     // ============================================================
     // MANAGERS
@@ -60,7 +57,7 @@ public class transitionGameManager : MonoBehaviour
         if (gameStateManager == null)
         {
             gameStateManager =
-                FindAnyObjectByType<GameStateManager>();
+                FindFirstObjectByType<GameStateManager>();
         }
 
 
@@ -71,7 +68,7 @@ public class transitionGameManager : MonoBehaviour
         if (encounterManager == null)
         {
             encounterManager =
-                FindAnyObjectByType<EncounterManager>();
+                FindFirstObjectByType<EncounterManager>();
         }
 
 
@@ -195,7 +192,7 @@ public class transitionGameManager : MonoBehaviour
             if (gameStateManager == null)
             {
                 gameStateManager =
-                    FindAnyObjectByType<GameStateManager>();
+                    FindFirstObjectByType<GameStateManager>();
             }
 
 
@@ -225,7 +222,7 @@ public class transitionGameManager : MonoBehaviour
         if (gameStateManager == null)
         {
             gameStateManager =
-                FindAnyObjectByType<GameStateManager>();
+                FindFirstObjectByType<GameStateManager>();
         }
 
 

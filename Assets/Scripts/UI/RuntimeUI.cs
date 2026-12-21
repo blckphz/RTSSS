@@ -2,24 +2,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+// Small helpers for UI that is built in code instead of in a scene
+// (options menu, tutorial box). Plain coloured rectangles and the
+// default TextMeshPro font: simple on purpose, easy to restyle later
+// or to replace with a prefab.
 public static class RuntimeUI
 {
-    private static TileTheme theme;
-    public static TileTheme Theme
-    {
-        get
-        {
-            if (theme == null)
-                theme = Resources.Load<TileTheme>("TrialTheme");
-            return theme;
-        }
-    }
-
-    public static readonly Color Ink = new Color32(59, 31, 31, 255);
-    public static readonly Color Rust = new Color32(124, 54, 29, 255);
-    public static readonly Color Cream = new Color32(255, 235, 181, 255);
-    public static readonly Color Gold = new Color32(255, 196, 81, 255);
-
     public static readonly Color PanelColor =
         new Color(0.09f, 0.09f, 0.12f, 0.97f);
 
@@ -54,16 +42,6 @@ public static class RuntimeUI
     // RECTS
     // ============================================================
 
-    public static void FitGameOverlay(Canvas canvas, int sortingOrder)
-    {
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = sortingOrder;
-        var scaler = canvas.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1600, 900);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-    }
-
     public static RectTransform CreateRect(
         string name,
         Transform parent,
@@ -78,86 +56,6 @@ public static class RuntimeUI
         rect.anchoredPosition = position;
 
         return rect;
-    }
-
-    public static void Place(RectTransform rect, Transform parent, Vector2 center, Vector2 size)
-    {
-        if (rect.parent != parent)
-            rect.SetParent(parent, false);
-
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.localScale = Vector3.one;
-        rect.localRotation = Quaternion.identity;
-        rect.sizeDelta = size;
-        rect.anchoredPosition3D = center;
-    }
-
-    public static Image Frame(string name, Transform parent, Vector2 at, Vector2 size, Sprite sprite)
-    {
-        var image = CreatePanel(name, parent, at, size, Color.white);
-        image.sprite = sprite;
-        image.type = Image.Type.Sliced;
-        image.raycastTarget = false;
-        return image;
-    }
-
-    public static TextMeshProUGUI Label(string caption, Transform parent,
-        Vector2 at, Vector2 size, float fontSize, Color color,
-        TextAlignmentOptions alignment = TextAlignmentOptions.Left)
-    {
-        var text = CreateText("Label", parent, caption, fontSize, at, size, alignment);
-        text.color = color;
-        return text;
-    }
-
-    public static void StyleButton(Button button, Transform parent, string caption,
-        Vector2 at, Vector2 size, bool primary = false)
-    {
-        var rect = (RectTransform)button.transform;
-        Place(rect, parent, at, size);
-        button.gameObject.SetActive(true);
-
-        if (!button.TryGetComponent(out Image image))
-            image = button.gameObject.AddComponent<Image>();
-        image.sprite = primary ? Theme.brass : Theme.oak;
-        image.type = Image.Type.Sliced;
-        image.color = Color.white;
-        image.raycastTarget = true;
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.ColorTint;
-        var colors = ColorBlock.defaultColorBlock;
-        colors.normalColor = new Color(0.93f, 0.89f, 0.85f);
-        colors.highlightedColor = Color.white;
-        colors.selectedColor = Color.white;
-        colors.pressedColor = new Color(0.77f, 0.68f, 0.54f);
-        colors.disabledColor = new Color(0.65f, 0.62f, 0.6f, 1f);
-        colors.fadeDuration = 0.09f;
-        button.colors = colors;
-
-        var text = button.GetComponentInChildren<TMP_Text>(true);
-        if (text == null)
-            text = CreateText("Label", rect, caption, 36f, Vector2.zero, size);
-
-        Place(text.rectTransform, rect, Vector2.zero, size - new Vector2(22f, 10f));
-        text.font = Theme.font;
-        text.margin = Vector4.zero;
-        text.text = caption;
-        text.color = primary ? Ink : Cream;
-        text.fontSizeMin = 20f;
-        text.fontSizeMax = Mathf.Min(size.y * 0.49f, 44f);
-        text.enableAutoSizing = true;
-        text.alignment = TextAlignmentOptions.Center;
-        text.raycastTarget = false;
-    }
-
-    public static Button ActionButton(string caption, Transform parent, Vector2 at, Vector2 size,
-        UnityEngine.Events.UnityAction onClick, bool primary = false)
-    {
-        var rect = CreateRect(caption, parent, at, size);
-        var button = rect.gameObject.AddComponent<Button>();
-        StyleButton(button, parent, caption, at, size, primary);
-        button.onClick.AddListener(onClick);
-        return button;
     }
 
     public static void Stretch(RectTransform rect)
@@ -213,8 +111,6 @@ public static class RuntimeUI
         TextMeshProUGUI text =
             rect.gameObject.AddComponent<TextMeshProUGUI>();
 
-        if (Theme != null && Theme.font != null)
-            text.font = Theme.font;
         text.text = content;
         text.fontSize = fontSize;
         text.alignment = alignment;

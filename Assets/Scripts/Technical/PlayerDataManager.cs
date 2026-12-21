@@ -17,10 +17,6 @@ public class PlayerDataManager : MonoBehaviour
     // is initialized. 0 or less means there is nothing to apply.
     private int pendingSavedHealth;
 
-    // A map can be saved before the hero has been placed on the board.
-    public int HealthForSave => initialized ? currentHealth :
-        pendingSavedHealth > 0 ? pendingSavedHealth : GameSaveData.UnknownHealth;
-
 
     // ==================================================
     // PERSISTENT ABILITY STATE
@@ -61,8 +57,7 @@ public class PlayerDataManager : MonoBehaviour
 
         Instance = this;
 
-        // Scene-owned. The same object also controls map transitions.
-        // Health persists across encounters here and across scenes in the save.
+        DontDestroyOnLoad(gameObject);
     }
 
 
@@ -188,28 +183,10 @@ public class PlayerDataManager : MonoBehaviour
                 maxHealth);
     }
 
-    // A health ring preserves the amount of damage taken. Claiming a
-    // pending reward before the first deployment after Continue works too.
-    public void GainMaxHealth(int gain)
-    {
-        if (gain <= 0)
-            return;
-
-        if (initialized)
-        {
-            maxHealth += gain;
-            if (currentHealth > 0)
-                currentHealth = Mathf.Min(maxHealth, currentHealth + gain);
-        }
-        else if (pendingSavedHealth > 0)
-            pendingSavedHealth += gain;
-    }
-
     public void FullHeal()
     {
-        // The hero may not be on the board yet after a load.
-        pendingSavedHealth = 0;
-        currentHealth = maxHealth;
+        currentHealth =
+            maxHealth;
     }
 
 
@@ -290,11 +267,5 @@ public class PlayerDataManager : MonoBehaviour
     public void ClearAbilityData()
     {
         abilityStates.Clear();
-    }
-
-    private void OnDestroy()
-    {
-        if (Instance == this)
-            Instance = null;
     }
 }
