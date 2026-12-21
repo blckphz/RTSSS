@@ -1,4 +1,3 @@
-
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,31 +30,26 @@ public class UpgradeCardUI : MonoBehaviour
 
         if (cardButton == null)
         {
-            Debug.LogError("[UpgradeCardUI] Missing Button.", this);
             valid = false;
         }
 
         if (nameText == null)
         {
-            Debug.LogError("[UpgradeCardUI] Name Text is missing.", this);
             valid = false;
         }
 
         if (iconImage == null)
         {
-            Debug.LogError("[UpgradeCardUI] Icon Image is missing.", this);
             valid = false;
         }
 
         if (descriptionText == null)
         {
-            Debug.LogError("[UpgradeCardUI] Description Text is missing.", this);
             valid = false;
         }
 
         if (rarityText == null)
         {
-            Debug.LogError("[UpgradeCardUI] Rarity Text is missing.", this);
             valid = false;
         }
 

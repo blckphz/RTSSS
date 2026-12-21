@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 
@@ -33,6 +32,13 @@ public class GameSaveData
     // Older saves have none, which simply means zero.
     public List<SavedRunStat> runStats =
         new List<SavedRunStat>();
+
+    // A reward won but not picked yet when the game was saved, so quitting
+    // on the reward screen does not lose it. Older saves have none.
+    public const int NoReward = 0;
+    public const int RingReward = 1;
+    public const int ArtifactReward = 2;
+    public int pendingReward = NoReward;
 
     public bool HasPlayerHealth()
     {

@@ -8,10 +8,6 @@ using System.Collections.Generic;
 // The counters start at zero with a new run and are saved with the run.
 public static class RunStats
 {
-    // ============================================================
-    // KEYS
-    // ============================================================
-
     public const string TurretHealthRestored = "turret_health_restored";
     public const string TurretHeals = "turret_heals";
 
@@ -24,10 +20,6 @@ public static class RunStats
     public const string BombStuns = "bomb_stuns";
 
     public const string TurretCharges = "turret_charges";
-
-    // ============================================================
-    // COUNTERS
-    // ============================================================
 
     private static readonly Dictionary<string, float> values =
         new Dictionary<string, float>();
@@ -59,10 +51,6 @@ public static class RunStats
     {
         values.Clear();
     }
-
-    // ============================================================
-    // SAVE / LOAD
-    // ============================================================
 
     public static List<SavedRunStat> ToSaveList()
     {

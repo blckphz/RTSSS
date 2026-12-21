@@ -5,10 +5,6 @@ public class PlayerDataManager : MonoBehaviour
 {
     public static PlayerDataManager Instance { get; private set; }
 
-    // ==================================================
-    // HEALTH
-    // ==================================================
-
     private int currentHealth;
     private int maxHealth;
     private bool initialized;
@@ -16,11 +12,6 @@ public class PlayerDataManager : MonoBehaviour
     // Health read from a save file, applied the first time the hero
     // is initialized. 0 or less means there is nothing to apply.
     private int pendingSavedHealth;
-
-
-    // ==================================================
-    // PERSISTENT ABILITY STATE
-    // ==================================================
 
     [System.Serializable]
     private class PersistentAbilityState
@@ -42,11 +33,6 @@ public class PlayerDataManager : MonoBehaviour
     private readonly List<PersistentAbilityState> abilityStates =
         new List<PersistentAbilityState>();
 
-
-    // ==================================================
-    // UNITY
-    // ==================================================
-
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -59,11 +45,6 @@ public class PlayerDataManager : MonoBehaviour
 
         DontDestroyOnLoad(gameObject);
     }
-
-
-    // ==================================================
-    // HEALTH INITIALIZE
-    // ==================================================
 
     public void Initialize(CharacterSO character)
     {
@@ -104,11 +85,6 @@ public class PlayerDataManager : MonoBehaviour
         }
     }
 
-
-    // ==================================================
-    // RUN LIFECYCLE
-    // ==================================================
-
     // True once the hero has been spawned in this run, which is
     // when currentHealth starts to mean something.
     public bool IsInitialized()
@@ -137,10 +113,6 @@ public class PlayerDataManager : MonoBehaviour
 
         pendingSavedHealth = Mathf.Max(0, savedHealth);
     }
-
-    // ==================================================
-    // HEALTH
-    // ==================================================
 
     public void SetHealth(int health)
     {
@@ -189,11 +161,6 @@ public class PlayerDataManager : MonoBehaviour
             maxHealth;
     }
 
-
-    // ==================================================
-    // ABILITY DATA
-    // ==================================================
-
     public AbilityData GetOrCreateAbilityData(
         CharacterSO character,
         AbilitySO ability)
@@ -229,11 +196,6 @@ public class PlayerDataManager : MonoBehaviour
         return newState.runtimeData;
     }
 
-
-    // ==================================================
-    // PREPARE NEW ENCOUNTER
-    // ==================================================
-
     public void PrepareAbilitiesForNewEncounter()
     {
         for (int i = 0; i < abilityStates.Count; i++)
@@ -254,11 +216,6 @@ public class PlayerDataManager : MonoBehaviour
             state.runtimeData.ResetUses();
         }
     }
-
-
-    // ==================================================
-    // CLEAR ABILITY DATA
-    // ==================================================
 
     // Call this ONLY when starting a completely
     // new game/run.

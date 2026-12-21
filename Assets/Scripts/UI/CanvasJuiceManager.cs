@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System.Collections;
@@ -7,18 +6,10 @@ public class CanvasJuiceManager : MonoBehaviour
 {
     public static CanvasJuiceManager Instance;
 
-    // =========================================================
-    // CANVAS / INFO BOX
-    // =========================================================
-
     [Header("Canvas / Info Box")]
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private GameObject infoBox;
     [SerializeField] private Camera uiCamera;
-
-    // =========================================================
-    // INFO BOX ANIMATION
-    // =========================================================
 
     [Header("Info Box Animation")]
     [SerializeField] private float hoverTransparency = 1f;
@@ -33,10 +24,6 @@ public class CanvasJuiceManager : MonoBehaviour
 
     [SerializeField] private float scaleAnimationDuration = 0.3f;
 
-    // =========================================================
-    // CAMERA
-    // =========================================================
-
     [Header("Camera")]
     [SerializeField] private Transform cameraTarget;
     [SerializeField] private Transform normalPosition;
@@ -44,70 +31,34 @@ public class CanvasJuiceManager : MonoBehaviour
     [SerializeField] private Vector3 unitCameraOffset;
     [SerializeField] private float cameraMoveDuration = 0.5f;
 
-    // =========================================================
-    // CAMERA LOCK
-    // =========================================================
-
     [Header("Camera Lock")]
     [SerializeField] private bool inspectMode = false;
     [SerializeField] private InputActionReference cameraLockAction;
 
-    // =========================================================
-    // FREE CAMERA
-    // =========================================================
-
     [Header("Free Camera")]
     [SerializeField] private cameraMoveScript freeCamera;
-
-    // =========================================================
-    // UNIT FOLLOWING
-    // =========================================================
 
     [Header("Unit Following")]
     [SerializeField] private float unitFollowSpeed = 8f;
 
-    // =========================================================
-    // MANAGERS
-    // =========================================================
-
     [Header("Managers")]
     [SerializeField] private CanvasInfoManager canvasInfoManager;
-
-    // =========================================================
-    // SELECTION
-    // =========================================================
 
     private Transform currentSelectedUnit;
     private Transform currentFollowTarget;
 
-    // =========================================================
-    // SAVED FREE CAMERA POSITION
-    // =========================================================
-
     private Vector3 savedFreeCameraPosition;
     private bool hasSavedFreeCameraPosition = false;
-
-    // =========================================================
-    // INFO BOX POSITION / SCALE
-    // =========================================================
 
     private Vector3 cachedInfoBoxPosition;
     private Vector3 cachedInfoBoxScale;
     private bool hasCachedInfoBoxPosition = false;
-
-    // =========================================================
-    // COROUTINES
-    // =========================================================
 
     private Coroutine fadeCoroutine;
     private Coroutine infoBoxMoveCoroutine;
     private Coroutine cameraMoveCoroutine;
     private Coroutine followCoroutine;
     private Coroutine normalCameraCoroutine;
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
@@ -160,10 +111,6 @@ public class CanvasJuiceManager : MonoBehaviour
         // Tooltip positioning is handled exclusively by tooltipManager.
     }
 
-    // =========================================================
-    // INFO BOX POSITION / SCALE
-    // =========================================================
-
     private void CacheInfoBoxPosition()
     {
         if (infoBox == null)
@@ -189,10 +136,6 @@ public class CanvasJuiceManager : MonoBehaviour
     {
         return cachedInfoBoxScale * hiddenScale;
     }
-
-    // =========================================================
-    // SHOW INFO BOX
-    // =========================================================
 
     private void ShowInfoBox()
     {
@@ -272,10 +215,6 @@ public class CanvasJuiceManager : MonoBehaviour
         infoBoxMoveCoroutine = null;
     }
 
-    // =========================================================
-    // HIDE INFO BOX - NORMAL ANIMATED VERSION
-    // =========================================================
-
     private void HideInfoBox()
     {
         if (infoBox == null || !hasCachedInfoBoxPosition)
@@ -348,10 +287,6 @@ public class CanvasJuiceManager : MonoBehaviour
         infoBoxMoveCoroutine = null;
     }
 
-    // =========================================================
-    // INSTANT HIDE - USED BY ESC
-    // =========================================================
-
     public void HideInfoBoxImmediate()
     {
         // Stop any info box animation currently running.
@@ -386,10 +321,6 @@ public class CanvasJuiceManager : MonoBehaviour
         currentSelectedUnit = null;
         StopFollowingUnit();
     }
-
-    // =========================================================
-    // CAMERA LOCK INPUT
-    // =========================================================
 
     private void OnCameraLockPerformed(InputAction.CallbackContext context)
     {
@@ -453,19 +384,11 @@ public class CanvasJuiceManager : MonoBehaviour
         return inspectMode;
     }
 
-    // =========================================================
-    // ABILITY CHECK
-    // =========================================================
-
     private bool HasSelectedAbility()
     {
         return canvasInfoManager != null &&
                canvasInfoManager.HasSelectedAbility();
     }
-
-    // =========================================================
-    // UNIT SELECTION
-    // =========================================================
 
     public void ShowUnitInfo(Transform unit)
     {
@@ -554,10 +477,6 @@ public class CanvasJuiceManager : MonoBehaviour
         followCoroutine = null;
     }
 
-    // =========================================================
-    // STOP FOLLOWING
-    // =========================================================
-
     public void StopFollowingUnit()
     {
         currentFollowTarget = null;
@@ -574,10 +493,6 @@ public class CanvasJuiceManager : MonoBehaviour
         currentSelectedUnit = null;
         StopFollowingUnit();
     }
-
-    // =========================================================
-    // ABILITY CAMERA
-    // =========================================================
 
     public void MoveCameraToAbilityPosition()
     {
@@ -604,10 +519,6 @@ public class CanvasJuiceManager : MonoBehaviour
 
         cameraMoveCoroutine = StartCoroutine(MoveCameraCoroutine(targetPosition));
     }
-
-    // =========================================================
-    // RETURN TO SAVED FREE CAMERA POSITION
-    // =========================================================
 
     private void MoveCameraBackToSavedFreePosition()
     {
@@ -647,10 +558,6 @@ public class CanvasJuiceManager : MonoBehaviour
 
         normalCameraCoroutine = StartCoroutine(EnableFreeCameraAfterMove());
     }
-
-    // =========================================================
-    // NORMAL CAMERA
-    // =========================================================
 
     public void MoveCameraToNormalPosition()
     {
@@ -696,10 +603,6 @@ public class CanvasJuiceManager : MonoBehaviour
             EnableFreeCamera();
     }
 
-    // =========================================================
-    // FREE CAMERA
-    // =========================================================
-
     public void EnableFreeCamera()
     {
         if (freeCamera != null)
@@ -711,10 +614,6 @@ public class CanvasJuiceManager : MonoBehaviour
         if (freeCamera != null)
             freeCamera.DisableFreeMode();
     }
-
-    // =========================================================
-    // DESELECT / HIDE
-    // =========================================================
 
     public void HideHoverInfo()
     {
@@ -737,10 +636,6 @@ public class CanvasJuiceManager : MonoBehaviour
 
         MoveCameraToNormalPosition();
     }
-
-    // =========================================================
-    // CAMERA MOVEMENT
-    // =========================================================
 
     private IEnumerator MoveCameraCoroutine(Vector3 targetPosition)
     {
@@ -777,10 +672,6 @@ public class CanvasJuiceManager : MonoBehaviour
 
         cameraMoveCoroutine = null;
     }
-
-    // =========================================================
-    // CANVAS FADE
-    // =========================================================
 
     private void FadeCanvasTo(float targetAlpha)
     {

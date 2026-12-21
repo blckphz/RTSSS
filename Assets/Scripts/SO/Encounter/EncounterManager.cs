@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections;
 using UnityEngine;
 
@@ -70,10 +69,6 @@ public class EncounterManager : MonoBehaviour
             ? Mathf.Max(1, currentEncounter.roundsToSurvive)
             : 1;
 
-    // ========================================================
-    // INITIALIZATION
-    // ========================================================
-
     private void Awake()
     {
         FindDependencies();
@@ -124,10 +119,6 @@ public class EncounterManager : MonoBehaviour
         if (waterManager == null)
             waterManager = FindFirstObjectByType<WaterManager>();
     }
-
-    // ========================================================
-    // ENCOUNTER START
-    // ========================================================
 
     public void StartEncounter()
     {
@@ -188,10 +179,6 @@ public class EncounterManager : MonoBehaviour
         SetEncounterState(EncounterState.Preparing);
     }
 
-    // ========================================================
-    // ENVIRONMENT
-    // ========================================================
-
     private void SetupEncounterEnvironment()
     {
         if (currentEncounter == null)
@@ -212,10 +199,6 @@ public class EncounterManager : MonoBehaviour
             musicManager.PlayMusic(currentEncounter.music);
         }
     }
-
-    // ========================================================
-    // TIDE GRID
-    // ========================================================
 
     public void InitializeTideGridForEncounter()
     {
@@ -356,10 +339,6 @@ public class EncounterManager : MonoBehaviour
                gridManager.GetHeight() < originalGridHeight;
     }
 
-    // ========================================================
-    // SURVIVAL WAVE SPAWNING
-    // ========================================================
-
     public void SpawnNextRoundEnemies()
     {
         if (!encounterRunning ||
@@ -371,10 +350,6 @@ public class EncounterManager : MonoBehaviour
 
         encounterSpawner.SpawnWave(currentEncounter, true);
     }
-
-    // ========================================================
-    // NEXT ROUND
-    // ========================================================
 
     public void NextRound()
     {
@@ -447,10 +422,6 @@ public class EncounterManager : MonoBehaviour
         roundManager.StartRound();
     }
 
-    // ========================================================
-    // UNIT DEATH
-    // ========================================================
-
     public void HandleUnitKilled(
         HealthManager killedUnit,
         string encounterUnitId)
@@ -486,10 +457,6 @@ public class EncounterManager : MonoBehaviour
         }
     }
 
-    // ========================================================
-    // HEALTH
-    // ========================================================
-
     private void HandleHealthChanged(HealthManager healthManager)
     {
         if (!encounterRunning || healthManager == null)
@@ -520,10 +487,6 @@ public class EncounterManager : MonoBehaviour
         if (encounterRunning && !HasLivingPlayer())
             EncounterDefeat();
     }
-
-    // ========================================================
-    // VICTORY
-    // ========================================================
 
     public bool CheckVictoryConditions()
     {
@@ -583,10 +546,6 @@ public class EncounterManager : MonoBehaviour
 
         SetEncounterState(EncounterState.Preparing);
     }
-
-    // ========================================================
-    // LIVING UNITS
-    // ========================================================
 
     private bool HasLivingPlayer()
     {
@@ -675,10 +634,6 @@ public class EncounterManager : MonoBehaviour
         return targetFound;
     }
 
-    // ========================================================
-    // VICTORY / DEFEAT
-    // ========================================================
-
     public void EncounterVictory()
     {
         if (!encounterRunning)
@@ -740,10 +695,6 @@ public class EncounterManager : MonoBehaviour
             gameStateManager.EncounterDefeat();
     }
 
-    // ========================================================
-    // VALIDATION
-    // ========================================================
-
     private bool ValidateEncounterDefinition()
     {
         if (currentEncounter == null)
@@ -757,12 +708,6 @@ public class EncounterManager : MonoBehaviour
                 if (currentEncounter.roundsToSurvive > 0)
                     return true;
 
-                Debug.LogWarning(
-                    $"Encounter '{currentEncounter.encounterName}' " +
-                    "cannot start: Rounds To Survive must be at least 1.",
-                    currentEncounter
-                );
-
                 return false;
 
             case VictoryCondition.DefeatSpecificEnemy:
@@ -772,13 +717,6 @@ public class EncounterManager : MonoBehaviour
                 {
                     return true;
                 }
-
-                Debug.LogWarning(
-                    $"Encounter '{currentEncounter.encounterName}' " +
-                    "cannot start: Defeat Specific Enemy needs a " +
-                    "Target Enemy Id.",
-                    currentEncounter
-                );
 
                 return false;
 
@@ -793,10 +731,6 @@ public class EncounterManager : MonoBehaviour
                encounterSpawner != null &&
                roundManager != null;
     }
-
-    // ========================================================
-    // GRID
-    // ========================================================
 
     private void SetupGrid()
     {
@@ -815,10 +749,6 @@ public class EncounterManager : MonoBehaviour
 
         RefreshGridHighlights();
     }
-
-    // ========================================================
-    // CLEANUP
-    // ========================================================
 
     // Removes every unit and obstacle left on the board after a
     // level is won, so the map isn't shown over the old fight.
@@ -860,10 +790,6 @@ public class EncounterManager : MonoBehaviour
         if (combatManager != null)
             combatManager.ClearEnemyTurnLocks();
     }
-
-    // ========================================================
-    // HELPERS
-    // ========================================================
 
     // ProtectObject now behaves as a survival encounter.
     private bool UsesSurvival()

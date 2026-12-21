@@ -1,4 +1,3 @@
-
 using System;
 using UnityEngine;
 
@@ -96,12 +95,6 @@ public class GameStateManager : MonoBehaviour
 
         if (upgradeChoiceUI == null)
         {
-            Debug.LogError(
-                "[GameStateManager] UpgradeChoiceUI could not be found. " +
-                "Starting the run without a starting upgrade.",
-                this
-            );
-
             OnStartingUpgradeSelected();
             return;
         }
@@ -140,10 +133,6 @@ public class GameStateManager : MonoBehaviour
 
         if (encounterManager == null)
         {
-            Debug.LogError(
-                "[GameStateManager] EncounterManager could not be found.",
-                this
-            );
             return;
         }
 

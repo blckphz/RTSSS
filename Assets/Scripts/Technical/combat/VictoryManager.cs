@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -77,9 +76,6 @@ public class VictoryManager : MonoBehaviour
     {
         if (victoryCanvas == null)
         {
-            Debug.LogError(
-                "[VictoryManager] Victory Canvas is not assigned!"
-            );
             return;
         }
 
@@ -115,10 +111,6 @@ public class VictoryManager : MonoBehaviour
 
         if (nextRoundButton != null)
             nextRoundButton.ResetNextRoundButton();
-        else
-            Debug.LogWarning(
-                "[VictoryManager] NextRoundButtonManager not found."
-            );
     }
 
     public void ContinueButton()
@@ -167,13 +159,6 @@ public class VictoryManager : MonoBehaviour
             yield return null;
         }
 
-        if (TransitionManager.IsAnyTransitionPlaying())
-        {
-            Debug.LogWarning(
-                "[VictoryManager] Transition wait timed out."
-            );
-        }
-
         // The level is over: clear leftover units and obstacles.
         EncounterManager encounterManager =
             FindFirstObjectByType<EncounterManager>();
@@ -194,19 +179,11 @@ public class VictoryManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError(
-                "[VictoryManager] LevelMapManager not found!"
-            );
-
             if (musicManager != null)
                 musicManager.PlayMapMusic();
         }
 
         returningToMap = false;
         UpdateContinueButton();
-
-        Debug.Log(
-            "[VictoryManager] Returned to map. Pending reward processed."
-        );
     }
 }

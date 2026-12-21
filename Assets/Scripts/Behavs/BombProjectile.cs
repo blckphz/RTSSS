@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class BombProjectile : MonoBehaviour
@@ -27,10 +26,6 @@ public class BombProjectile : MonoBehaviour
     private Quaternion originalRotation;
     private bool initialized;
     private bool hasExploded;
-
-    // ============================================================
-    // BACKWARDS-COMPATIBLE INITIALIZE
-    // ============================================================
 
     public void Initialize(
         GameObject user,
@@ -73,10 +68,6 @@ public class BombProjectile : MonoBehaviour
             null);
     }
 
-    // ============================================================
-    // BACKWARDS-COMPATIBLE INITIALIZE WITH SHAPE
-    // ============================================================
-
     public void Initialize(
         GameObject user,
         Vector3 targetPosition,
@@ -100,10 +91,6 @@ public class BombProjectile : MonoBehaviour
             explosionShape,
             null);
     }
-
-    // ============================================================
-    // INITIALIZE WITH SOURCE ABILITY
-    // ============================================================
 
     public void Initialize(
         GameObject user,
@@ -141,18 +128,7 @@ public class BombProjectile : MonoBehaviour
         elapsedTime = 0f;
         hasExploded = false;
         initialized = true;
-
-        Debug.Log(
-            $"[BombProjectile] Initialized | " +
-            $"Radius={this.explosionRadius} | " +
-            $"Damage={this.explosionDamage} | " +
-            $"Shape={this.explosionShape}",
-            this);
     }
-
-    // ============================================================
-    // UPDATE / PROJECTILE MOVEMENT
-    // ============================================================
 
     private void Update()
     {
@@ -177,10 +153,6 @@ public class BombProjectile : MonoBehaviour
             Explode();
     }
 
-    // ============================================================
-    // EXPLOSION
-    // ============================================================
-
     private void Explode()
     {
         if (!initialized || hasExploded)
@@ -191,10 +163,6 @@ public class BombProjectile : MonoBehaviour
 
         if (explosionPrefab == null)
         {
-            Debug.LogError(
-                "[BombProjectile] Explosion prefab is not assigned.",
-                this);
-
             Destroy(gameObject);
             return;
         }
@@ -206,10 +174,6 @@ public class BombProjectile : MonoBehaviour
 
         if (explosionObject == null)
         {
-            Debug.LogError(
-                "[BombProjectile] Failed to instantiate explosion.",
-                this);
-
             Destroy(gameObject);
             return;
         }
@@ -225,11 +189,6 @@ public class BombProjectile : MonoBehaviour
 
         if (explosionAttack == null)
         {
-            Debug.LogError(
-                "[BombProjectile] Explosion prefab has no " +
-                "ExplosionAttack component.",
-                explosionObject);
-
             Destroy(explosionObject);
             Destroy(gameObject);
             return;
@@ -243,13 +202,6 @@ public class BombProjectile : MonoBehaviour
 
         // Pass the ability so the explosion can calculate critical hits.
         explosionAttack.SetSourceAbility(sourceAbility);
-
-        Debug.Log(
-            $"[BombProjectile] Explosion configured | " +
-            $"Radius={explosionRadius} | " +
-            $"Damage={explosionDamage} | " +
-            $"Shape={explosionShape}",
-            explosionObject);
 
         explosionAttack.Initialize(user);
 

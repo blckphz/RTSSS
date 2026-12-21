@@ -17,10 +17,6 @@ public class UnitData : MonoBehaviour
     [Header("Boss Settings")]
     [SerializeField] private bool isBoss = false;
 
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
-
     public void Initialize(CharacterSO characterData)
     {
         character = characterData;
@@ -31,11 +27,6 @@ public class UnitData : MonoBehaviour
         return character;
     }
 
-
-    // ============================================================
-    // BOSS SETTINGS
-    // ============================================================
-
     public bool IsBoss()
     {
         return isBoss;
@@ -45,11 +36,6 @@ public class UnitData : MonoBehaviour
     {
         isBoss = value;
     }
-
-
-    // ============================================================
-    // REFERENCES
-    // ============================================================
 
     private AttackUnit GetAttackUnit()
     {
@@ -66,11 +52,6 @@ public class UnitData : MonoBehaviour
 
         return cachedAttackUnit;
     }
-
-
-    // ============================================================
-    // ABILITY DATA
-    // ============================================================
 
     public AbilityData GetAbilityData(AbilitySO ability)
     {
@@ -190,10 +171,6 @@ public class UnitData : MonoBehaviour
         }
     }
 
-
-    // ============================================================
-    // STATS
-    // ============================================================
     //
     // This is the one place bonuses live. A new class does not add
     // fields here: its upgrades write a stat name, and its abilities
@@ -261,10 +238,6 @@ public class UnitData : MonoBehaviour
         return GetStat(stat, ability) > 0f;
     }
 
-
-    // ============================================================
-    // RUSTYMANCER SHORTCUTS
-    // ============================================================
     //
     // Kept so Rusty's abilities and upgrades read the same as before.
     // Each one is a thin wrapper around the stat table.
@@ -419,20 +392,10 @@ public class UnitData : MonoBehaviour
         return Mathf.RoundToInt(GetStat(StatKeys.BombStunDuration));
     }
 
-
-    // ============================================================
-    // RESET RUNTIME UPGRADES
-    // ============================================================
-
     public void ResetRuntimeUpgrades()
     {
         stats.Clear();
     }
-
-
-    // ============================================================
-    // RESET EVERYTHING
-    // ============================================================
 
     public void ResetRuntimeData()
     {

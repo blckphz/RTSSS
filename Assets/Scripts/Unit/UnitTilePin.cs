@@ -1,19 +1,10 @@
-
 using UnityEngine;
 
 public class UnitTilePin : MonoBehaviour
 {
-    // ==================================================
-    // REFERENCES
-    // ==================================================
-
     [Header("References")]
     [SerializeField]
     private GridManager gridManager;
-
-    // ==================================================
-    // WALKABILITY
-    // ==================================================
 
     [Header("Tile Walkability")]
     [SerializeField]
@@ -24,10 +15,6 @@ public class UnitTilePin : MonoBehaviour
         get { return isWalkable; }
     }
 
-    // ==================================================
-    // ROTATION
-    // ==================================================
-
     [Header("Rotation")]
     [SerializeField]
     private Vector3 fixedRotation = Vector3.zero;
@@ -35,27 +22,15 @@ public class UnitTilePin : MonoBehaviour
     [SerializeField]
     private bool lockRotationEveryFrame = true;
 
-    // ==================================================
-    // UNIQUE UNIT ID
-    // ==================================================
-
     [Header("Runtime Unit ID")]
     [SerializeField]
     private string unitId;
 
     private static int nextUnitId = 1;
 
-    // ==================================================
-    // TILE STATE
-    // ==================================================
-
     private Vector2Int logicalTile;
     private bool hasTile;
     private bool tileWasExplicitlyAssigned;
-
-    // ==================================================
-    // UNITY
-    // ==================================================
 
     private void Awake()
     {
@@ -110,10 +85,6 @@ public class UnitTilePin : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // UNIQUE ID
-    // ==================================================
-
     private void GenerateUniqueId()
     {
         if (!string.IsNullOrEmpty(unitId))
@@ -129,10 +100,6 @@ public class UnitTilePin : MonoBehaviour
         return unitId;
     }
 
-    // ==================================================
-    // FIND GRID MANAGER
-    // ==================================================
-
     private void FindGridManager()
     {
         if (gridManager != null)
@@ -140,10 +107,6 @@ public class UnitTilePin : MonoBehaviour
 
         gridManager = FindFirstObjectByType<GridManager>();
     }
-
-    // ==================================================
-    // REGISTER CURRENT TILE
-    // ==================================================
 
     public void RegisterCurrentTile()
     {
@@ -167,10 +130,6 @@ public class UnitTilePin : MonoBehaviour
         PinToTile();
     }
 
-    // ==================================================
-    // SET TILE
-    // ==================================================
-
     public void SetTile(Vector2Int tile)
     {
         if (gridManager == null)
@@ -192,18 +151,10 @@ public class UnitTilePin : MonoBehaviour
         ForceRotation();
     }
 
-    // ==================================================
-    // UPDATE TILE AFTER MOVEMENT
-    // ==================================================
-
     public void UpdateTileAfterMovement(Vector2Int newTile)
     {
         SetTile(newTile);
     }
-
-    // ==================================================
-    // PIN TO TILE
-    // ==================================================
 
     public void PinToTile()
     {
@@ -225,10 +176,6 @@ public class UnitTilePin : MonoBehaviour
         transform.position = targetPosition;
     }
 
-    // ==================================================
-    // FORCE ROTATION
-    // ==================================================
-
     public void ForceRotation()
     {
         Quaternion targetRotation =
@@ -242,10 +189,6 @@ public class UnitTilePin : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // GET TILE
-    // ==================================================
-
     public Vector2Int GetTile()
     {
         return logicalTile;
@@ -256,27 +199,15 @@ public class UnitTilePin : MonoBehaviour
         return logicalTile;
     }
 
-    // ==================================================
-    // HAS TILE
-    // ==================================================
-
     public bool HasTile()
     {
         return hasTile;
     }
 
-    // ==================================================
-    // GET GRID MANAGER
-    // ==================================================
-
     public GridManager GetGridManager()
     {
         return gridManager;
     }
-
-    // ==================================================
-    // SET FIXED ROTATION
-    // ==================================================
 
     public void SetFixedRotation(Vector3 rotation)
     {
@@ -284,18 +215,10 @@ public class UnitTilePin : MonoBehaviour
         ForceRotation();
     }
 
-    // ==================================================
-    // GET FIXED ROTATION
-    // ==================================================
-
     public Vector3 GetFixedRotation()
     {
         return fixedRotation;
     }
-
-    // ==================================================
-    // REFRESH TILE FROM WORLD
-    // ==================================================
 
     public void RefreshTileFromWorldPosition()
     {
@@ -316,10 +239,6 @@ public class UnitTilePin : MonoBehaviour
         hasTile = true;
         tileWasExplicitlyAssigned = false;
     }
-
-    // ==================================================
-    // SET WALKABILITY
-    // ==================================================
 
     public void SetWalkable(bool value)
     {

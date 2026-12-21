@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class BarrelBehav : MonoBehaviour
@@ -41,10 +40,6 @@ public class BarrelBehav : MonoBehaviour
     {
         if (enemyPrefab == null)
         {
-            Debug.LogWarning(
-                "Barrel has no enemy prefab assigned!",
-                this
-            );
             return;
         }
 
@@ -71,13 +66,6 @@ public class BarrelBehav : MonoBehaviour
         if (spawnedHealth != null)
         {
             spawnedHealth.SetProtectedAttackId(killingAttackId);
-        }
-        else
-        {
-            Debug.LogWarning(
-                "Spawned enemy has no HealthManager component.",
-                spawnedEnemy
-            );
         }
     }
 }

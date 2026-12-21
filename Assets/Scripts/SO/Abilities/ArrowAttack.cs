@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -57,10 +56,6 @@ public class ArrowAttack : AbilitySO
 
         if (arrowPrefab == null)
         {
-            Debug.LogWarning(
-                "[ArrowAttack] Arrow prefab is not assigned.",
-                this
-            );
             return false;
         }
 
@@ -80,10 +75,6 @@ public class ArrowAttack : AbilitySO
 
         if (targetUnit == null && barrel == null)
         {
-            Debug.LogWarning(
-                $"[ArrowAttack] Target has no AttackUnit or ExplosiveBarrel: {target.name}",
-                target
-            );
             return false;
         }
 
@@ -121,10 +112,6 @@ public class ArrowAttack : AbilitySO
 
         if (direction.sqrMagnitude <= 0.0001f)
         {
-            Debug.LogWarning(
-                "[ArrowAttack] Could not calculate a valid firing direction.",
-                user
-            );
             return false;
         }
 
@@ -147,11 +134,6 @@ public class ArrowAttack : AbilitySO
 
         if (arrow == null)
         {
-            Debug.LogError(
-                "[ArrowAttack] The arrow prefab is missing ArrowProjectile.",
-                projectile
-            );
-
             Destroy(projectile);
             return false;
         }

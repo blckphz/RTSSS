@@ -1,5 +1,4 @@
-﻿
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,9 +23,6 @@ public class UIManager : MonoBehaviour
 
     private readonly List<IAbilityAimPreview> aimPreviews =
         new List<IAbilityAimPreview>();
-
-    [Header("Debug")]
-    [SerializeField] private bool debugTurretHealing = true;
 
     private CanvasInfoManager canvasInfoManager;
 
@@ -97,12 +93,6 @@ public class UIManager : MonoBehaviour
         UpdateAbilityPreview();
     }
 
-    private void LogTurret(string message)
-    {
-        if (debugTurretHealing)
-            Debug.Log("[Turret Healing UI] " + message);
-    }
-
     private void CheckRightClick()
     {
         if (Mouse.current == null ||
@@ -155,19 +145,10 @@ public class UIManager : MonoBehaviour
                 if (selectedAbility != null &&
                     selectedAbility.HealsFriendlyTurrets)
                 {
-                    LogTurret(
-                        $"Friendly target clicked with {selectedAbility.name}. " +
-                        "Attempting turret healing."
-                    );
-
                     if (!TryUseFriendlyTurretHeal(
                             clickedTrigger.gameObject,
                             selectedAbility))
                     {
-                        LogTurret(
-                            "Friendly turret attack was rejected. " +
-                            "The target was not selected."
-                        );
                     }
 
                     return;
@@ -215,7 +196,6 @@ public class UIManager : MonoBehaviour
 
         if (CurrentSelection == null)
         {
-            LogTurret("No Engineer is selected.");
             return false;
         }
 
@@ -223,14 +203,12 @@ public class UIManager : MonoBehaviour
 
         if (attackUnit == null)
         {
-            LogTurret("Selected unit has no AttackUnit.");
             return false;
         }
 
         if (attackUnit.GetTeam() != Team.Player &&
             attackUnit.GetTeam() != Team.Ally)
         {
-            LogTurret("Selected attacker is not player-controlled.");
             return false;
         }
 
@@ -238,13 +216,11 @@ public class UIManager : MonoBehaviour
 
         if (unitData == null)
         {
-            LogTurret("Selected attacker has no UnitData.");
             return false;
         }
 
         if (!unitData.HasMeleeTurretHealUpgrade())
         {
-            LogTurret("Engineer does not have the turret healing upgrade.");
             return false;
         }
 
@@ -252,7 +228,6 @@ public class UIManager : MonoBehaviour
 
         if (turret == null)
         {
-            LogTurret("Clicked friendly target has no turretbehav.");
             return false;
         }
 
@@ -260,49 +235,30 @@ public class UIManager : MonoBehaviour
 
         if (turretHealth == null)
         {
-            LogTurret("Turret has no HealthManager.");
             return false;
         }
 
         if (turretHealth.IsDead())
         {
-            LogTurret("Turret is dead.");
             return false;
         }
 
         if (turretHealth.GetTeam() != attackUnit.GetTeam())
         {
-            LogTurret("Turret is not on the Engineer's team.");
             return false;
         }
 
         if (!attackUnit.IsAbilityReady(ability))
         {
-            LogTurret($"{ability.name} is not ready.");
             return false;
         }
-
-        LogTurret(
-            $"Calling Attack() from {attackUnit.name} " +
-            $"on friendly turret {targetObject.name}."
-        );
 
         bool used = attackUnit.PlayerAttack(targetObject, ability);
 
         if (!used)
         {
-            LogTurret(
-                "AttackUnit rejected the turret attack. " +
-                "Check IsValidTarget() and FrontAttack.CanHit()."
-            );
-
             return false;
         }
-
-        LogTurret(
-            $"Attack accepted. Attacker: {attackUnit.name}, " +
-            $"target: {targetObject.name}."
-        );
 
         ClearSelectedAbility(false);
 
@@ -562,11 +518,6 @@ public class UIManager : MonoBehaviour
 
             if (targetUnit == null)
             {
-                Debug.LogWarning(
-                    $"[UIManager] Ability target '{targetObject.name}' " +
-                    "has no AttackUnit."
-                );
-
                 return false;
             }
 

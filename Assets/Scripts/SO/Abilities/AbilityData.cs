@@ -11,22 +11,12 @@ public class AbilityData
     private List<int> chargeCooldowns =
         new List<int>();
 
-
-    // =========================================================
-    // CONSTRUCTOR
-    // =========================================================
-
     public AbilityData(AbilitySO ability)
     {
         abilitySO = ability;
 
         InitializeCharges();
     }
-
-
-    // =========================================================
-    // INITIALIZE CHARGES
-    // =========================================================
 
     public void InitializeCharges()
     {
@@ -52,20 +42,10 @@ public class AbilityData
         }
     }
 
-
-    // =========================================================
-    // GET ABILITY
-    // =========================================================
-
     public AbilitySO GetAbilitySO()
     {
         return abilitySO;
     }
-
-
-    // =========================================================
-    // COOLDOWN
-    // =========================================================
 
     public int GetCooldownRemaining()
     {
@@ -107,7 +87,6 @@ public class AbilityData
         return lowestCooldown;
     }
 
-
     public void SetCooldown(int value)
     {
         value = Mathf.Max(0, value);
@@ -119,7 +98,6 @@ public class AbilityData
             chargeCooldowns[i] = value;
         }
     }
-
 
     public void ReduceCooldown()
     {
@@ -134,7 +112,6 @@ public class AbilityData
                 );
         }
     }
-
 
     public bool IsOnCooldown()
     {
@@ -159,11 +136,6 @@ public class AbilityData
 
         return false;
     }
-
-
-    // =========================================================
-    // USES
-    // =========================================================
 
     public int GetUsesRemaining()
     {
@@ -192,11 +164,6 @@ public class AbilityData
         return readyCharges;
     }
 
-
-    // =========================================================
-    // ADD ONE USE
-    // =========================================================
-
     public void AddUse()
     {
         if (abilitySO == null)
@@ -213,11 +180,6 @@ public class AbilityData
         // Add one immediately available use.
         chargeCooldowns.Add(0);
     }
-
-
-    // =========================================================
-    // RESET USES
-    // =========================================================
 
     public void ResetUses()
     {
@@ -239,11 +201,6 @@ public class AbilityData
         }
     }
 
-
-    // =========================================================
-    // CAN USE
-    // =========================================================
-
     public bool CanUse()
     {
         if (abilitySO == null)
@@ -259,11 +216,6 @@ public class AbilityData
 
         return GetUsesRemaining() > 0;
     }
-
-
-    // =========================================================
-    // CONSUME USE
-    // =========================================================
 
     public bool ConsumeUse()
     {
@@ -300,11 +252,6 @@ public class AbilityData
 
         return false;
     }
-
-
-    // =========================================================
-    // DEBUG
-    // =========================================================
 
     public override string ToString()
     {

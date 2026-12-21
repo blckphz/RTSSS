@@ -10,20 +10,10 @@ public class HealAbilitySO : AbilitySO
     [SerializeField, Min(0)]
     private int healAmount = 10;
 
-
-    // ==================================================
-    // GETTER
-    // ==================================================
-
     public int GetHealAmount()
     {
         return healAmount;
     }
-
-
-    // ==================================================
-    // CAN HIT
-    // ==================================================
 
     public override bool CanHit(
         GridManager gridManager,
@@ -40,14 +30,11 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         AttackUnit userUnit =
             user.GetComponent<AttackUnit>();
 
-
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
-
 
         if (
             userUnit == null ||
@@ -57,12 +44,10 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         if (targetUnit.IsDead())
         {
             return false;
         }
-
 
         if (
             !IsFriendlyTarget(
@@ -74,12 +59,10 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         Vector2Int targetPosition =
             gridManager.WorldToGridPosition(
                 target.transform.position
             );
-
 
         return CanHitTile(
             gridManager,
@@ -87,11 +70,6 @@ public class HealAbilitySO : AbilitySO
             targetPosition
         );
     }
-
-
-    // ==================================================
-    // CAN HIT TILE
-    // ==================================================
 
     public override bool CanHitTile(
         GridManager gridManager,
@@ -107,7 +85,6 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         if (
             !gridManager.IsInsideGrid(
                 targetPosition
@@ -117,26 +94,21 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         GameObject target =
             gridManager.GetUnitAt(
                 targetPosition
             );
-
 
         if (target == null)
         {
             return false;
         }
 
-
         AttackUnit userUnit =
             user.GetComponent<AttackUnit>();
 
-
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
-
 
         if (
             userUnit == null ||
@@ -146,12 +118,10 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         if (targetUnit.IsDead())
         {
             return false;
         }
-
 
         if (
             !IsFriendlyTarget(
@@ -163,7 +133,6 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         return GetRangeTiles(
             gridManager,
             user
@@ -171,11 +140,6 @@ public class HealAbilitySO : AbilitySO
             targetPosition
         );
     }
-
-
-    // ==================================================
-    // FRIENDLY TARGET
-    // ==================================================
 
     private bool IsFriendlyTarget(
         AttackUnit healer,
@@ -190,14 +154,11 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         Team healerTeam =
             healer.GetTeam();
 
-
         Team targetTeam =
             target.GetTeam();
-
 
         if (
             healerTeam ==
@@ -207,7 +168,6 @@ public class HealAbilitySO : AbilitySO
             return targetTeam ==
                 Team.Enemy;
         }
-
 
         if (
             healerTeam == Team.Player ||
@@ -219,15 +179,9 @@ public class HealAbilitySO : AbilitySO
                 targetTeam == Team.Ally;
         }
 
-
         return healerTeam ==
             targetTeam;
     }
-
-
-    // ==================================================
-    // USE
-    // ==================================================
 
     public override bool Use(
         GameObject user,
@@ -242,14 +196,11 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         AttackUnit healer =
             user.GetComponent<AttackUnit>();
 
-
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
-
 
         if (
             healer == null ||
@@ -259,12 +210,10 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         if (targetUnit.IsDead())
         {
             return false;
         }
-
 
         if (
             !IsFriendlyTarget(
@@ -276,35 +225,25 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         HealthManager health =
             target.GetComponent<HealthManager>();
-
 
         if (health == null)
         {
             return false;
         }
 
-
         if (health.IsDead())
         {
             return false;
         }
 
-
         health.Heal(
             healAmount
         );
 
-
         return true;
     }
-
-
-    // ==================================================
-    // USE AT TILE
-    // ==================================================
 
     public override bool UseAtTile(
         GameObject user,
@@ -320,7 +259,6 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         if (
             !gridManager.IsInsideGrid(
                 targetTile
@@ -330,18 +268,15 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         GameObject target =
             gridManager.GetUnitAt(
                 targetTile
             );
 
-
         if (target == null)
         {
             return false;
         }
-
 
         if (
             !CanHit(
@@ -354,16 +289,11 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
-
         return Use(
             user,
             target
         );
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     public override bool CanTargetFriendlyUnits => true;
 

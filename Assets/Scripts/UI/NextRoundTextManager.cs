@@ -49,10 +49,6 @@ public class NextRoundTextManager : MonoBehaviour
     [Header("Tilt")]
     [SerializeField] private float tiltAngle = 2f;
 
-    // ============================================================
-    // TEXT IDLE WAVE
-    // ============================================================
-
     [Header("Idle Text Wave")]
     [SerializeField] private bool enableIdleWave = true;
 
@@ -81,10 +77,6 @@ public class NextRoundTextManager : MonoBehaviour
     private Vector3[][] idleBaseVertices;
     private Color32[][] idleBaseColors;
 
-    // ============================================================
-    // BACKGROUND JUICE
-    // ============================================================
-
     [Header("Background Juice")]
     [SerializeField] private RectTransform backgroundTarget;
     [SerializeField] private CanvasGroup backgroundCanvasGroup;
@@ -109,20 +101,12 @@ public class NextRoundTextManager : MonoBehaviour
 
     private bool backgroundPulseActive;
 
-    // ============================================================
-    // CINEMATIC BAR SETTINGS
-    // ============================================================
-
     [Header("Cinematic Bar Settings")]
     [SerializeField] private float barMoveDistance = 120f;
     [SerializeField] private float barMoveDuration = 0.25f;
 
     [SerializeField, Range(0f, 0.3f)]
     private float barOvershootAmount = 0.08f;
-
-    // ============================================================
-    // INTERNAL
-    // ============================================================
 
     private Coroutine animationCoroutine;
     private Coroutine barCoroutine;
@@ -138,15 +122,7 @@ public class NextRoundTextManager : MonoBehaviour
 
     private RoundManager roundManager;
 
-    // ============================================================
-    // PUBLIC STATE
-    // ============================================================
-
     public bool IsAnimating { get; private set; }
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -198,12 +174,6 @@ public class NextRoundTextManager : MonoBehaviour
         {
             roundManager.OnEnemyTurnStarted += ShowEnemyTurn;
         }
-        else
-        {
-            Debug.LogWarning(
-                "NextRoundTextManager: RoundManager was not found in Awake()."
-            );
-        }
     }
 
     private void OnDestroy()
@@ -221,10 +191,6 @@ public class NextRoundTextManager : MonoBehaviour
             AnimateBackgroundPulse();
     }
 
-    // ============================================================
-    // ENEMY TURN
-    // ============================================================
-
     public void ShowEnemyTurn()
     {
         PlayEnemyRoundStartSound();
@@ -236,10 +202,6 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // PLAYER TURN
-    // ============================================================
-
     public void ShowPlayerTurn()
     {
         PlayPlayerRoundStartSound();
@@ -250,10 +212,6 @@ public class NextRoundTextManager : MonoBehaviour
             playerTurnColor
         );
     }
-
-    // ============================================================
-    // AUDIO
-    // ============================================================
 
     private void PlayEnemyRoundStartSound()
     {
@@ -276,10 +234,6 @@ public class NextRoundTextManager : MonoBehaviour
             playerRoundStartVolume
         );
     }
-
-    // ============================================================
-    // GENERIC BANNER CONTROLLER
-    // ============================================================
 
     private void ShowTurnBanner(
         string textToDisplay,
@@ -319,10 +273,6 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // MAIN BANNER ANIMATION
-    // ============================================================
-
     private IEnumerator TurnBannerAnimation(
         string textToDisplay,
         Color bannerColor
@@ -341,19 +291,19 @@ public class NextRoundTextManager : MonoBehaviour
             canvasGroup.blocksRaycasts = false;
         }
 
-        // RANDOM TILT
+        // Random tilt
 
         float tiltDirection = Random.value < 0.5f ? -1f : 1f;
 
         float startTilt = tiltAngle * tiltDirection;
         float endTilt = -startTilt;
 
-        // START POSITION
+        // Start position
 
         Vector3 startPosition = originalPosition +
             new Vector3(startOffset.x, startOffset.y, 0f);
 
-        // INITIAL TEXT STATE
+        // Initial text state
 
         if (animationTarget != null)
         {
@@ -365,7 +315,7 @@ public class NextRoundTextManager : MonoBehaviour
             );
         }
 
-        // INITIAL BACKGROUND STATE
+        // Initial background state
 
         if (enableBackgroundJuice && backgroundTarget != null)
         {
@@ -381,10 +331,6 @@ public class NextRoundTextManager : MonoBehaviour
             backgroundCanvasGroup.alpha = 0f;
         }
 
-        // ========================================================
-        // FADE IN
-        // ========================================================
-
         float elapsed = 0f;
 
         while (elapsed < fadeInDuration)
@@ -397,12 +343,12 @@ public class NextRoundTextManager : MonoBehaviour
 
             float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
-            // TEXT FADE
+            // Text fade
 
             if (canvasGroup != null)
                 canvasGroup.alpha = smoothT;
 
-            // TEXT MOVEMENT
+            // Text movement
 
             if (animationTarget != null)
             {
@@ -425,7 +371,7 @@ public class NextRoundTextManager : MonoBehaviour
                 );
             }
 
-            // BACKGROUND JUICE
+            // Background juice
 
             if (enableBackgroundJuice && backgroundTarget != null)
             {
@@ -473,10 +419,6 @@ public class NextRoundTextManager : MonoBehaviour
             yield return null;
         }
 
-        // ========================================================
-        // RESET TO CENTER
-        // ========================================================
-
         if (canvasGroup != null)
             canvasGroup.alpha = 1f;
 
@@ -496,7 +438,7 @@ public class NextRoundTextManager : MonoBehaviour
         if (backgroundCanvasGroup != null && enableBackgroundJuice)
             backgroundCanvasGroup.alpha = 1f;
 
-        // START IDLE ANIMATIONS
+        // Start idle animations
 
         CacheIdleTextGeometry();
 
@@ -505,20 +447,12 @@ public class NextRoundTextManager : MonoBehaviour
         backgroundPulseActive =
             enableBackgroundJuice && enableBackgroundPulse;
 
-        // ========================================================
-        // VISIBLE
-        // ========================================================
-
         if (visibleDuration > 0f)
         {
             yield return new WaitForSecondsRealtime(
                 visibleDuration
             );
         }
-
-        // ========================================================
-        // FADE OUT
-        // ========================================================
 
         idleWaveActive = false;
         backgroundPulseActive = false;
@@ -594,19 +528,11 @@ public class NextRoundTextManager : MonoBehaviour
             yield return null;
         }
 
-        // ========================================================
-        // COMPLETE
-        // ========================================================
-
         HideTextImmediate();
 
         IsAnimating = false;
         animationCoroutine = null;
     }
-
-    // ============================================================
-    // CACHE TEXT GEOMETRY
-    // ============================================================
 
     private void CacheIdleTextGeometry()
     {
@@ -668,10 +594,6 @@ public class NextRoundTextManager : MonoBehaviour
         idleBaseVertices = null;
         idleBaseColors = null;
     }
-
-    // ============================================================
-    // IDLE TEXT WAVE + LETTER JUICE
-    // ============================================================
 
     private void AnimateIdleText()
     {
@@ -797,10 +719,6 @@ public class NextRoundTextManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // BACKGROUND IDLE PULSE
-    // ============================================================
-
     private void AnimateBackgroundPulse()
     {
         if (backgroundTarget == null)
@@ -823,10 +741,6 @@ public class NextRoundTextManager : MonoBehaviour
             backgroundCanvasGroup.alpha = 1f - alphaPulse;
         }
     }
-
-    // ============================================================
-    // CINEMATIC BARS
-    // ============================================================
 
     private IEnumerator MoveCinematicBars(bool show)
     {
@@ -861,7 +775,7 @@ public class NextRoundTextManager : MonoBehaviour
         float halfDuration = barMoveDuration * 0.7f;
         float remainingDuration = barMoveDuration * 0.3f;
 
-        // PHASE 1
+        // Phase 1
 
         while (elapsed < halfDuration && halfDuration > 0f)
         {
@@ -891,7 +805,7 @@ public class NextRoundTextManager : MonoBehaviour
             yield return null;
         }
 
-        // PHASE 2
+        // Phase 2
 
         Vector3 currentTopOvershoot = topBar != null
             ? topBar.localPosition
@@ -948,10 +862,6 @@ public class NextRoundTextManager : MonoBehaviour
 
         barCoroutine = null;
     }
-
-    // ============================================================
-    // HIDE CINEMATIC BARS
-    // ============================================================
 
     public IEnumerator HideCinematicBars()
     {
@@ -1018,10 +928,6 @@ public class NextRoundTextManager : MonoBehaviour
         barCoroutine = null;
     }
 
-    // ============================================================
-    // HIDE TEXT ONLY
-    // ============================================================
-
     private void HideTextImmediate()
     {
         idleWaveActive = false;
@@ -1053,10 +959,6 @@ public class NextRoundTextManager : MonoBehaviour
             backgroundCanvasGroup.alpha = 0f;
     }
 
-    // ============================================================
-    // HIDE EVERYTHING
-    // ============================================================
-
     public void HideImmediate()
     {
         HideTextImmediate();
@@ -1067,10 +969,6 @@ public class NextRoundTextManager : MonoBehaviour
         if (bottomBar != null)
             bottomBar.localPosition = originalBottomBarPosition;
     }
-
-    // ============================================================
-    // HIDE CINEMATIC + RETURN CAMERA
-    // ============================================================
 
     public void HideCinematicBarsAndReturnCamera()
     {
@@ -1101,6 +999,4 @@ public class NextRoundTextManager : MonoBehaviour
 
         barCoroutine = null;
     }
-
-
 }

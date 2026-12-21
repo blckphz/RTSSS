@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -26,6 +25,11 @@ public class RingUpgrade : UpgradeSO
     // Non-artifact rings appear in normal ring rewards.
     // Artifact-rarity ring assets appear in artifact rewards.
     public override bool CountsAsRing =>
+        GetRarity() != Rarity.Artifact;
+
+    // Normal and epic rings stack: each copy adds its bonuses again
+    // (UpdateManager sums every purchased copy).
+    public override bool Stackable =>
         GetRarity() != Rarity.Artifact;
 
     // One line per bonus.

@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -83,8 +82,6 @@ public class TalleyManager : MonoBehaviour
         enemyKillCounts.Clear();
 
         UpdateKillText();
-
-        Debug.Log("[TalleyManager] New match started.");
     }
 
     private void UpdateKillText()

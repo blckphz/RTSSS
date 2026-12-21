@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 // A passive is an asset shared by every unit that has it.
@@ -27,10 +26,6 @@ public abstract class PassiveSO : ScriptableObject
     {
         return string.Empty;
     }
-
-    // ============================================================
-    // DAMAGE HOOKS
-    // ============================================================
 
     public virtual int ModifyIncomingDamage(
         int damage,
@@ -87,10 +82,6 @@ public abstract class PassiveSO : ScriptableObject
 
         return damage;
     }
-
-    // ============================================================
-    // OTHER HOOKS
-    // ============================================================
 
     public virtual void OnRoundStart(AttackUnit owner) { }
 

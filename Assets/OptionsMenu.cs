@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -43,10 +42,6 @@ public class OptionsMenu : MonoBehaviour
         GameSettings.Changed -= UpdateSliders;
     }
 
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
-
     private void InitializeSliders()
     {
         isInitializingSliders = true;
@@ -72,10 +67,6 @@ public class OptionsMenu : MonoBehaviour
         isInitializingSliders = false;
     }
 
-    // ============================================================
-    // MUSIC VOLUME
-    // ============================================================
-
     public void SetMusicVolume(float value)
     {
         if (isInitializingSliders)
@@ -83,10 +74,6 @@ public class OptionsMenu : MonoBehaviour
 
         GameSettings.MusicVolume = value;
     }
-
-    // ============================================================
-    // SFX VOLUME
-    // ============================================================
 
     public void SetSfxVolume(float value)
     {
@@ -96,10 +83,6 @@ public class OptionsMenu : MonoBehaviour
         GameSettings.SfxVolume = value;
     }
 
-    // ============================================================
-    // UPDATE SLIDERS
-    // ============================================================
-
     private void UpdateSliders()
     {
         if (musicSlider != null)
@@ -108,10 +91,6 @@ public class OptionsMenu : MonoBehaviour
         if (sfxSlider != null)
             sfxSlider.SetValueWithoutNotify(GameSettings.SfxVolume);
     }
-
-    // ============================================================
-    // OPTIONS PANEL
-    // ============================================================
 
     public void OpenOptions()
     {
@@ -146,10 +125,6 @@ public class OptionsMenu : MonoBehaviour
         if (!opening)
             GameSettings.Save();
     }
-
-    // ============================================================
-    // CLEANUP
-    // ============================================================
 
     private void OnDestroy()
     {

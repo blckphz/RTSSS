@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -72,10 +71,6 @@ public class UnitMoveBrain : MonoBehaviour
     private readonly List<Vector2Int> knockbackPath =
         new List<Vector2Int>(64);
 
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
-
     private void Awake()
     {
         EnsureComponents();
@@ -116,10 +111,6 @@ public class UnitMoveBrain : MonoBehaviour
         if (animationController == null)
             animationController = GetComponent<AnimationController>();
     }
-
-    // ============================================================
-    // FACING
-    // ============================================================
 
     private void NormalizeFacingDirection()
     {
@@ -166,10 +157,6 @@ public class UnitMoveBrain : MonoBehaviour
                 : Vector2Int.down;
         }
     }
-
-    // ============================================================
-    // MOVEMENT STATE
-    // ============================================================
 
     private void SetMovingState(bool moving)
     {
@@ -218,11 +205,8 @@ public class UnitMoveBrain : MonoBehaviour
         return isMoving;
     }
 
-    // ------------------------------------------------------------
-    // ACTIVE MOVE PATH
     // The tiles of the walk in progress, so the walk-path line can
     // show where the unit is going instead of following the mouse.
-    // ------------------------------------------------------------
 
     private readonly List<Vector2Int> activeMovePath =
         new List<Vector2Int>(32);
@@ -255,10 +239,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         return result.Count > 0;
     }
-
-    // ============================================================
-    // MOVEMENT ACTIONS
-    // ============================================================
 
     public void AnimationEvent_Footstep()
     {
@@ -336,10 +316,6 @@ public class UnitMoveBrain : MonoBehaviour
                !StatusEffectManager.PreventsMoving(attackUnit);
     }
 
-    // ============================================================
-    // COROUTINE AND GRID CLEANUP
-    // ============================================================
-
     private void StopActiveCoroutine()
     {
         if (movementCoroutine == null)
@@ -408,10 +384,6 @@ public class UnitMoveBrain : MonoBehaviour
             SetMovingState(false);
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     public GridManager GetGridManager()
     {
         if (UnitMoveBrainManager.Instance != null)
@@ -446,10 +418,6 @@ public class UnitMoveBrain : MonoBehaviour
         return ability != null && GetMoveRange() > 0;
     }
 
-    // ============================================================
-    // CURRENT TILE
-    // ============================================================
-
     public bool TryGetCurrentTile(out Vector2Int tile)
     {
         tile = Vector2Int.zero;
@@ -477,10 +445,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         return tile;
     }
-
-    // ============================================================
-    // AI MOVEMENT PREDICTION
-    // ============================================================
 
     public bool TryGetPredictedMoveTile(out Vector2Int predictedTile)
     {
@@ -592,10 +556,6 @@ public class UnitMoveBrain : MonoBehaviour
         return distanceToTarget * 1000f - stepsToCandidate;
     }
 
-    // ============================================================
-    // MANUAL MOVEMENT
-    // ============================================================
-
     public bool TryMoveTo(Vector2Int destination)
     {
         if (!CanMoveThisTurn())
@@ -648,10 +608,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         return true;
     }
-
-    // ============================================================
-    // AI MOVEMENT TOWARDS ENEMY
-    // ============================================================
 
     public void TryMoveTowardsEnemy()
     {
@@ -766,9 +722,21 @@ public class UnitMoveBrain : MonoBehaviour
             yield return null;
     }
 
-    // ============================================================
-    // MOVEMENT EXECUTION
-    // ============================================================
+    // Eases a walk: the first tile speeds up, the last one slows into
+    // place, and tiles in between keep a steady pace with no stop.
+    private static float EaseStep(float t, int step, int lastStep)
+    {
+        if (lastStep <= 1)
+            return t * t * (3f - 2f * t);
+        if (step <= 1)
+            return 2f * t * t - t * t * t;
+        if (step >= lastStep)
+        {
+            float r = 1f - t;
+            return 1f - (2f * r * r - r * r * r);
+        }
+        return t;
+    }
 
     private IEnumerator ExecuteMoveRoutine(
      List<Vector2Int> path,
@@ -889,10 +857,10 @@ public class UnitMoveBrain : MonoBehaviour
                         ? 1f
                         : Mathf.Clamp01(elapsed / duration);
 
-                    transform.position = Vector3.Lerp(
+                    transform.position = Vector3.LerpUnclamped(
                         startPosition,
                         endPosition,
-                        t
+                        EaseStep(t, i, actualSteps)
                     );
 
                     yield return null;
@@ -906,8 +874,6 @@ public class UnitMoveBrain : MonoBehaviour
                 ConsumeSteps(1);
 
                 OnWalkParticleTile?.Invoke(endPosition);
-
-                yield return null;
             }
 
             if (currentMovementSequence == movementSequence)
@@ -974,10 +940,10 @@ public class UnitMoveBrain : MonoBehaviour
                         ? 1f
                         : Mathf.Clamp01(elapsed / duration);
 
-                    transform.position = Vector3.Lerp(
+                    transform.position = Vector3.LerpUnclamped(
                         startPosition,
                         endPosition,
-                        t
+                        EaseStep(t, i, actualSteps)
                     );
 
                     yield return null;
@@ -999,8 +965,6 @@ public class UnitMoveBrain : MonoBehaviour
                 ConsumeSteps(1);
 
                 OnWalkParticleTile?.Invoke(endPosition);
-
-                yield return null;
             }
         }
 
@@ -1008,10 +972,6 @@ public class UnitMoveBrain : MonoBehaviour
         SetMovingState(false);
         movementCoroutine = null;
     }
-
-    // ============================================================
-    // KNOCKBACK DIRECTION
-    // ============================================================
 
     private Vector2 GetQuantizedKnockbackDirection(Vector2 direction)
     {
@@ -1037,10 +997,6 @@ public class UnitMoveBrain : MonoBehaviour
             Mathf.Sin(radians)
         ).normalized;
     }
-
-    // ============================================================
-    // KNOCKBACK PATH GENERATION
-    // ============================================================
 
     private void BuildKnockbackPath(
         Vector2Int startTile,
@@ -1111,10 +1067,6 @@ public class UnitMoveBrain : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // EXPLOSION KNOCKBACK
-    // ============================================================
-
     // Tiles the last ApplyKnockback call really moved this unit
     // (0 when it did not move). Read right after calling it.
     public int LastKnockbackTileCount { get; private set; }
@@ -1147,11 +1099,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         if (gridManager == null)
         {
-            Debug.LogError(
-                $"[UnitMoveBrain] No GridManager found for {name}.",
-                this
-            );
-
             return;
         }
 
@@ -1164,11 +1111,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         if (rawDirection.sqrMagnitude < 0.0001f)
         {
-            Debug.LogWarning(
-                $"[UnitMoveBrain] Cannot calculate knockback direction for {name}.",
-                this
-            );
-
             return;
         }
 
@@ -1198,13 +1140,6 @@ public class UnitMoveBrain : MonoBehaviour
 
         movementCoroutine = StartCoroutine(
             KnockbackRoutine(path, stepDuration)
-        );
-
-        Debug.Log(
-            $"[UnitMoveBrain] Knockback started: {name}, " +
-            $"direction {direction}, distance {distance}, " +
-            $"tiles {path.Count}.",
-            this
         );
     }
 
@@ -1317,10 +1252,6 @@ public class UnitMoveBrain : MonoBehaviour
         movementCoroutine = null;
     }
 
-    // ============================================================
-    // ANIMATION
-    // ============================================================
-
     private void UpdateWalkAnimation(Vector2Int direction)
     {
         if (animationController != null)
@@ -1332,10 +1263,6 @@ public class UnitMoveBrain : MonoBehaviour
         if (animationController != null)
             animationController.PlayIdle();
     }
-
-    // ============================================================
-    // PATH PREVIEW
-    // ============================================================
 
     public bool GetPreviewPath(
         Vector2Int destination,
@@ -1363,10 +1290,6 @@ public class UnitMoveBrain : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // REACHABLE CELLS
-    // ============================================================
-
     public void GetReachableCells(List<Vector2Int> result)
     {
         if (result == null)
@@ -1389,20 +1312,12 @@ public class UnitMoveBrain : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // AI VALIDATION
-    // ============================================================
-
     public bool CanUseAIMovement()
     {
         return attackUnit != null
             && !attackUnit.IsDead()
             && attackUnit.GetTeam() != Team.Player;
     }
-
-    // ============================================================
-    // KNOCKBACK LANDING TILE PREDICTION
-    // ============================================================
 
     public bool TryGetKnockbackLandingTile(
         Vector2Int explosionCenter,

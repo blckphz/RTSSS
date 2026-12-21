@@ -1,4 +1,3 @@
-
 using System;
 using System.IO;
 using UnityEngine;
@@ -22,12 +21,11 @@ public class GameSaverScript : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    // SAVE
+    // Save
     public void SaveGame(GameSaveData data)
     {
         if (data == null)
         {
-            Debug.LogError("[GameSaver] Cannot save null data.");
             return;
         }
 
@@ -43,24 +41,19 @@ public class GameSaverScript : MonoBehaviour
                 File.Replace(tempPath, SavePath, null);
             else
                 File.Move(tempPath, SavePath);
-
-            Debug.Log("[GameSaver] Game saved: " + SavePath);
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            Debug.LogError("[GameSaver] Save failed: " + e);
-
             if (File.Exists(tempPath))
                 File.Delete(tempPath);
         }
     }
 
-    // LOAD
+    // Load
     public GameSaveData LoadGame()
     {
         if (!File.Exists(SavePath))
         {
-            Debug.Log("[GameSaver] No save file found.");
             return null;
         }
 
@@ -73,28 +66,24 @@ public class GameSaverScript : MonoBehaviour
 
             if (data == null)
             {
-                Debug.LogError("[GameSaver] Invalid save data.");
                 return null;
             }
 
-            Debug.Log("[GameSaver] Save loaded.");
-
             return data;
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            Debug.LogError("[GameSaver] Load failed: " + e);
             return null;
         }
     }
 
-    // CHECK SAVE
+    // Check save
     public bool HasSaveFile()
     {
         return File.Exists(SavePath);
     }
 
-    // CHECK SAVE CAN BE CONTINUED
+    // Check save can be continued
     // True only when the file parses and holds a map and a squad,
     // so the Continue button never leads into a broken run.
     public bool HasContinuableSave()
@@ -110,7 +99,7 @@ public class GameSaverScript : MonoBehaviour
                !string.IsNullOrEmpty(data.selectedSquadId);
     }
 
-    // DELETE SAVE
+    // Delete save
     public void DeleteSave()
     {
         try
@@ -118,16 +107,15 @@ public class GameSaverScript : MonoBehaviour
             if (File.Exists(SavePath))
             {
                 File.Delete(SavePath);
-                Debug.Log("[GameSaver] Save deleted.");
             }
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            Debug.LogError("[GameSaver] Delete failed: " + e);
+            // Deleting an old save is best effort.
         }
     }
 
-    // SAVE LOCATION
+    // Save location
     public string GetSavePath()
     {
         return SavePath;

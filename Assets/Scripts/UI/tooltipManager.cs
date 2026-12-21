@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -63,9 +62,6 @@ public class tooltipManager : MonoBehaviour
     [Header("Animation")]
     [SerializeField] private float fadeSpeed = 10f;
     [SerializeField] private float popInScale = 1f;
-
-    [Header("Debug")]
-    [SerializeField] private bool debugMode;
 
     private RectTransform tooltipRect;
     private RectTransform tooltipRect2;
@@ -190,10 +186,6 @@ public class tooltipManager : MonoBehaviour
         }
     }
 
-    // ---------------------------------------------------------
-    // PASSIVE ICON
-    // ---------------------------------------------------------
-
     private void ShowPassiveIcon(PassiveSO passive)
     {
         if (passiveIconImage == null)
@@ -291,48 +283,21 @@ public class tooltipManager : MonoBehaviour
         ShowPassiveIcon(passive);
     }
 
-    // ---------------------------------------------------------
-    // DISPLAYED ABILITY
-    // ---------------------------------------------------------
-
     public void SetDisplayedAbility(AbilitySO ability)
     {
         displayedAbility = ability;
         lastPassiveLinkIndex = -1;
-
-        if (debugMode)
-        {
-            Debug.Log(
-                "[Tooltip] Displayed ability set to: " +
-                (ability != null ? ability.name : "None"),
-                this);
-        }
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP STATE
-    // ---------------------------------------------------------
 
     public bool IsShowingConditionsTooltip()
     {
         return isShowing && isShowingConditionsTooltip;
     }
 
-    // ---------------------------------------------------------
-    // TOOLTIP 1 MOVEMENT CONTROL
-    // ---------------------------------------------------------
-
     public void SetTooltip1MovementFrozen(bool frozen)
     {
         freezeTooltip1Movement = frozen;
-
-        if (debugMode)
-            Debug.Log("[Tooltip 1] Movement frozen: " + frozen, this);
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: LINK DETECTION
-    // ---------------------------------------------------------
 
     private void CheckPassiveLinks()
     {
@@ -357,7 +322,7 @@ public class tooltipManager : MonoBehaviour
         string linkId =
             tooltipText.textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // ATTACK TYPE
+        // Attack type
         if (linkId == "attackType")
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -378,7 +343,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // CONDITION NAME
+        // Condition name
         if (linkId.StartsWith("condition"))
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -427,7 +392,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // BEHAVIOUR NAME
+        // Behaviour name
         if (linkId.StartsWith("behaviour"))
         {
             if (linkIndex == lastPassiveLinkIndex)
@@ -453,7 +418,7 @@ public class tooltipManager : MonoBehaviour
             return;
         }
 
-        // PASSIVE NAME
+        // Passive name
         if (!linkId.StartsWith("passive"))
         {
             lastPassiveLinkIndex = -1;
@@ -516,10 +481,6 @@ public class tooltipManager : MonoBehaviour
         return builder.ToString();
     }
 
-    // ---------------------------------------------------------
-    // POINTER DETECTION
-    // ---------------------------------------------------------
-
     public bool IsPointerOverPerkListTooltip()
     {
         if (!isShowing ||
@@ -572,10 +533,6 @@ public class tooltipManager : MonoBehaviour
             ? canvas.worldCamera
             : Camera.main;
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: STATUS
-    // ---------------------------------------------------------
 
     public void ShowStatusTooltip(
         string statusId,
@@ -636,10 +593,6 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // ---------------------------------------------------------
-    // TOOLTIP 1: DAY / NIGHT
-    // ---------------------------------------------------------
-
     public void ShowDayNightTooltip(AttackUnit unit)
     {
         if (tooltipText == null || unit == null)
@@ -673,10 +626,6 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // ---------------------------------------------------------
-    // TOOLTIP 1: DAMAGE TYPE
-    // ---------------------------------------------------------
-
     public void ShowDamageTypeTooltip(
         AbilitySO.DamageType damageType)
     {
@@ -709,14 +658,7 @@ public class tooltipManager : MonoBehaviour
         }
 
         PrepareTooltip();
-
-        if (debugMode)
-            Debug.Log($"[Tooltip 1] Damage type: {damageType}", this);
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: PASSIVE NAMES
-    // ---------------------------------------------------------
 
     public void ShowPassivesTooltip(List<PassiveSO> passives)
     {
@@ -758,10 +700,6 @@ public class tooltipManager : MonoBehaviour
         PrepareTooltip();
     }
 
-    // ---------------------------------------------------------
-    // TOOLTIP 1: BEHAVIOUR NAMES
-    // ---------------------------------------------------------
-
     public void ShowBehavioursTooltip(List<AbilityBehaviour> behaviours)
     {
         if (tooltipText == null)
@@ -797,10 +735,6 @@ public class tooltipManager : MonoBehaviour
 
         PrepareTooltip();
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: CONDITIONS
-    // ---------------------------------------------------------
 
     public void ShowConditionsTooltip(
         List<StatusEffectManager.ActiveEffect> effects,
@@ -903,16 +837,7 @@ public class tooltipManager : MonoBehaviour
         tooltipText.text = builder.ToString();
 
         PrepareTooltip();
-
-        if (debugMode)
-            Debug.Log(
-                $"[Tooltip 1] Showing {displayedConditions.Count} conditions.",
-                this);
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: SINGLE PASSIVE
-    // ---------------------------------------------------------
 
     public void ShowSinglePassiveTooltip(PassiveSO passive)
     {
@@ -929,10 +854,6 @@ public class tooltipManager : MonoBehaviour
 
         PrepareTooltip();
     }
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: ARTIFACT
-    // ---------------------------------------------------------
 
     public void ShowArtifactTooltip(string artifactName)
     {
@@ -978,10 +899,6 @@ public class tooltipManager : MonoBehaviour
         isShowingConditionsTooltip = false;
     }
 
-    // ---------------------------------------------------------
-    // TOOLTIP 2: GENERAL
-    // ---------------------------------------------------------
-
     public void ShowSecondTooltip(string text)
     {
         if (tooltipText2 == null)
@@ -994,9 +911,6 @@ public class tooltipManager : MonoBehaviour
         tooltipText2.text = text ?? "";
 
         PrepareSecondTooltip();
-
-        if (debugMode)
-            Debug.Log("[Tooltip 2] Showing: " + text, this);
     }
 
     public void ShowSecondStatusTooltip(
@@ -1107,10 +1021,6 @@ public class tooltipManager : MonoBehaviour
         ShowSecondTooltip($"<b>{artifactName}</b>");
     }
 
-    // ---------------------------------------------------------
-    // SHOW OBJECTS
-    // ---------------------------------------------------------
-
     private void ShowTooltipObject()
     {
         if (tooltipObject != null)
@@ -1138,10 +1048,6 @@ public class tooltipManager : MonoBehaviour
 
         isShowing2 = true;
     }
-
-    // ---------------------------------------------------------
-    // PREPARE / SIZE TOOLTIP 1
-    // ---------------------------------------------------------
 
     private void PrepareTooltip()
     {
@@ -1209,10 +1115,6 @@ public class tooltipManager : MonoBehaviour
         if (tooltipBackground2 != null)
             tooltipBackground2.sizeDelta = newSize;
     }
-
-    // ---------------------------------------------------------
-    // PREPARE / SIZE TOOLTIP 2
-    // ---------------------------------------------------------
 
     private void PrepareSecondTooltip()
     {
@@ -1285,10 +1187,6 @@ public class tooltipManager : MonoBehaviour
         UpdatePassiveIconPosition();
     }
 
-    // ---------------------------------------------------------
-    // HIDE
-    // ---------------------------------------------------------
-
     public void HideTooltip()
     {
         if (!isShowing)
@@ -1311,9 +1209,6 @@ public class tooltipManager : MonoBehaviour
 
         if (tooltipObject != null)
             tooltipObject.SetActive(false);
-
-        if (debugMode)
-            Debug.Log("[Tooltip 1] Hidden.", this);
     }
 
     public void HideSecondTooltip()
@@ -1330,9 +1225,6 @@ public class tooltipManager : MonoBehaviour
 
         if (tooltipObject2 != null)
             tooltipObject2.SetActive(false);
-
-        if (debugMode)
-            Debug.Log("[Tooltip 2] Hidden.", this);
     }
 
     public void HideAllTooltips()
@@ -1374,10 +1266,6 @@ public class tooltipManager : MonoBehaviour
         if (tooltipObject2 != null)
             tooltipObject2.SetActive(false);
     }
-
-    // ---------------------------------------------------------
-    // MOUSE FOLLOW
-    // ---------------------------------------------------------
 
     private void FollowMouse()
     {
@@ -1441,12 +1329,6 @@ public class tooltipManager : MonoBehaviour
         }
     }
 
-
-    // ---------------------------------------------------------
-    // TOOLTIP 1: ENCOUNTER
-    // ---------------------------------------------------------
-
-
     public void ShowEncounterTooltip(EncounterDefinition encounter)
     {
         if (tooltipText == null || encounter == null)
@@ -1459,11 +1341,11 @@ public class tooltipManager : MonoBehaviour
 
         StringBuilder builder = new StringBuilder();
 
-        // ENCOUNTER NAME
+        // Encounter name
         builder.AppendLine($"<b>{encounter.encounterName}</b>");
         builder.AppendLine();
 
-        // OBJECTIVE
+        // Objective
         switch (encounter.victoryCondition)
         {
             case VictoryCondition.DefeatAllEnemies:
@@ -1492,8 +1374,4 @@ public class tooltipManager : MonoBehaviour
 
         PrepareTooltip();
     }
-
-
-
-
 }

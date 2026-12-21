@@ -4,9 +4,6 @@ using UnityEngine.UI;
 
 public class BushBehav : MonoBehaviour
 {
-    [Header("Debug")]
-    [SerializeField] private bool debugStealth = true;
-
     [Header("Player Bush Opacity")]
     [SerializeField, Range(0f, 1f)]
     private float hiddenOpacity = 0.5f;
@@ -41,11 +38,6 @@ public class BushBehav : MonoBehaviour
     private RoundManager roundManager;
     private bool subscribedToRoundManager = false;
 
-
-    // =========================================================
-    // AWAKE
-    // =========================================================
-
     private void Awake()
     {
         gridManager =
@@ -55,11 +47,6 @@ public class BushBehav : MonoBehaviour
             FindFirstObjectByType<RoundManager>();
     }
 
-
-    // =========================================================
-    // ENABLE / DISABLE
-    // =========================================================
-
     private void OnEnable()
     {
         if (!activeBushes.Contains(this))
@@ -68,18 +55,12 @@ public class BushBehav : MonoBehaviour
         SubscribeToRoundManager();
     }
 
-
     private void OnDisable()
     {
         activeBushes.Remove(this);
 
         UnsubscribeFromRoundManager();
     }
-
-
-    // =========================================================
-    // SHARED LOOKUPS
-    // =========================================================
 
     // Every enabled bush. Bushes register themselves, so nothing has
     // to search the scene for them.
@@ -128,11 +109,6 @@ public class BushBehav : MonoBehaviour
         return cachedHero;
     }
 
-
-    // =========================================================
-    // START
-    // =========================================================
-
     private void Start()
     {
         RefreshBushGridPosition();
@@ -141,11 +117,6 @@ public class BushBehav : MonoBehaviour
         // during OnEnable.
         SubscribeToRoundManager();
     }
-
-
-    // =========================================================
-    // UPDATE
-    // =========================================================
 
     private void Update()
     {
@@ -159,11 +130,6 @@ public class BushBehav : MonoBehaviour
             );
         }
     }
-
-
-    // =========================================================
-    // ROUND MANAGER CONNECTION
-    // =========================================================
 
     private void SubscribeToRoundManager()
     {
@@ -189,7 +155,6 @@ public class BushBehav : MonoBehaviour
         subscribedToRoundManager = true;
     }
 
-
     private void UnsubscribeFromRoundManager()
     {
         if (!subscribedToRoundManager)
@@ -205,11 +170,6 @@ public class BushBehav : MonoBehaviour
 
         subscribedToRoundManager = false;
     }
-
-
-    // =========================================================
-    // ROUND CHANGED
-    // =========================================================
 
     private void HandleRoundChanged(
         int newRound)
@@ -228,7 +188,6 @@ public class BushBehav : MonoBehaviour
             return;
         }
 
-
         // RoundManager increments currentRound AFTER
         // the previous round has completely finished.
         //
@@ -242,7 +201,6 @@ public class BushBehav : MonoBehaviour
         int completedRound =
             newRound - 1;
 
-
         // Already processed this round.
         if (lastProcessedRound == completedRound)
         {
@@ -252,7 +210,6 @@ public class BushBehav : MonoBehaviour
         lastProcessedRound =
             completedRound;
 
-
         AttackUnit player =
             GetHero();
 
@@ -260,7 +217,6 @@ public class BushBehav : MonoBehaviour
         {
             return;
         }
-
 
         // The player must still be occupying this bush
         // when the round ends for this bush to consume
@@ -273,57 +229,19 @@ public class BushBehav : MonoBehaviour
             return;
         }
 
-
         // Already exhausted.
         if (hiddenTurns >= maxHiddenTurns)
         {
             return;
         }
 
-
         hiddenTurns++;
-
-
-        // =====================================================
-        // BUSH EXHAUSTED
-        // =====================================================
 
         if (hiddenTurns >= maxHiddenTurns)
         {
             SetExhaustedBushOpacity();
         }
-
-
-        if (debugStealth)
-        {
-            Debug.Log(
-                "[BushBehav] " +
-                gameObject.name +
-                " consumed stealth at end of Round " +
-                completedRound +
-                ". " +
-                hiddenTurns +
-                "/" +
-                maxHiddenTurns,
-                this
-            );
-
-            if (hiddenTurns >= maxHiddenTurns)
-            {
-                Debug.Log(
-                    "[BushBehav] " +
-                    gameObject.name +
-                    " is now EXHAUSTED.",
-                    this
-                );
-            }
-        }
     }
-
-
-    // =========================================================
-    // GRID POSITION
-    // =========================================================
 
     public void RefreshBushGridPosition()
     {
@@ -344,14 +262,12 @@ public class BushBehav : MonoBehaviour
             );
     }
 
-
     public Vector2Int GetBushGridPosition()
     {
         RefreshBushGridPosition();
 
         return bushGridPosition;
     }
-
 
     public bool IsPlayerOnBush(
         AttackUnit player)
@@ -364,11 +280,6 @@ public class BushBehav : MonoBehaviour
         return player.GetCurrentGridPosition() ==
                GetBushGridPosition();
     }
-
-
-    // =========================================================
-    // PLAYER OPACITY
-    // =========================================================
 
     private void UpdatePlayerOpacity(
         GameObject playerObject)
@@ -389,11 +300,6 @@ public class BushBehav : MonoBehaviour
         bool hidden =
             IsHidden(playerObject);
 
-
-        // =====================================================
-        // ENTER / EXIT SOUND
-        // =====================================================
-
         if (hidden != wasHidden)
         {
             if (hidden)
@@ -411,11 +317,6 @@ public class BushBehav : MonoBehaviour
 
             wasHidden = hidden;
         }
-
-
-        // =====================================================
-        // APPLY PLAYER OPACITY
-        // =====================================================
 
         if (hidden)
         {
@@ -447,21 +348,11 @@ public class BushBehav : MonoBehaviour
             }
         }
 
-
-        // =====================================================
-        // PLAYER VISIBLE
-        // =====================================================
-
         SetPlayerOpacity(
             playerObject,
             1f
         );
     }
-
-
-    // =========================================================
-    // EXHAUSTED BUSH VISUAL
-    // =========================================================
 
     private void SetExhaustedBushOpacity()
     {
@@ -491,11 +382,6 @@ public class BushBehav : MonoBehaviour
         }
     }
 
-
-    // =========================================================
-    // RESTORE BUSH VISUAL
-    // =========================================================
-
     private void RestoreBushOpacity()
     {
         SpriteRenderer[] renderers =
@@ -523,11 +409,6 @@ public class BushBehav : MonoBehaviour
         }
     }
 
-
-    // =========================================================
-    // SOUND
-    // =========================================================
-
     private void PlayBushSound(
         AudioClip clip)
     {
@@ -542,11 +423,6 @@ public class BushBehav : MonoBehaviour
             bushSoundVolume
         );
     }
-
-
-    // =========================================================
-    // STATIC STEALTH CHECK
-    // =========================================================
 
     public static bool IsHidden(
         GameObject playerObject)
@@ -588,11 +464,6 @@ public class BushBehav : MonoBehaviour
                 continue;
             }
 
-
-            // =================================================
-            // BUSH STILL HAS STEALTH
-            // =================================================
-
             if (
                 bush.hiddenTurns <
                 bush.maxHiddenTurns
@@ -601,21 +472,11 @@ public class BushBehav : MonoBehaviour
                 return true;
             }
 
-
-            // =================================================
-            // BUSH IS EXHAUSTED
-            // =================================================
-
             return false;
         }
 
         return false;
     }
-
-
-    // =========================================================
-    // PLAYER SPRITE OPACITY
-    // =========================================================
 
     private static void SetPlayerOpacity(
         GameObject playerObject,

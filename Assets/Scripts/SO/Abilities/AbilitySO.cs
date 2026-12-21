@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -75,8 +74,6 @@ public abstract class AbilitySO : ScriptableObject
     [Header("Attack Effect")]
     [SerializeField] public GameObject hitEffectPrefab;
     [SerializeField] public Vector3 hitEffectOffset;
-
-
 
     [Header("Ability Slot")]
     [Tooltip(
@@ -206,10 +203,6 @@ public abstract class AbilitySO : ScriptableObject
         return timeRestriction;
     }
 
-    // ============================================================
-    // DAY / NIGHT RESTRICTION
-    // ============================================================
-
     public bool CanUseDuringCurrentTime()
     {
         if (timeRestriction == AbilityTimeRestriction.AnyTime)
@@ -219,11 +212,6 @@ public abstract class AbilitySO : ScriptableObject
 
         if (dayNightManager == null)
         {
-            Debug.LogWarning(
-                $"[{abilityName}] DayNightManager not found. " +
-                "This restricted ability cannot be used."
-            );
-
             return false;
         }
 
@@ -239,10 +227,6 @@ public abstract class AbilitySO : ScriptableObject
                 return true;
         }
     }
-
-    // ============================================================
-    // EFFECTIVE DAMAGE
-    // ============================================================
 
     public virtual int GetEffectiveDamage(GameObject user)
     {
@@ -263,10 +247,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return Mathf.Max(0, effectiveDamage);
     }
-
-    // ============================================================
-    // CRITICAL HITS
-    // ============================================================
 
     public float GetCriticalChance()
     {
@@ -326,10 +306,6 @@ public abstract class AbilitySO : ScriptableObject
         );
     }
 
-    // ============================================================
-    // EFFECTIVE RANGE
-    // ============================================================
-
     public virtual int GetEffectiveRange(GameObject user)
     {
         if (user == null)
@@ -350,14 +326,10 @@ public abstract class AbilitySO : ScriptableObject
         return Mathf.Max(1, effectiveRange);
     }
 
-    // ============================================================
-    // ABILITY HOOKS
-    //
     // The shared systems (AttackUnit, the grid highlight, the info
     // panel) ask the ability these questions instead of checking
     // "is this a ChainLightning / FrontAttack / ...". A new ability
     // class overrides the ones it needs and nothing else has to change.
-    // ============================================================
 
     // Return true to decide yourself whether "target" may be attacked
     // with this ability (result goes in isValid). Return false to keep
@@ -462,12 +434,8 @@ public abstract class AbilitySO : ScriptableObject
         return false;
     }
 
-    // ============================================================
-    // SHARED SCENE LOOKUPS
-    //
     // Found once per scene and remembered, instead of searching the
     // scene every time an ability is checked or used.
-    // ============================================================
 
     private static GridManager cachedGrid;
     private static DayNightManager cachedDayNightManager;
@@ -491,10 +459,6 @@ public abstract class AbilitySO : ScriptableObject
         return cachedDayNightManager;
     }
 
-    // ============================================================
-    // FIND COMPONENT
-    // ============================================================
-
     // Looks on the object, then its parents, then its children.
     // Ability classes can use this instead of their own copy.
     protected static T FindComponent<T>(GameObject obj)
@@ -513,10 +477,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return component;
     }
-
-    // ============================================================
-    // GRID / DIRECTION HELPERS
-    // ============================================================
 
     protected Vector2Int GetUserGridPosition(
         GridManager gridManager,
@@ -602,10 +562,6 @@ public abstract class AbilitySO : ScriptableObject
         return difference.y > 0 ? Vector2Int.up : Vector2Int.down;
     }
 
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
-
     public bool CanUseAfterMovement(GameObject user)
     {
         if (user == null)
@@ -621,10 +577,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return canAttackWithThisAfterMove;
     }
-
-    // ============================================================
-    // TEAM VALIDATION
-    // ============================================================
 
     private bool IsEnemyTeam(Team userTeam, Team targetTeam)
     {
@@ -642,10 +594,6 @@ public abstract class AbilitySO : ScriptableObject
     {
         return targetTeam == Team.Neutral;
     }
-
-    // ============================================================
-    // RANGE TILES
-    // ============================================================
 
     public virtual List<Vector2Int> GetRangeTiles(
         GridManager gridManager,
@@ -796,10 +744,6 @@ public abstract class AbilitySO : ScriptableObject
         return tiles;
     }
 
-    // ============================================================
-    // CONE (SHOTGUN SHAPE)
-    // ============================================================
-
     private static readonly Vector2Int[] ConeDirections =
     {
         Vector2Int.up,
@@ -910,15 +854,10 @@ public abstract class AbilitySO : ScriptableObject
         return fallback;
     }
 
-
-    // ============================================================
-    // HITBOX
-    //
     // The tiles one use of the ability actually hits. For most shapes
     // that is the whole range. A cone is only one direction: the mouse
     // direction for the player, the direction of the target for
     // everything else.
-    // ============================================================
 
     public virtual List<Vector2Int> GetHitboxTiles(
         GridManager gridManager,
@@ -948,10 +887,6 @@ public abstract class AbilitySO : ScriptableObject
         if (!tiles.Contains(position))
             tiles.Add(position);
     }
-
-    // ============================================================
-    // CAN HIT OBJECT
-    // ============================================================
 
     public virtual bool CanHit(
         GridManager gridManager,
@@ -1010,10 +945,6 @@ public abstract class AbilitySO : ScriptableObject
         return false;
     }
 
-    // ============================================================
-    // TARGET VALIDATION
-    // ============================================================
-
     public virtual bool CanTargetObject(GameObject user, GameObject target)
     {
         if (user == null || target == null)
@@ -1047,10 +978,6 @@ public abstract class AbilitySO : ScriptableObject
         }
     }
 
-    // ============================================================
-    // CAN HIT TILE
-    // ============================================================
-
     public virtual bool CanHitTile(
         GridManager gridManager,
         GameObject user,
@@ -1073,10 +1000,6 @@ public abstract class AbilitySO : ScriptableObject
         return rangeTiles != null && rangeTiles.Contains(targetPosition);
     }
 
-    // ============================================================
-    // USE ON OBJECT
-    // ============================================================
-
     public virtual bool Use(GameObject user, GameObject target)
     {
         if (!CanUseDuringCurrentTime())
@@ -1090,10 +1013,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return true;
     }
-
-    // ============================================================
-    // USE ON TILE
-    // ============================================================
 
     public virtual bool UseAtTile(
         GameObject user,
@@ -1111,10 +1030,6 @@ public abstract class AbilitySO : ScriptableObject
 
         return CanHitTile(gridManager, user, targetTile);
     }
-
-    // ============================================================
-    // SHARED HIT EFFECT
-    // ============================================================
 
     public void PlayAbilityHitEffect(
         GameObject target,
@@ -1146,5 +1061,4 @@ public abstract class AbilitySO : ScriptableObject
             particle.Play(true);
         }
     }
-
 }

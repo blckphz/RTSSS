@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 // Stun prevents a unit from acting.

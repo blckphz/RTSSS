@@ -48,10 +48,6 @@ public class BrainControl : AbilitySO
     [SerializeField]
     private Vector3 indicatorOffset = new Vector3(0f, 1f, 0f);
 
-    // ============================================================
-    // DURATION
-    // ============================================================
-
     // The base value plus the user's "control_rounds" stat, so a ring
     // can make the control last longer.
     public int GetEffectiveControlRounds(GameObject user)
@@ -61,10 +57,6 @@ public class BrainControl : AbilitySO
 
         return Mathf.Max(1, controlRounds + bonus);
     }
-
-    // ============================================================
-    // WHO CAN BE CONTROLLED
-    // ============================================================
 
     public bool CanControl(GameObject target)
     {
@@ -127,10 +119,6 @@ public class BrainControl : AbilitySO
                base.CanHit(gridManager, user, target);
     }
 
-    // ============================================================
-    // USE
-    // ============================================================
-
     public override bool Use(GameObject user, GameObject target)
     {
         if (!base.Use(user, target))
@@ -176,10 +164,6 @@ public class BrainControl : AbilitySO
 
         return true;
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     // Units that cannot be controlled are not valid targets at all.
     // Everything else follows the normal rule.

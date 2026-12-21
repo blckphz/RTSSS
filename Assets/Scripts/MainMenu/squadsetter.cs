@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using TMPro;
 using System.Collections;
@@ -37,11 +36,6 @@ public class squadsetter : MonoBehaviour
 
     private Coroutine popCoroutine;
 
-
-    // ============================================================
-    // START
-    // ============================================================
-
     private void Start()
     {
         if (PlayerWorld != null)
@@ -73,36 +67,18 @@ public class squadsetter : MonoBehaviour
             currentSquadIndex = 0;
             RefreshGrid();
         }
-        else
-        {
-            Debug.LogWarning(
-                "[squadsetter] No available squads assigned!"
-            );
-        }
     }
-
-
-    // ============================================================
-    // SET CHARACTER / CONFIRM SQUAD
-    // ============================================================
 
     public void SetChar()
     {
         if (selectedSquad == null)
         {
-            Debug.LogError(
-                "[squadsetter] Cannot start. No squad selected!"
-            );
-
             return;
         }
 
         if (selectedSquad.squadMembers == null ||
             selectedSquad.squadMembers.Length < 2)
         {
-            Debug.LogError(
-                "[squadsetter] Squad needs at least 2 members!"
-            );
             return;
         }
 
@@ -111,10 +87,6 @@ public class squadsetter : MonoBehaviour
 
         if (selectedCharacter == null)
         {
-            Debug.LogError(
-                "[squadsetter] Selected character is NULL!"
-            );
-
             return;
         }
 
@@ -125,12 +97,6 @@ public class squadsetter : MonoBehaviour
             {
                 playerSpriteRenderer.sprite =
                     selectedCharacter.BackSprite;
-            }
-            else
-            {
-                Debug.LogWarning(
-                    "[squadsetter] Character BackSprite is not assigned!"
-                );
             }
         }
 
@@ -143,24 +109,11 @@ public class squadsetter : MonoBehaviour
         // Save selected squad into persistent GameSession.
         if (GameSession.Instance == null)
         {
-            Debug.LogError(
-                "[squadsetter] GameSession Instance does not exist!"
-            );
-
             return;
         }
 
         GameSession.Instance.SetSelectedSquad(selectedSquad);
-
-        Debug.Log(
-            "[squadsetter] Squad confirmed: " + selectedSquad.name
-        );
     }
-
-
-    // ============================================================
-    // CHANGE PET NAME
-    // ============================================================
 
     private void ChangePetName(string newName)
     {
@@ -178,11 +131,6 @@ public class squadsetter : MonoBehaviour
 
         pet.characterName = newName;
     }
-
-
-    // ============================================================
-    // NEXT BUTTON
-    // ============================================================
 
     public void onNextButtonPressed()
     {
@@ -202,11 +150,6 @@ public class squadsetter : MonoBehaviour
 
         TriggerPopEffect();
     }
-
-
-    // ============================================================
-    // PREVIOUS BUTTON
-    // ============================================================
 
     public void onPrevButtonPressed()
     {
@@ -228,11 +171,6 @@ public class squadsetter : MonoBehaviour
         TriggerPopEffect();
     }
 
-
-    // ============================================================
-    // REFRESH GRID
-    // ============================================================
-
     private void RefreshGrid()
     {
         if (availablesquads == null ||
@@ -246,19 +184,12 @@ public class squadsetter : MonoBehaviour
 
         if (selectedSquad == null)
         {
-            Debug.LogWarning(
-                "[squadsetter] Selected squad is NULL."
-            );
-
             return;
         }
 
         if (selectedSquad.squadMembers == null ||
             selectedSquad.squadMembers.Length < 2)
         {
-            Debug.LogWarning(
-                "[squadsetter] Squad needs at least 2 members."
-            );
             return;
         }
 
@@ -270,19 +201,11 @@ public class squadsetter : MonoBehaviour
 
         if (firstCharacter == null)
         {
-            Debug.LogWarning(
-                "[squadsetter] First character is NULL."
-            );
-
             return;
         }
 
         if (firstCharacterPet == null)
         {
-            Debug.LogWarning(
-                "[squadsetter] Pet is NULL."
-            );
-
             return;
         }
 
@@ -314,16 +237,7 @@ public class squadsetter : MonoBehaviour
                 firstCharacterPet.characterName
             );
         }
-
-        Debug.Log(
-            "[squadsetter] Displaying squad: " + selectedSquad.name
-        );
     }
-
-
-    // ============================================================
-    // POP ANIMATION
-    // ============================================================
 
     private void TriggerPopEffect()
     {
@@ -337,7 +251,6 @@ public class squadsetter : MonoBehaviour
 
         popCoroutine = StartCoroutine(PopRoutine());
     }
-
 
     private IEnumerator PopRoutine()
     {
@@ -389,11 +302,6 @@ public class squadsetter : MonoBehaviour
 
         popCoroutine = null;
     }
-
-
-    // ============================================================
-    // CLEANUP
-    // ============================================================
 
     private void OnDestroy()
     {

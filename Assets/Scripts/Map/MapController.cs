@@ -1,16 +1,7 @@
 using UnityEngine;
 
-
-// ============================================================
-// MAP CONTROLLER
-// ============================================================
-
 public class MapController : MonoBehaviour
 {
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     [Header("Map References")]
 
     [Tooltip(
@@ -18,11 +9,6 @@ public class MapController : MonoBehaviour
     )]
     [SerializeField]
     private GameObject mapRoot;
-
-
-    // ============================================================
-    // STARTUP
-    // ============================================================
 
     [Header("Startup")]
 
@@ -32,11 +18,6 @@ public class MapController : MonoBehaviour
     [SerializeField]
     private bool showMapOnStart = true;
 
-
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         if (mapRoot == null)
@@ -44,7 +25,6 @@ public class MapController : MonoBehaviour
             mapRoot = gameObject;
         }
     }
-
 
     private void Start()
     {
@@ -58,72 +38,32 @@ public class MapController : MonoBehaviour
         }
     }
 
-
-    // ============================================================
-    // SHOW MAP
-    // ============================================================
-
     public void ShowMap()
     {
         if (mapRoot == null)
         {
-            Debug.LogError(
-                "[MapController] Map Root is missing!",
-                this
-            );
-
             return;
         }
 
-
         mapRoot.SetActive(true);
-
     }
-
-
-    // ============================================================
-    // HIDE MAP
-    // ============================================================
 
     public void HideMap()
     {
         if (mapRoot == null)
         {
-            Debug.LogError(
-                "[MapController] Map Root is missing!",
-                this
-            );
-
             return;
         }
 
-
         mapRoot.SetActive(false);
-
-
-        Debug.Log(
-            "[MapController] Map disabled.",
-            this
-        );
     }
-
-
-    // ============================================================
-    // TOGGLE MAP
-    // ============================================================
 
     public void ToggleMap()
     {
         if (mapRoot == null)
         {
-            Debug.LogError(
-                "[MapController] Map Root is missing!",
-                this
-            );
-
             return;
         }
-
 
         if (mapRoot.activeSelf)
         {
@@ -135,18 +75,12 @@ public class MapController : MonoBehaviour
         }
     }
 
-
-    // ============================================================
-    // STATE
-    // ============================================================
-
     public bool IsMapVisible()
     {
         if (mapRoot == null)
         {
             return false;
         }
-
 
         return mapRoot.activeSelf;
     }

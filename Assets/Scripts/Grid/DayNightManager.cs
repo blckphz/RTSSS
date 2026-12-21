@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -28,10 +27,6 @@ public class DayNightManager : MonoBehaviour
     [Range(0f, 1f)]
     private float nightIntensity = 0.35f;
 
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         if (globalLight == null)
@@ -41,10 +36,6 @@ public class DayNightManager : MonoBehaviour
 
         ApplyCurrentLighting();
     }
-
-    // ============================================================
-    // SET DAY / NIGHT
-    // ============================================================
 
     public void SetDayNight(DayNight dayNight)
     {
@@ -58,29 +49,17 @@ public class DayNightManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // DAY
-    // ============================================================
-
     public void SetDay()
     {
         currentDayNight = DayNight.Day;
         ApplyCurrentLighting();
     }
 
-    // ============================================================
-    // NIGHT
-    // ============================================================
-
     public void SetNight()
     {
         currentDayNight = DayNight.Night;
         ApplyCurrentLighting();
     }
-
-    // ============================================================
-    // APPLY LIGHTING
-    // ============================================================
 
     private void ApplyCurrentLighting()
     {
@@ -98,10 +77,6 @@ public class DayNightManager : MonoBehaviour
             globalLight.intensity = nightIntensity;
         }
     }
-
-    // ============================================================
-    // STATE
-    // ============================================================
 
     public DayNight GetCurrentDayNight()
     {

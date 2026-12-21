@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -94,10 +93,6 @@ public class PlayerSpriteAimController : MonoBehaviour
         spriteRenderer.sprite =
             mouseIsNorth ? backSprite : frontSprite;
     }
-
-    // =========================================================
-    // HEALTH BAR VISIBILITY
-    // =========================================================
 
     private void UpdateHealthBarVisibility(bool visible)
     {

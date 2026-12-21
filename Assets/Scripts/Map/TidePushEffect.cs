@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -44,10 +43,6 @@ public class TidePushEffect : MonoBehaviour
 
         [Range(0f, 1f)] public float splashVolume = 0.8f;
     }
-
-    // ============================================================
-    // PLAY
-    // ============================================================
 
     public static void Play(
         GameObject unit,
@@ -100,10 +95,6 @@ public class TidePushEffect : MonoBehaviour
             sortingLayerId,
             sortingOrder);
     }
-
-    // ============================================================
-    // HOP
-    // ============================================================
 
     private readonly List<Transform> movedChildren = new List<Transform>();
 
@@ -227,10 +218,6 @@ public class TidePushEffect : MonoBehaviour
             RemoveOffset();
         }
     }
-
-    // ============================================================
-    // SPLASH
-    // ============================================================
 
     private static Material defaultSplashMaterial;
 

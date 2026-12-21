@@ -1,5 +1,4 @@
-﻿
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 public class EncounterSpawner : MonoBehaviour
@@ -52,10 +51,6 @@ public class EncounterSpawner : MonoBehaviour
             combatManager = FindFirstObjectByType<CombatManager>();
     }
 
-    // =========================================================
-    // WAVES
-    // =========================================================
-
     public void ResetWaves()
     {
         currentWave = 0;
@@ -65,10 +60,6 @@ public class EncounterSpawner : MonoBehaviour
     {
         return currentWave;
     }
-
-    // =========================================================
-    // SPAWN PARTICLE EFFECT
-    // =========================================================
 
     private void SpawnEnemyParticle(Vector3 spawnPosition)
     {
@@ -84,10 +75,6 @@ public class EncounterSpawner : MonoBehaviour
             Quaternion.identity
         );
     }
-
-    // =========================================================
-    // INITIAL ENCOUNTER
-    // =========================================================
 
     public void SpawnEncounter(EncounterDefinition encounter)
     {
@@ -112,10 +99,6 @@ public class EncounterSpawner : MonoBehaviour
         SpawnWave(encounter, false, initialParticleSpawn);
     }
 
-    // =========================================================
-    // PROTECTED OBJECT / BEACON
-    // =========================================================
-
     private void SpawnProtectedObject(EncounterDefinition encounter)
     {
         if (encounter == null ||
@@ -124,10 +107,6 @@ public class EncounterSpawner : MonoBehaviour
 
         if (encounter.protectedObjectPrefab == null)
         {
-            Debug.LogError(
-                "ProtectObject encounter has no protectedObjectPrefab assigned.",
-                this
-            );
             return;
         }
 
@@ -161,11 +140,6 @@ public class EncounterSpawner : MonoBehaviour
 
         if (healthManager == null)
         {
-            Debug.LogError(
-                "Protected object prefab needs a HealthManager component.",
-                beacon
-            );
-
             Destroy(beacon);
             return;
         }
@@ -185,27 +159,12 @@ public class EncounterSpawner : MonoBehaviour
 
         if (!placed)
         {
-            Debug.LogError(
-                $"Could not place protected object at {position}. " +
-                "The tile may already be occupied or outside the grid.",
-                this
-            );
-
             Destroy(beacon);
             return;
         }
 
         spawnedProps.Add(beacon);
-
-        Debug.Log(
-            $"Protected object spawned at grid position {position}.",
-            beacon
-        );
     }
-
-    // =========================================================
-    // BOSS SPAWNING
-    // =========================================================
 
     private int SpawnBosses(
         EncounterDefinition encounter,
@@ -242,10 +201,6 @@ public class EncounterSpawner : MonoBehaviour
 
         return spawnedCount;
     }
-
-    // =========================================================
-    // SPAWN WAVE
-    // =========================================================
 
     public int SpawnWave(
         EncounterDefinition encounter,
@@ -294,10 +249,6 @@ public class EncounterSpawner : MonoBehaviour
         return spawnedCount;
     }
 
-    // =========================================================
-    // OBSTACLES
-    // =========================================================
-
     public void SpawnObstacles(EncounterDefinition encounter)
     {
         if (encounter == null || encounter.obstacles == null)
@@ -323,10 +274,6 @@ public class EncounterSpawner : MonoBehaviour
         }
     }
 
-    // =========================================================
-    // CLEAR OBSTACLES, BUSHES AND BEACON
-    // =========================================================
-
     public void ClearSpawnedProps()
     {
         for (int i = 0; i < spawnedProps.Count; i++)
@@ -345,10 +292,6 @@ public class EncounterSpawner : MonoBehaviour
         spawnedProps.Clear();
         spawnedBushPositions.Clear();
     }
-
-    // =========================================================
-    // BUSHES
-    // =========================================================
 
     public void SpawnBushes(EncounterDefinition encounter)
     {
@@ -377,10 +320,6 @@ public class EncounterSpawner : MonoBehaviour
         }
     }
 
-    // =========================================================
-    // SPAWN RANDOM OBSTACLE
-    // =========================================================
-
     private void SpawnRandomObstacle(
         GameObject prefab,
         int obstacleIndex,
@@ -396,7 +335,6 @@ public class EncounterSpawner : MonoBehaviour
 
         if (obstacle == null)
             return;
-
 
         spawnedProps.Add(obstacle);
 
@@ -427,10 +365,6 @@ public class EncounterSpawner : MonoBehaviour
         if (!placed)
             Destroy(obstacle);
     }
-
-    // =========================================================
-    // SPAWN RANDOM BUSH
-    // =========================================================
 
     private void SpawnRandomBush(
         GameObject prefab,
@@ -469,10 +403,6 @@ public class EncounterSpawner : MonoBehaviour
         spawnedBushPositions.Add(position);
     }
 
-    // =========================================================
-    // RANDOM BUSH POSITION
-    // =========================================================
-
     private bool TryGetRandomBushPosition(out Vector2Int position)
     {
         position = default;
@@ -496,10 +426,6 @@ public class EncounterSpawner : MonoBehaviour
 
         return false;
     }
-
-    // =========================================================
-    // BUSH SPACING
-    // =========================================================
 
     private bool IsFarEnoughFromOtherBushes(Vector2Int candidate)
     {
@@ -527,10 +453,6 @@ public class EncounterSpawner : MonoBehaviour
 
         return true;
     }
-
-    // =========================================================
-    // ENEMY SPAWNING
-    // =========================================================
 
     private static bool HasBoss(EncounterDefinition encounter)
     {
@@ -566,11 +488,6 @@ public class EncounterSpawner : MonoBehaviour
                 out Vector2Int position,
                 spawnCentreWeight))
         {
-            Debug.LogWarning(
-                $"No free tile left to spawn '{spawnData.prefab.name}'.",
-                this
-            );
-
             return false;
         }
 
@@ -581,10 +498,6 @@ public class EncounterSpawner : MonoBehaviour
             spawnParticles
         );
     }
-
-    // =========================================================
-    // INITIALIZE UNIT PASSIVES
-    // =========================================================
 
     private void InitializeUnitPassives(
         GameObject unit,
@@ -598,11 +511,6 @@ public class EncounterSpawner : MonoBehaviour
 
         if (passiveManager == null)
         {
-            Debug.LogWarning(
-                $"[{unit.name}] PassiveManager is missing.",
-                unit
-            );
-
             return;
         }
 
@@ -610,10 +518,6 @@ public class EncounterSpawner : MonoBehaviour
             character != null ? character.GetPassives() : null
         );
     }
-
-    // =========================================================
-    // SPAWN UNIT AT SPECIFIC GRID POSITION
-    // =========================================================
 
     private bool SpawnUnitAtPosition(
         EnemySpawnData spawnData,
@@ -671,12 +575,6 @@ public class EncounterSpawner : MonoBehaviour
 
         if (!placed)
         {
-            Debug.LogWarning(
-                $"Could not place '{prefab.name}' at {position}. " +
-                "The tile is taken or the unit does not fit there.",
-                this
-            );
-
             Destroy(unit);
             return false;
         }

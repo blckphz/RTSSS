@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -37,11 +36,6 @@ public class ChainLightningProjectile : MonoBehaviour
 
     private float travelTime;
     private float elapsedTime;
-
-
-    // ============================================================
-    // INITIALIZE
-    // ============================================================
 
     // Backwards-compatible overload.
     public void Initialize(
@@ -95,11 +89,6 @@ public class ChainLightningProjectile : MonoBehaviour
         StartNextTarget();
     }
 
-
-    // ============================================================
-    // UPDATE
-    // ============================================================
-
     private void Update()
     {
         if (currentTarget == null)
@@ -127,11 +116,6 @@ public class ChainLightningProjectile : MonoBehaviour
             HitTarget();
         }
     }
-
-
-    // ============================================================
-    // NEXT TARGET
-    // ============================================================
 
     private void StartNextTarget()
     {
@@ -185,11 +169,6 @@ public class ChainLightningProjectile : MonoBehaviour
         elapsedTime = 0f;
     }
 
-
-    // ============================================================
-    // FIND TARGET POINT
-    // ============================================================
-
     private Transform FindTargetPoint(GameObject target)
     {
         if (target == null)
@@ -212,11 +191,6 @@ public class ChainLightningProjectile : MonoBehaviour
         return null;
     }
 
-
-    // ============================================================
-    // HIT TARGET
-    // ============================================================
-
     private void HitTarget()
     {
         if (currentTarget == null)
@@ -224,10 +198,6 @@ public class ChainLightningProjectile : MonoBehaviour
             StartNextTarget();
             return;
         }
-
-        // ========================================================
-        // TURRET
-        // ========================================================
 
         turretbehav turret =
             currentTarget.GetComponent<turretbehav>();
@@ -239,10 +209,6 @@ public class ChainLightningProjectile : MonoBehaviour
             Destroy(gameObject);
             return;
         }
-
-        // ========================================================
-        // NORMAL TARGET
-        // ========================================================
 
         // Play launch SFX assigned to the ability.
         if (ability != null)
@@ -264,11 +230,6 @@ public class ChainLightningProjectile : MonoBehaviour
 
         StartNextTarget();
     }
-
-
-    // ============================================================
-    // DAMAGE
-    // ============================================================
 
     private void DealDamage(GameObject target)
     {
@@ -314,13 +275,6 @@ public class ChainLightningProjectile : MonoBehaviour
                 ? ability.GetAttackType()
                 : (AbilitySO.AttackType?)null;
 
-        Debug.Log(
-            $"[ChainLightning DEBUG] Sending {finalDamage} " +
-            $"{damageType} damage ({attackType?.ToString() ?? "Unknown"} attack) " +
-            $"to {target.name}",
-            target
-        );
-
         // Pass damage type, attack type, and source.
         health.TakeDamage(
             finalDamage,
@@ -328,21 +282,7 @@ public class ChainLightningProjectile : MonoBehaviour
             attackType,
             user
         );
-
-        if (isCritical)
-        {
-            Debug.Log(
-                $"[ChainLightning] CRITICAL HIT on {target.name}! " +
-                $"Damage: {finalDamage}",
-                target
-            );
-        }
     }
-
-
-    // ============================================================
-    // STUN - NEW STATUS EFFECT SYSTEM
-    // ============================================================
 
     private void TryApplyStun(GameObject target)
     {
@@ -377,14 +317,5 @@ public class ChainLightningProjectile : MonoBehaviour
             target,
             stunDuration
         );
-
-        if (applied)
-        {
-            Debug.Log(
-                $"[ChainLightning] {target.name} was stunned " +
-                $"for {stunDuration} turns!",
-                target
-            );
-        }
     }
 }

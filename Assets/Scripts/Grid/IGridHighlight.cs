@@ -3,20 +3,11 @@ using UnityEngine;
 
 public interface IGridHighlight
 {
-    // =========================================================
-    // PLACEMENT
-    // =========================================================
-
     void SetPlacementTile(
         Vector2Int position
     );
 
     void ClearPlacementTile();
-
-
-    // =========================================================
-    // ABILITY RANGE
-    // =========================================================
 
     void ShowAbilityRange(
         Vector2Int centerPosition,
@@ -33,11 +24,6 @@ public interface IGridHighlight
     );
 
     void ClearAbilityRange();
-
-
-    // =========================================================
-    // ATTACK
-    // =========================================================
 
     void ShowAttackCell(
         Vector2Int position

@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -36,18 +35,10 @@ public class turretbehav : MonoBehaviour,
     [SerializeField]
     private StatusEffectSO meleeStunEffect;
 
-    // ============================================================
-    // START
-    // ============================================================
-
     private void Start()
     {
         UpdateChargeParticles();
     }
-
-    // ============================================================
-    // UNLOCK CHAIN LIGHTNING
-    // ============================================================
 
     public bool UnlockChainLightning()
     {
@@ -56,38 +47,21 @@ public class turretbehav : MonoBehaviour,
 
         chainLightningUnlocked = true;
 
-        Debug.Log(
-            gameObject.name +
-            " unlocked Chain Lightning."
-        );
-
         UpdateChargeParticles();
 
         return true;
     }
-
-    // ============================================================
-    // CHECK IF UNLOCKED
-    // ============================================================
 
     public bool IsChainLightningUnlocked()
     {
         return chainLightningUnlocked;
     }
 
-    // ============================================================
-    // CHECK IF CHARGED
-    // ============================================================
-
     public bool IsChainLightningCharged()
     {
         return chainLightningUnlocked &&
                chainLightningCharges > 0;
     }
-
-    // ============================================================
-    // DAMAGE BONUS
-    // ============================================================
 
     public int GetChainLightningDamageBonus()
     {
@@ -97,10 +71,6 @@ public class turretbehav : MonoBehaviour,
         return chargedDamageBonus;
     }
 
-    // ============================================================
-    // MAX TARGETS BONUS
-    // ============================================================
-
     public int GetChainLightningMaxTargetsBonus()
     {
         if (!IsChainLightningCharged())
@@ -108,10 +78,6 @@ public class turretbehav : MonoBehaviour,
 
         return chargedMaxTargetsBonus;
     }
-
-    // ============================================================
-    // STAT BONUSES
-    // ============================================================
 
     public float GetStatBonus(string stat, AbilitySO ability)
     {
@@ -126,10 +92,6 @@ public class turretbehav : MonoBehaviour,
 
         return 0f;
     }
-
-    // ============================================================
-    // CHARGED MELEE DEFENSE
-    // ============================================================
 
     public void TryStunAttacker(GameObject attacker)
     {
@@ -209,32 +171,12 @@ public class turretbehav : MonoBehaviour,
             duration,
             gameObject
         );
-
-        if (applied)
-        {
-            Debug.Log(
-                gameObject.name +
-                " stunned " +
-                attackerUnit.name +
-                " for " +
-                duration +
-                " turn(s)!"
-            );
-        }
     }
-
-    // ============================================================
-    // ADD ONE CHARGE
-    // ============================================================
 
     public void AddChainLightningCharge()
     {
         AddChainLightningCharges(1);
     }
-
-    // ============================================================
-    // ADD MULTIPLE CHARGES
-    // ============================================================
 
     public void AddChainLightningCharges(int amount)
     {
@@ -253,21 +195,8 @@ public class turretbehav : MonoBehaviour,
             AddUseToFirstAbility();
         }
 
-        Debug.Log(
-            gameObject.name +
-            " gained " +
-            amount +
-            " Chain Lightning charge(s). " +
-            "Total charges: " +
-            chainLightningCharges
-        );
-
         UpdateChargeParticles();
     }
-
-    // ============================================================
-    // ADD USE TO FIRST ABILITY
-    // ============================================================
 
     private void AddUseToFirstAbility()
     {
@@ -288,12 +217,6 @@ public class turretbehav : MonoBehaviour,
 
         if (attackUnit == null)
         {
-            Debug.LogWarning(
-                gameObject.name +
-                " could not add Chain Lightning ability use: " +
-                "no AttackUnit found."
-            );
-
             return;
         }
 
@@ -303,11 +226,6 @@ public class turretbehav : MonoBehaviour,
         if (runtimeAbilities == null ||
             runtimeAbilities.Count == 0)
         {
-            Debug.LogWarning(
-                gameObject.name +
-                " has no runtime abilities."
-            );
-
             return;
         }
 
@@ -318,27 +236,12 @@ public class turretbehav : MonoBehaviour,
             return;
 
         firstAbility.AddUse();
-
-        Debug.Log(
-            gameObject.name +
-            " added 1 use to its first ability. " +
-            "Remaining uses: " +
-            firstAbility.GetUsesRemaining()
-        );
     }
-
-    // ============================================================
-    // GET CHARGES
-    // ============================================================
 
     public int GetChainLightningCharges()
     {
         return chainLightningCharges;
     }
-
-    // ============================================================
-    // CONSUME ONE CHARGE
-    // ============================================================
 
     // IRoundStartListener: a charge is used up at the start of a round.
     public void OnRoundStart()
@@ -354,19 +257,8 @@ public class turretbehav : MonoBehaviour,
 
         chainLightningCharges--;
 
-        Debug.Log(
-            gameObject.name +
-            " lost 1 Chain Lightning charge. " +
-            "Remaining charges: " +
-            chainLightningCharges
-        );
-
         UpdateChargeParticles();
     }
-
-    // ============================================================
-    // CLEAR CHARGES
-    // ============================================================
 
     public void ClearChainLightningCharges()
     {
@@ -374,10 +266,6 @@ public class turretbehav : MonoBehaviour,
 
         UpdateChargeParticles();
     }
-
-    // ============================================================
-    // CONDITIONS
-    // ============================================================
 
     public List<string> GetConditions()
     {
@@ -393,10 +281,6 @@ public class turretbehav : MonoBehaviour,
 
         return conditions;
     }
-
-    // ============================================================
-    // UPDATE PARTICLES
-    // ============================================================
 
     private void UpdateChargeParticles()
     {

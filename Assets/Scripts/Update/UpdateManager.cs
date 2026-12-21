@@ -27,10 +27,6 @@ public class UpdateManager : MonoBehaviour
     private readonly HashSet<UpgradeSO> appliedToCharacters =
         new HashSet<UpgradeSO>();
 
-    // =====================================================
-    // UNITY
-    // =====================================================
-
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -48,15 +44,10 @@ public class UpdateManager : MonoBehaviour
             Instance = null;
     }
 
-    // =====================================================
-    // REGISTER PLAYER
-    // =====================================================
-
     public void SetCurrentUnit(UnitData unit)
     {
         if (unit == null)
             return;
-
 
         CharacterSO character = unit.GetCharacter();
 
@@ -66,39 +57,20 @@ public class UpdateManager : MonoBehaviour
         currentUnit = unit;
         currentCharacter = character;
 
-        Debug.Log(
-            "[PLAYER REGISTERED] " +
-            unit.gameObject.name +
-            " | Character: " + character.name
-        );
-
         ApplyStoredUnitUpgrades();
     }
-
-    // =====================================================
-    // REFRESH PLAYER AFTER INITIALIZATION
-    // =====================================================
 
     public void RefreshPlayerUpgradesAfterInitialization(UnitData unit)
     {
         if (unit == null)
         {
-            Debug.LogError(
-                "[PLAYER REFRESH FAILED] UnitData is NULL."
-            );
-
             return;
         }
-
 
         CharacterSO character = unit.GetCharacter();
 
         if (character == null)
         {
-            Debug.LogError(
-                "[PLAYER REFRESH FAILED] CharacterSO is NULL."
-            );
-
             return;
         }
 
@@ -107,21 +79,12 @@ public class UpdateManager : MonoBehaviour
 
         ApplyStoredUnitUpgrades();
         ApplyStoredCharacterUpgrades();
-
-        Debug.Log(
-            "[PLAYER REFRESHED] " +
-            unit.gameObject.name
-        );
     }
 
     public CharacterSO GetCurrentCharacter()
     {
         return currentCharacter;
     }
-
-    // =====================================================
-    // AVAILABLE UPGRADES
-    // =====================================================
 
     public List<UpgradeSO> GetCurrentCharacterUpgrades()
     {
@@ -140,7 +103,8 @@ public class UpdateManager : MonoBehaviour
             if (upgrade == null)
                 continue;
 
-            if (purchasedUpgrades.Contains(upgrade))
+            // Stackable rings stay on offer after they are bought.
+            if (!upgrade.Stackable && purchasedUpgrades.Contains(upgrade))
                 continue;
 
             result.Add(upgrade);
@@ -154,36 +118,32 @@ public class UpdateManager : MonoBehaviour
         return new List<UpgradeSO>(purchasedUpgrades);
     }
 
-    // =====================================================
-    // PURCHASE UPGRADE
-    // =====================================================
+    // How many copies of an upgrade were bought this run.
+    public int GetPurchaseCount(UpgradeSO upgrade)
+    {
+        int count = 0;
+        foreach (UpgradeSO purchased in purchasedUpgrades)
+        {
+            if (purchased == upgrade)
+                count++;
+        }
+        return count;
+    }
 
     public void ApplyUpgrade(UpgradeSO upgrade)
     {
         if (upgrade == null)
             return;
 
-        if (purchasedUpgrades.Contains(upgrade))
-        {
-            Debug.LogWarning(
-                "[UPGRADE IGNORED] Already purchased: " +
-                upgrade.UpgradeName
-            );
-
+        if (!upgrade.Stackable && purchasedUpgrades.Contains(upgrade))
             return;
-        }
 
         purchasedUpgrades.Add(upgrade);
-
-        Debug.Log(
-            "[UPGRADE PURCHASED] " +
-            upgrade.UpgradeName
-        );
 
         if (upgrade is RingUpgrade)
             return;
 
-        // TURRET CHARGE
+        // Turret charge
 
         if (upgrade is TurretChargeUpgrade chargeUpgrade)
         {
@@ -191,38 +151,20 @@ public class UpdateManager : MonoBehaviour
             return;
         }
 
-        // PLAYER UNIT
+        // Player unit
 
         if (currentUnit != null)
         {
             ApplyUnitUpgrade(upgrade, currentUnit);
         }
-        else
-        {
-            Debug.Log(
-                "[UPGRADE PENDING] Player UnitData not registered: " +
-                upgrade.UpgradeName
-            );
-        }
 
-        // PLAYER CHARACTER
+        // Player character
 
         if (currentCharacter != null)
         {
             ApplyCharacterUpgrade(upgrade, currentCharacter);
         }
-        else
-        {
-            Debug.Log(
-                "[UPGRADE PENDING] Player Character not registered: " +
-                upgrade.UpgradeName
-            );
-        }
     }
-
-    // =====================================================
-    // APPLY UPGRADE TO ALL COMBAT UNITS
-    // =====================================================
 
     private void ApplyToAllCombatUnits(UpgradeSO upgrade)
     {
@@ -244,10 +186,6 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // REGISTER COMBAT UNIT
-    // =====================================================
-
     public void RegisterCombatUnit(UpgradeableCombatUnit target)
     {
         if (target == null)
@@ -256,7 +194,6 @@ public class UpdateManager : MonoBehaviour
         if (!combatUnits.Contains(target))
         {
             combatUnits.Add(target);
-
         }
 
         if (!appliedToCombatUnits.ContainsKey(target))
@@ -273,10 +210,6 @@ public class UpdateManager : MonoBehaviour
         RegisterCombatUnit(target);
     }
 
-    // =====================================================
-    // UNREGISTER COMBAT UNIT
-    // =====================================================
-
     public void UnregisterCombatUnit(UpgradeableCombatUnit target)
     {
         if (target == null)
@@ -284,16 +217,7 @@ public class UpdateManager : MonoBehaviour
 
         combatUnits.Remove(target);
         appliedToCombatUnits.Remove(target);
-
-        Debug.Log(
-            "[COMBAT UNIT UNREGISTERED] " +
-            target.gameObject.name
-        );
     }
-
-    // =====================================================
-    // APPLY STORED COMBAT UNIT UPGRADES
-    // =====================================================
 
     private void ApplyStoredCombatUnitUpgrades(
         UpgradeableCombatUnit target)
@@ -310,10 +234,6 @@ public class UpdateManager : MonoBehaviour
                 ApplyCombatUnitChargeUpgrade(target, chargeUpgrade);
         }
     }
-
-    // =====================================================
-    // APPLY TURRET CHARGE
-    // =====================================================
 
     private void ApplyCombatUnitChargeUpgrade(
         UpgradeableCombatUnit target,
@@ -335,27 +255,13 @@ public class UpdateManager : MonoBehaviour
 
         if (turret == null)
         {
-            Debug.LogWarning(
-                "[TURRET CHARGE FAILED] No turretbehav found on " +
-                target.gameObject.name
-            );
-
             return;
         }
 
         chargeUpgrade.ApplyToTurret(turret);
 
         appliedToCombatUnits[target].Add(chargeUpgrade);
-
-        Debug.Log(
-            "[TURRET CHARGE APPLIED] " +
-            turret.gameObject.name
-        );
     }
-
-    // =====================================================
-    // FIND TURRET BEHAVIOUR
-    // =====================================================
 
     private turretbehav FindTurretBehaviour(
         UpgradeableCombatUnit target)
@@ -375,10 +281,6 @@ public class UpdateManager : MonoBehaviour
         return turret;
     }
 
-    // =====================================================
-    // APPLY UPGRADE TO UNITDATA
-    // =====================================================
-
     private void ApplyUnitUpgrade(UpgradeSO upgrade, UnitData unit)
     {
         if (upgrade == null || unit == null)
@@ -395,17 +297,7 @@ public class UpdateManager : MonoBehaviour
         upgrade.ApplyToUnit(unit);
 
         appliedToUnits[unit].Add(upgrade);
-
-        Debug.Log(
-            "[PLAYER UNIT UPGRADE APPLIED] " +
-            upgrade.UpgradeName +
-            " | Unit: " + unit.gameObject.name
-        );
     }
-
-    // =====================================================
-    // APPLY STORED UNIT UPGRADES
-    // =====================================================
 
     private void ApplyStoredUnitUpgrades()
     {
@@ -425,10 +317,6 @@ public class UpdateManager : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // APPLY UPGRADE TO CHARACTER
-    // =====================================================
-
     private void ApplyCharacterUpgrade(
         UpgradeSO upgrade,
         CharacterSO character)
@@ -443,10 +331,6 @@ public class UpdateManager : MonoBehaviour
 
         appliedToCharacters.Add(upgrade);
     }
-
-    // =====================================================
-    // APPLY STORED CHARACTER UPGRADES
-    // =====================================================
 
     private void ApplyStoredCharacterUpgrades()
     {
@@ -465,10 +349,6 @@ public class UpdateManager : MonoBehaviour
             ApplyCharacterUpgrade(upgrade, currentCharacter);
         }
     }
-
-    // =====================================================
-    // GET STAT UPGRADE BONUS
-    // =====================================================
 
     // The total bonus that the purchased rings give one
     // character for one stat. Nothing is stored per unit: this is
@@ -493,20 +373,12 @@ public class UpdateManager : MonoBehaviour
         return total;
     }
 
-    // =====================================================
-    // GET REGISTERED COMBAT UNITS
-    // =====================================================
-
     public List<UpgradeableCombatUnit> GetRegisteredCombatUnits()
     {
         combatUnits.RemoveAll(unit => unit == null);
 
         return new List<UpgradeableCombatUnit>(combatUnits);
     }
-
-    // =====================================================
-    // RESET
-    // =====================================================
 
     public void ResetRuntimeUpgrades()
     {
@@ -518,12 +390,7 @@ public class UpdateManager : MonoBehaviour
         combatUnits.Clear();
         appliedToCombatUnits.Clear();
 
-
         currentUnit = null;
-
-        Debug.Log(
-            "[UPGRADE RESET] Runtime upgrades cleared."
-        );
     }
 
     public void ResetAllUpgrades()
@@ -533,19 +400,10 @@ public class UpdateManager : MonoBehaviour
 
     public void BeginNewRun()
     {
-        Debug.Log(
-            "[UPGRADE RESET] Starting a new run."
-        );
-
         RunStats.Reset();
 
         ResetRuntimeUpgrades();
     }
-
-
-    // =====================================================
-    // SAVE PURCHASED UPGRADE IDS
-    // =====================================================
 
     public List<string> GetPurchasedUpgradeIds()
     {
@@ -558,25 +416,18 @@ public class UpdateManager : MonoBehaviour
 
             string id = GetUpgradeSaveKey(upgrade);
 
-            if (!ids.Contains(id))
+            // One entry per copy, so stacked rings load back stacked.
+            if (upgrade.Stackable || !ids.Contains(id))
                 ids.Add(id);
         }
 
         return ids;
     }
 
-    // =====================================================
-    // RESTORE PURCHASED UPGRADES
-    // =====================================================
-
     public void RestorePurchasedUpgrades(List<string> savedIds)
     {
         if (savedIds == null)
         {
-            Debug.LogWarning(
-                "[UpdateManager] No saved upgrade IDs."
-            );
-
             return;
         }
 
@@ -595,22 +446,12 @@ public class UpdateManager : MonoBehaviour
 
             if (upgrade == null)
             {
-                Debug.LogWarning(
-                    "[UpdateManager] Upgrade not found: " + id
-                );
-
                 continue;
             }
 
-            if (!purchasedUpgrades.Contains(upgrade))
+            if (upgrade.Stackable || !purchasedUpgrades.Contains(upgrade))
                 purchasedUpgrades.Add(upgrade);
         }
-
-        Debug.Log(
-            "[UpdateManager] Restored " +
-            purchasedUpgrades.Count +
-            " purchased upgrades."
-        );
 
         // Apply upgrades to the player if already registered.
         if (currentUnit != null)
@@ -626,10 +467,6 @@ public class UpdateManager : MonoBehaviour
                 ApplyStoredCombatUnitUpgrades(unit);
         }
     }
-
-    // =====================================================
-    // FIND UPGRADE ASSET
-    // =====================================================
 
     // The key an upgrade is written to the save file under.
     // SaveId survives renaming the asset; the asset name is only the

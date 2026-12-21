@@ -1,6 +1,5 @@
 using UnityEngine;
 
-
 [CreateAssetMenu(
     fileName = "EngineerMeleeTurretHeal",
     menuName = "Upgrades/HitNRun"
@@ -8,5 +7,4 @@ using UnityEngine;
 
 public class hitAndRun : UpgradeSO
 {
-
 }

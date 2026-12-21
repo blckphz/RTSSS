@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 // ISkipsEnemyTurn: an egg is on the enemy team but never takes a turn.
@@ -40,10 +39,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
     private AttackUnit attacker;
 
-    // ==================================================
-    // INITIALIZE
-    // ==================================================
-
     public void Initialize(
         Vector3 targetPosition,
         float speed,
@@ -76,10 +71,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             totalArcLength / this.speed
         );
     }
-
-    // ==================================================
-    // ARC CALCULATION
-    // ==================================================
 
     private Vector3 GetArcPosition(float t)
     {
@@ -156,10 +147,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         return 1f;
     }
 
-    // ==================================================
-    // UPDATE
-    // ==================================================
-
     private void Update()
     {
         if (!initialized || hasLanded)
@@ -180,10 +167,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         if (elapsedTime >= flightTime)
             Land();
     }
-
-    // ==================================================
-    // LAND
-    // ==================================================
 
     private void Land()
     {
@@ -216,13 +199,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
                 obstacleRegistered = true;
             }
-            else
-            {
-                Debug.LogWarning(
-                    "EggBehav: Landing position is outside the grid.",
-                    this
-                );
-            }
         }
         else
         {
@@ -234,10 +210,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         StartHatchCountdown();
     }
-
-    // ==================================================
-    // COUNTDOWN
-    // ==================================================
 
     private void StartHatchCountdown()
     {
@@ -263,10 +235,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             Hatch();
     }
 
-    // ==================================================
-    // HATCH
-    // ==================================================
-
     private void Hatch()
     {
         if (hasHatched)
@@ -274,11 +242,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         if (hatchEnemyPrefab == null)
         {
-            Debug.LogWarning(
-                "EggBehav: Hatch enemy prefab is missing.",
-                this
-            );
-
             return;
         }
 
@@ -290,11 +253,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         if (!gridManager.IsInsideGrid(landedGridPosition))
         {
-            Debug.LogWarning(
-                "EggBehav: Original egg position is outside the grid.",
-                this
-            );
-
             return;
         }
 
@@ -356,17 +314,8 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         UnsubscribeFromRoundManager();
 
-        Debug.Log(
-            $"{enemy.name} hatched at grid position " +
-            $"{landedGridPosition}!"
-        );
-
         Destroy(gameObject);
     }
-
-    // ==================================================
-    // RESTORE OBSTACLE
-    // ==================================================
 
     private void RestoreEggObstacle()
     {
@@ -387,10 +336,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         obstacleRegistered = true;
     }
-
-    // ==================================================
-    // CLEANUP
-    // ==================================================
 
     private void UnsubscribeFromRoundManager()
     {

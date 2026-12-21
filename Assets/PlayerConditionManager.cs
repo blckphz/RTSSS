@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class PlayerConditionManager : MonoBehaviour
@@ -15,12 +14,6 @@ public class PlayerConditionManager : MonoBehaviour
         damageBonus = damage;
         movementBonus = movement;
         remainingTurns = duration;
-
-        Debug.Log(
-            $"{name} received a drink buff. " +
-            $"Damage: +{damageBonus}, " +
-            $"Movement: +{movementBonus}"
-        );
     }
 
     public int GetDamageBonus()
@@ -51,8 +44,6 @@ public class PlayerConditionManager : MonoBehaviour
         damageBonus = 0;
         movementBonus = 0;
         remainingTurns = 0;
-
-        Debug.Log($"{name}'s drink buff expired.");
     }
 
     public bool HasDrinkBuff()

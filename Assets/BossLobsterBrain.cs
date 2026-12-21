@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -32,7 +31,6 @@ public class BossLobsterBrain : MonoBehaviour,
     [SerializeField, Range(0f, 100f)]
     private float waterHealingPercentPerRound = 5f;
 
-
     private Vector2Int spawnTile;
     private bool spawnTileCached;
     private bool lowHealthRetreatTriggered;
@@ -43,17 +41,14 @@ public class BossLobsterBrain : MonoBehaviour,
     private Coroutine retreatCoroutine;
     private EncounterManager encounterManager;
 
-
     private void Awake()
     {
         CacheReferences();
-
     }
 
     private void OnEnable()
     {
         HealthManager.OnHealthChanged += HandleHealthChanged;
-
     }
 
     private void OnDisable()
@@ -67,7 +62,6 @@ public class BossLobsterBrain : MonoBehaviour,
         }
 
         retreatRoutineRunning = false;
-
     }
 
     private void Start()
@@ -77,12 +71,7 @@ public class BossLobsterBrain : MonoBehaviour,
 
         RefreshWaterStatus();
         CheckCurrentHealth();
-
     }
-
-    // ==================================================
-    // REFERENCES
-    // ==================================================
 
     private void CacheReferences()
     {
@@ -115,7 +104,6 @@ public class BossLobsterBrain : MonoBehaviour,
         {
             spawnTile = initialTile;
             spawnTileCached = true;
-
         }
     }
 
@@ -125,10 +113,6 @@ public class BossLobsterBrain : MonoBehaviour,
         return spawnTile;
     }
 
-    // ==================================================
-    // HEALTH
-    // ==================================================
-
     private void HandleHealthChanged(HealthManager changedHealth)
     {
         if (changedHealth == null)
@@ -136,7 +120,6 @@ public class BossLobsterBrain : MonoBehaviour,
 
         if (changedHealth.gameObject != gameObject)
             return;
-
 
         CheckHealthForRetreat(changedHealth);
     }
@@ -154,7 +137,6 @@ public class BossLobsterBrain : MonoBehaviour,
         if (currentHealth == null || lowHealthRetreatTriggered)
             return;
 
-
         int currentHP = currentHealth.GetHealth();
         int maxHP = Mathf.Max(1, currentHealth.GetMaxHealth());
 
@@ -164,14 +146,9 @@ public class BossLobsterBrain : MonoBehaviour,
         {
             lowHealthRetreatTriggered = true;
 
-
             BeginRetreat();
         }
     }
-
-    // ==================================================
-    // WATER STATUS
-    // ==================================================
 
     public void RefreshWaterStatus()
     {
@@ -206,10 +183,6 @@ public class BossLobsterBrain : MonoBehaviour,
         RefreshWaterStatus();
     }
 
-    // ==================================================
-    // WATER DAMAGE REDUCTION
-    // ==================================================
-
     // IIncomingDamageModifier: called by HealthManager for every hit.
     public int ModifyIncomingDamage(
         int damage,
@@ -239,10 +212,6 @@ public class BossLobsterBrain : MonoBehaviour,
         return Mathf.Max(0, reducedDamage);
     }
 
-    // ==================================================
-    // WATER ROUND HEALING
-    // ==================================================
-
     public void HealFromWater()
     {
         RefreshWaterStatus();
@@ -266,10 +235,6 @@ public class BossLobsterBrain : MonoBehaviour,
         healthManager.Heal(healingAmount);
     }
 
-    // ==================================================
-    // RETREAT STATE
-    // ==================================================
-
     public bool IsRetreating()
     {
         return retreating;
@@ -280,9 +245,7 @@ public class BossLobsterBrain : MonoBehaviour,
         CacheReferences();
         CacheSpawnTile();
 
-
         retreating = true;
-
     }
 
     public void EndRetreat()
@@ -296,12 +259,7 @@ public class BossLobsterBrain : MonoBehaviour,
         }
 
         retreatRoutineRunning = false;
-
     }
-
-    // ==================================================
-    // ROUND HOOKS
-    // ==================================================
 
     // IRoundEndListener: called by RoundManager at the end of a round.
     public void OnRoundEnd()
@@ -350,29 +308,17 @@ public class BossLobsterBrain : MonoBehaviour,
             yield return null;
     }
 
-    // ==================================================
-    // RETREAT MOVEMENT
-    // ==================================================
-
     public IEnumerator TryRetreat()
     {
-       
-
         CacheReferences();
         CacheSpawnTile();
 
-     
         GridManager gridManager = moveBrain.GetGridManager();
 
         UnitMoveBrainManager pathManager =
             UnitMoveBrainManager.Instance;
 
-      
-
-     
-
         retreatRoutineRunning = true;
-
 
         try
         {
@@ -398,11 +344,9 @@ public class BossLobsterBrain : MonoBehaviour,
                     moveBrain.CanWalkDiagonally()
                 );
 
-
                 if (distance <= retreatArrivalDistance)
                 {
                     retreating = false;
-
 
                     yield break;
                 }
@@ -423,16 +367,10 @@ public class BossLobsterBrain : MonoBehaviour,
                     gameObject
                 );
 
-            
-
                 Vector2Int nextTile = path[1];
-
-               
 
                 bool moveStarted =
                     moveBrain.TryMoveTo(nextTile);
-
-       
 
                 while (moveBrain != null && moveBrain.IsMoving())
                     yield return null;
@@ -443,9 +381,6 @@ public class BossLobsterBrain : MonoBehaviour,
                 Vector2Int newTile =
                     moveBrain.GetCurrentTile();
 
-           
-
-
                 RefreshWaterStatus();
 
                 yield return null;
@@ -455,8 +390,6 @@ public class BossLobsterBrain : MonoBehaviour,
         {
             retreatRoutineRunning = false;
             retreatCoroutine = null;
-
-          
         }
     }
 }

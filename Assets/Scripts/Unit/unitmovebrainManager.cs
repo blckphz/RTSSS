@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -114,10 +113,6 @@ public class UnitMoveBrainManager : MonoBehaviour
             : dx + dy;
     }
 
-    // ============================================================
-    // BLOCKED CELL CACHE
-    // ============================================================
-
     private void BeginBlockedCellCache(GameObject movingUnit)
     {
         movingUnitBlockedCache.Clear();
@@ -200,10 +195,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return gridManager.CanMoveToCell(movingUnit, position);
     }
 
-    // ============================================================
-    // REACHABLE CELLS
-    // ============================================================
-
     public void GetReachableCells(
         Vector2Int start,
         int moveRange,
@@ -267,10 +258,6 @@ public class UnitMoveBrainManager : MonoBehaviour
             }
         }
     }
-
-    // ============================================================
-    // REACHABLE DISTANCES
-    // ============================================================
 
     public void GetReachableCellDistances(
         Vector2Int start,
@@ -380,10 +367,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return !IsBlocked(next, movingUnit);
     }
 
-    // ============================================================
-    // OPEN NEIGHBOURS
-    // ============================================================
-
     public int CountOpenNeighbours(
         Vector2Int position,
         bool canWalkDiagonally)
@@ -428,10 +411,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return count;
     }
 
-    // ============================================================
-    // FOOTPRINT DISTANCE
-    // ============================================================
-
     private int GetDistanceBetweenFootprints(
         Vector2Int a,
         GameObject unitA,
@@ -463,10 +442,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return diagonal ? Mathf.Max(dx, dy) : dx + dy;
     }
 
-    // ============================================================
-    // MAIN PLAYER IDENTIFICATION
-    // ============================================================
-
     private bool IsMainPlayer(AttackUnit unit)
     {
         if (unit == null)
@@ -476,10 +451,6 @@ public class UnitMoveBrainManager : MonoBehaviour
             || unit.GetComponentInParent<PlayerSpriteAimController>() != null
             || unit.GetComponentInChildren<PlayerSpriteAimController>() != null;
     }
-
-    // ============================================================
-    // TARGET SELECTION
-    // ============================================================
 
     public AttackUnit FindBestTarget(
         AttackUnit currentUnit,
@@ -637,10 +608,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return bestTarget;
     }
 
-    // ============================================================
-    // BEST ATTACK POSITION
-    // ============================================================
-
     public Vector2Int FindBestAttackPosition(
         Vector2Int start,
         Vector2Int target,
@@ -736,10 +703,6 @@ public class UnitMoveBrainManager : MonoBehaviour
             movingUnit);
     }
 
-    // ============================================================
-    // FULL REACHABLE DISTANCE BFS
-    // ============================================================
-
     private void CalculateReachableDistances(
         Vector2Int start,
         bool canWalkDiagonally,
@@ -789,10 +752,6 @@ public class UnitMoveBrainManager : MonoBehaviour
             }
         }
     }
-
-    // ============================================================
-    // ATTACK POSITIONS
-    // ============================================================
 
     private void GetAttackPositions(
         Vector2Int target,
@@ -853,10 +812,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // PATHFINDING
-    // ============================================================
-
     public bool FindPath(
         Vector2Int start,
         Vector2Int destination,
@@ -901,10 +856,6 @@ public class UnitMoveBrainManager : MonoBehaviour
         return resultPath.Count > 0;
     }
 
-    // ============================================================
-    // PATH CELL VALIDATION
-    // ============================================================
-
     private bool CanEnterPathCell(
         Vector2Int current,
         Vector2Int next,
@@ -940,10 +891,6 @@ public class UnitMoveBrainManager : MonoBehaviour
 
         return occupant == null || next == destination;
     }
-
-    // ============================================================
-    // FALLBACK
-    // ============================================================
 
     private Vector2Int FindBestReachableCell(
         Vector2Int start,
@@ -1019,10 +966,6 @@ public class UnitMoveBrainManager : MonoBehaviour
 
         return score;
     }
-
-    // ============================================================
-    // PATH RECONSTRUCTION
-    // ============================================================
 
     private void ReconstructPath(
         Vector2Int start,

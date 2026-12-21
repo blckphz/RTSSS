@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -593,8 +592,6 @@ public class CanvasInfoManager : MonoBehaviour
         textBuilder.AppendLine(
             $"<link=\"character_name\"><size=120%><color={teamColor}><b>{character.characterName}</b></color></size></link>{movementText}");
 
-     
-
         if (IsStealthed(activeUnit))
         {
             textBuilder.AppendLine(
@@ -676,7 +673,6 @@ public class CanvasInfoManager : MonoBehaviour
                  $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
                 }
 
-
                 AppendSpecialAbilityInfo(ability, activeUnit);
 
                 int usesPerTurn = ability.GetUsesPerTurn();
@@ -711,16 +707,11 @@ public class CanvasInfoManager : MonoBehaviour
         if (!hasAvailableAbilities)
             textBuilder.Append("<b>No Available Abilities</b>\n");
 
-
         UpdateInfoText();
         UpdateCharacterIcon();
 
         lastConditionSnapshot = BuildConditionSnapshot(activeUnit);
     }
-
-    // ---------------------------------------------------------
-    // CONDITION REFRESH
-    // ---------------------------------------------------------
 
     private void HandleStatusEffectsChanged(AttackUnit changedUnit)
     {
@@ -798,10 +789,6 @@ public class CanvasInfoManager : MonoBehaviour
 
         return string.Join("\u001f", conditions);
     }
-
-    // ---------------------------------------------------------
-    // MOVEMENT DISPLAY
-    // ---------------------------------------------------------
 
     private UnitMoveBrain GetMovementBrain(AttackUnit unit)
     {
@@ -907,10 +894,6 @@ public class CanvasInfoManager : MonoBehaviour
         textBuilder.AppendLine(
             $"<link=\"behaviours_{abilityIndex}\"><color=#{color}><u><b>[Behaviour]</b></u></color></link>");
     }
-
-    // ---------------------------------------------------------
-    // CONDITION COLLECTION
-    // ---------------------------------------------------------
 
     private List<string> CollectConditions(AttackUnit unit)
     {
@@ -1073,10 +1056,6 @@ public class CanvasInfoManager : MonoBehaviour
             ?? unit.GetComponentInChildren<PassiveManager>();
     }
 
-    // ---------------------------------------------------------
-    // PERKS LABEL
-    // ---------------------------------------------------------
-
 private void AppendPassiveNames(AttackUnit unit)
 {
     if (unit == null)
@@ -1225,10 +1204,6 @@ private void AppendPassiveNames(AttackUnit unit)
                 StatusEffectManager.HidesUnit(unit));
     }
 
-    // ---------------------------------------------------------
-    // CONDITION LINK
-    // ---------------------------------------------------------
-
     private void AppendConditions(AttackUnit unit)
     {
         if (!showConditions || unit == null)
@@ -1295,10 +1270,6 @@ private void AppendPassiveNames(AttackUnit unit)
             TriggerIconPop();
     }
 
-    // ---------------------------------------------------------
-    // HOVER DETECTION
-    // ---------------------------------------------------------
-
     private void CheckAbilityHover()
     {
         if (infoText == null ||
@@ -1345,7 +1316,7 @@ private void AppendPassiveNames(AttackUnit unit)
 
         string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
 
-        // MOVEMENT ACTION TOOLTIP
+        // Movement action tooltip
         if (linkId == "movement_action")
         {
             if (linkIndex != lastLinkIndex)
@@ -1362,7 +1333,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // CHARACTER NAME TOOLTIP
+        // Character name tooltip
         if (linkId == "character_name")
         {
             if (linkIndex != lastLinkIndex)
@@ -1387,7 +1358,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // PERKS HEADER
+        // Perks header
         if (linkId == "perks")
         {
             if (linkIndex != lastLinkIndex)
@@ -1417,7 +1388,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // CONDITIONS HEADER
+        // Conditions header
         if (linkId == "conditions")
         {
             if (linkIndex != lastLinkIndex)
@@ -1451,7 +1422,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // DAMAGE TOOLTIP
+        // Damage tooltip
         if (linkId.StartsWith("damage_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1482,7 +1453,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // RANGE / ATTACK TYPE TOOLTIP
+        // Range / attack type tooltip
         if (linkId.StartsWith("range_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1513,8 +1484,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-
-        // BEHAVIOUR LIST
+        // Behaviour list
         if (linkId.StartsWith("behaviours_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1547,7 +1517,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // STATUS TOOLTIP
+        // Status tooltip
         if (linkId.StartsWith("status_"))
         {
             if (linkIndex != lastLinkIndex)
@@ -1562,7 +1532,7 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        // ABILITY HOVER
+        // Ability hover
         if (linkId.StartsWith("ability_"))
         {
             HideAllTooltips();

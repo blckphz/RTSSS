@@ -36,10 +36,6 @@ public static class GameAudio
 
     private static readonly List<Entry> entries = new List<Entry>();
 
-    // ============================================================
-    // STARTUP
-    // ============================================================
-
     [RuntimeInitializeOnLoadMethod(
         RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Initialize()
@@ -77,10 +73,6 @@ public static class GameAudio
 
         ApplyAll();
     }
-
-    // ============================================================
-    // REGISTER
-    // ============================================================
 
     // Puts a source on a channel. Safe to call more than once.
     public static void Register(AudioSource source, AudioChannel channel)
@@ -128,10 +120,6 @@ public static class GameAudio
         Apply(entry);
     }
 
-    // ============================================================
-    // ONE-OFF SOUNDS
-    // ============================================================
-
     // A sound at a position in the world, at SFX volume.
     public static void PlaySfxAtPoint(
         AudioClip clip,
@@ -141,15 +129,22 @@ public static class GameAudio
         if (clip == null)
             return;
 
-        AudioSource.PlayClipAtPoint(
-            clip,
-            position,
-            Mathf.Clamp01(volume) * GameSettings.SfxVolume);
+        // Like AudioSource.PlayClipAtPoint, with a slight random pitch so
+        // repeated hits and explosions don't sound identical.
+        GameObject go = new GameObject("One shot audio");
+        go.transform.position = position;
+        AudioSource source = go.AddComponent<AudioSource>();
+        source.clip = clip;
+        source.spatialBlend = 1f;
+        source.pitch = Random.Range(1f - WorldPitchVariation, 1f + WorldPitchVariation);
+        source.volume = Mathf.Clamp01(volume) * GameSettings.SfxVolume;
+        source.Play();
+        // Destroy counts scaled time; never count less than real time, so a hit-stop
+        // or the fast-speed toggle cannot cut the sound short.
+        Object.Destroy(go, clip.length / source.pitch * Mathf.Max(1f, Time.timeScale) + 0.1f);
     }
 
-    // ============================================================
-    // APPLY
-    // ============================================================
+    private const float WorldPitchVariation = 0.06f;
 
     public static float GetChannelVolume(AudioChannel channel)
     {

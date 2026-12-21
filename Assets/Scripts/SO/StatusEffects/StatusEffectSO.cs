@@ -117,10 +117,6 @@ public class StatusEffectSO : ScriptableObject
         return total;
     }
 
-    // ============================================================
-    // HOOKS
-    // ============================================================
-
     public virtual int ModifyIncomingDamage(
         int damage,
         AbilitySO.DamageType damageType,

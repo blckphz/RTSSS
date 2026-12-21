@@ -21,31 +21,11 @@ public class GridSpawner : MonoBehaviour
         {
             mainCameraTransform = mainCamera.transform;
         }
-        else
-        {
-            Debug.LogError(
-                "[GridSpawner] Main Camera could not be found!"
-            );
-        }
 
         if (gridManager == null)
         {
             gridManager =
                 FindFirstObjectByType<GridManager>();
-
-            if (gridManager == null)
-            {
-                Debug.LogError(
-                    "[GridSpawner] GridManager could not be found!"
-                );
-            }
-        }
-
-        if (prefab == null)
-        {
-            Debug.LogError(
-                "[GridSpawner] No prefab assigned!"
-            );
         }
     }
 
@@ -60,10 +40,6 @@ public class GridSpawner : MonoBehaviour
 
         Vector2 mouseScreenPosition =
             Mouse.current.position.ReadValue();
-
-        // ========================================================
-        // RAYCAST TO BOARD
-        // ========================================================
 
         Ray ray =
             mainCamera.ScreenPointToRay(
@@ -89,20 +65,10 @@ public class GridSpawner : MonoBehaviour
         Vector3 mouseWorldPosition =
             ray.GetPoint(enterDistance);
 
-
-        // ========================================================
-        // WORLD -> LOGICAL GRID
-        // ========================================================
-
         Vector2Int gridPosition =
             gridManager.WorldToGridPosition(
                 mouseWorldPosition
             );
-
-
-        // ========================================================
-        // VALIDATION
-        // ========================================================
 
         if (!gridManager.IsInsideGrid(gridPosition))
         {
@@ -114,17 +80,11 @@ public class GridSpawner : MonoBehaviour
             return;
         }
 
-
-        // ========================================================
-        // SPAWN
-        // ========================================================
-
         GameObject unit =
             Instantiate(prefab);
 
         unit.name =
             $"{prefab.name}_{gridPosition.x}_{gridPosition.y}";
-
 
         if (!gridManager.PlaceUnit(
                 unit,

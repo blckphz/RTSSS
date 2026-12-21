@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -24,9 +23,6 @@ public class UnitSelectorManager : MonoBehaviour
 
     [SerializeField]
     private bool preventSelectionWhileRotating = true;
-
-    [Header("Debug")]
-    [SerializeField] private bool debugLogs = true;
 
     private readonly List<HoverInfoTrigger> selectableObjects = new();
 
@@ -78,22 +74,16 @@ public class UnitSelectorManager : MonoBehaviour
 
         if (UIManager.CurrentSelection == null)
         {
-            Log("No current selection. Navigation ignored.");
             return;
         }
 
         if (IsNavigationBlocked())
         {
-            Log("Navigation blocked by movement or rotation.");
             return;
         }
 
         SelectInDirection(direction, inputName);
     }
-
-    // ------------------------------------------------------------
-    // INPUT
-    // ------------------------------------------------------------
 
     private void EnableAction(InputActionReference action)
     {
@@ -114,10 +104,6 @@ public class UnitSelectorManager : MonoBehaviour
                action.action.WasPressedThisFrame();
     }
 
-    // ------------------------------------------------------------
-    // LOCKS
-    // ------------------------------------------------------------
-
     private bool IsNavigationBlocked()
     {
         if (preventSelectionWhileMoving)
@@ -136,10 +122,6 @@ public class UnitSelectorManager : MonoBehaviour
 
         return false;
     }
-
-    // ------------------------------------------------------------
-    // DIRECTIONAL SELECTION
-    // ------------------------------------------------------------
 
     private void SelectInDirection(
         Vector2Int inputDirection,
@@ -170,18 +152,6 @@ public class UnitSelectorManager : MonoBehaviour
                 selectableObjects.Add(trigger);
         }
 
-        Log(
-            "INPUT: " + inputName +
-            " | Current: " + currentTrigger.name +
-            " | Position: " + currentPosition +
-            " | Rotation: " +
-            (BoardViewController.Instance != null
-                ? BoardViewController.Instance.GetCurrentRotation()
-                : 0) +
-            " | Direction: " + desiredDirection +
-            " | Selectable objects: " + selectableObjects.Count
-        );
-
         HoverInfoTrigger bestTarget = null;
         float bestScore = float.MaxValue;
 
@@ -209,10 +179,6 @@ public class UnitSelectorManager : MonoBehaviour
 
             if (dot <= 0f)
             {
-                Log(
-                    "Rejected " + candidate.name +
-                    ": behind requested direction."
-                );
                 continue;
             }
 
@@ -222,11 +188,6 @@ public class UnitSelectorManager : MonoBehaviour
 
             if (angle > maximumNavigationAngle)
             {
-                Log(
-                    "Rejected " + candidate.name +
-                    ": angle " + angle.ToString("F1") +
-                    " exceeds limit."
-                );
                 continue;
             }
 
@@ -234,14 +195,6 @@ public class UnitSelectorManager : MonoBehaviour
 
             float score =
                 angle * directionWeight + distance;
-
-            Log(
-                "Candidate: " + candidate.name +
-                " | Position: " + candidatePosition +
-                " | Angle: " + angle.ToString("F1") +
-                " | Distance: " + distance.ToString("F1") +
-                " | Score: " + score.ToString("F1")
-            );
 
             if (score < bestScore)
             {
@@ -252,18 +205,11 @@ public class UnitSelectorManager : MonoBehaviour
 
         if (bestTarget == null)
         {
-            Log("No selectable object found in direction: " + inputName);
             return;
         }
 
-        Log("SELECTING: " + bestTarget.name);
-
         UIManager.SelectObject(bestTarget);
     }
-
-    // ------------------------------------------------------------
-    // POSITION
-    // ------------------------------------------------------------
 
     private Vector2 GetSelectablePosition(HoverInfoTrigger trigger)
     {
@@ -295,19 +241,10 @@ public class UnitSelectorManager : MonoBehaviour
             return gridPosition;
         }
 
-        Log(
-            "WARNING: No GridManager found. Using world position for " +
-            trigger.name
-        );
-
         Vector3 position = trigger.transform.position;
 
         return new Vector2(position.x, position.y);
     }
-
-    // ------------------------------------------------------------
-    // BOARD ROTATION
-    // ------------------------------------------------------------
 
     private Vector2Int RotateDirectionForBoard(Vector2Int direction)
     {
@@ -344,10 +281,6 @@ public class UnitSelectorManager : MonoBehaviour
         }
     }
 
-    // ------------------------------------------------------------
-    // VALIDATION
-    // ------------------------------------------------------------
-
     private bool IsValidSelectable(HoverInfoTrigger trigger)
     {
         if (trigger == null)
@@ -359,15 +292,5 @@ public class UnitSelectorManager : MonoBehaviour
         // Obstacles do not need AttackUnit or CharacterData.
         // Any active object with HoverInfoTrigger is selectable.
         return true;
-    }
-
-    // ------------------------------------------------------------
-    // DEBUG
-    // ------------------------------------------------------------
-
-    private void Log(string message)
-    {
-        if (debugLogs)
-            Debug.Log("[UnitSelector] " + message, this);
     }
 }

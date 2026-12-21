@@ -1,4 +1,3 @@
-
 using System;
 using UnityEngine;
 
@@ -54,10 +53,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     [SerializeField, Range(0f, 1f)] private float healthBarHiddenAlpha = 0f;
     [SerializeField] private bool showHealthBarWhenSelected = true;
 
-    // ============================================================
-    // STATE
-    // ============================================================
-
     private Vector3 originalScale;
 
     private bool isSelected;
@@ -87,10 +82,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
     private static readonly int OutlineColorID =
         Shader.PropertyToID("_OutlineColor");
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -122,10 +113,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         UpdateHealthBarVisibility();
     }
 
-    // ============================================================
-    // INTERACTION CONTROL
-    // ============================================================
-
     public void SetInteractionDisabled(bool disabled)
     {
         interactionDisabled = disabled;
@@ -153,10 +140,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         return interactionDisabled;
     }
 
-    // ============================================================
-    // HEALTH BAR SETUP
-    // ============================================================
-
     private void SetupHealthBar()
     {
         if (healthBarCanvasGroup == null ||
@@ -171,10 +154,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
         UpdateHealthBarTarget();
     }
-
-    // ============================================================
-    // HEALTH BAR VISIBILITY
-    // ============================================================
 
     private void UpdateHealthBarVisibility()
     {
@@ -212,10 +191,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         }
     }
 
-    // ============================================================
-    // HOVER OUTLINE SETUP
-    // ============================================================
-
     private void SetupHoverOutline()
     {
         if (hoverShaderSprite == null)
@@ -244,10 +219,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
         hoverShaderSprite.SetPropertyBlock(hoverPropertyBlock);
     }
-
-    // ============================================================
-    // HOVER OUTLINE
-    // ============================================================
 
     private void UpdateHoverOutline()
     {
@@ -278,10 +249,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         UpdateHoverOutline();
     }
 
-    // ============================================================
-    // ABILITY RANGE OUTLINE
-    // ============================================================
-
     public void SetAbilityRangeOutline(
         bool enabled,
         Color outlineColor)
@@ -308,10 +275,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         return isAbilityRangeOutlined;
     }
 
-    // ============================================================
-    // HOVER MANAGER CALLBACK
-    // ============================================================
-
     public void SetHoveredFromManager(bool hovered)
     {
         if (interactionDisabled)
@@ -329,10 +292,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         else
             OnHoverExit();
     }
-
-    // ============================================================
-    // HOVER ENTER
-    // ============================================================
 
     private void OnHoverEnter()
     {
@@ -362,10 +321,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         UpdateAbilityTargetHover();
     }
 
-    // ============================================================
-    // HOVER EXIT
-    // ============================================================
-
     private void OnHoverExit()
     {
         isAbilityTargetHovered = false;
@@ -378,10 +333,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         if (!isSelected && canvasInfoManager != null)
             canvasInfoManager.ClearInfo();
     }
-
-    // ============================================================
-    // SCALE
-    // ============================================================
 
     private void UpdateScale()
     {
@@ -429,10 +380,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         );
     }
 
-    // ============================================================
-    // ABILITY TARGET HOVER
-    // ============================================================
-
     private void UpdateAbilityTargetHover()
     {
         isAbilityTargetHovered = false;
@@ -461,10 +408,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
                 gameObject
             );
     }
-
-    // ============================================================
-    // SELECTION
-    // ============================================================
 
     public bool IsSelected()
     {
@@ -529,10 +472,6 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         SelectionChanged?.Invoke(this, selected);
     }
 
-    // ============================================================
-    // DISABLE
-    // ============================================================
-
     private void OnDisable()
     {
         bool wasSelected = isSelected;
@@ -567,19 +506,11 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             UIManager.ClearSelection(this);
     }
 
-    // ============================================================
-    // DESTROY
-    // ============================================================
-
     private void OnDestroy()
     {
         if (UIManager.CurrentSelection == this)
             UIManager.ClearSelection(this);
     }
-
-    // ============================================================
-    // CHARACTER DATA
-    // ============================================================
 
     public CharacterSO GetCharacterData()
     {
@@ -588,18 +519,10 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             : null;
     }
 
-    // ============================================================
-    // ATTACK UNIT
-    // ============================================================
-
     public AttackUnit GetAttackUnit()
     {
         return attackUnit;
     }
-
-    // ============================================================
-    // ABILITIES
-    // ============================================================
 
     public int GetAbilityCooldown(AbilitySO ability)
     {

@@ -1,13 +1,8 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
 public class ConditionManager : MonoBehaviour, IconditionsPuller
 {
-    // ============================================================
-    // SHADER
-    // ============================================================
-
     private const string StunIntensityProperty = "_StunIntensity";
 
     private static readonly int StunIntensityID =
@@ -15,10 +10,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
     private const float StunIntensityOn = 0.3f;
     private const float StunIntensityOff = 0f;
-
-    // ============================================================
-    // STUN VISUAL
-    // ============================================================
 
     [Header("Stun Visual")]
 
@@ -40,10 +31,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     // every renderer of every unit every frame.
     private float appliedStunIntensity = float.NaN;
 
-    // ============================================================
-    // CONDITION REMOVAL SHAKE
-    // ============================================================
-
     [Header("Condition Removal Shake")]
 
     [SerializeField]
@@ -59,10 +46,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
     private Vector3 shakeOriginalPosition;
     private float shakeTimer;
     private bool isShaking;
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -83,10 +66,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
         UpdateStunVisual();
         UpdateRemovalShake();
     }
-
-    // ============================================================
-    // STUN VISUAL
-    // ============================================================
 
     private void UpdateStunVisual()
     {
@@ -115,10 +94,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
         SetStunVisual(currentStunIntensity);
     }
 
-    // ============================================================
-    // CONDITIONS
-    // ============================================================
-
     public List<string> GetConditions()
     {
         List<string> conditions = new List<string>();
@@ -130,10 +105,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
 
         return conditions;
     }
-
-    // ============================================================
-    // CONDITION REMOVAL SHAKE
-    // ============================================================
 
     public void TriggerRemovalShake()
     {
@@ -188,10 +159,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
             );
     }
 
-    // ============================================================
-    // SHADER VISUAL
-    // ============================================================
-
     private void SetStunVisual(float intensity)
     {
         if (!useStunVisual || cachedRenderers == null)
@@ -225,10 +192,6 @@ public class ConditionManager : MonoBehaviour, IconditionsPuller
             renderer.SetPropertyBlock(propertyBlock);
         }
     }
-
-    // ============================================================
-    // IMMEDIATE SHADER UPDATE
-    // ============================================================
 
     private void SetStunVisualImmediate(float intensity)
     {

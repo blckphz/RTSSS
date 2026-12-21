@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -21,10 +20,6 @@ public class RadiusAttack : AbilitySO
     [Header("Sprite Direction")]
     [Tooltip("Sprite faces downward by default.")]
     [SerializeField] private float rotationOffset = 90f;
-
-    // ==================================================
-    // UNIT HELPERS
-    // ==================================================
 
     private GameObject GetUnitRoot(GameObject obj)
     {
@@ -58,10 +53,6 @@ public class RadiusAttack : AbilitySO
         return health;
     }
 
-    // ==================================================
-    // GRID DIRECTION TO WORLD DIRECTION
-    // ==================================================
-
     private Vector2 ConvertDirectionToWorldDirection(Vector2 direction)
     {
         if (direction.sqrMagnitude < 0.001f)
@@ -93,10 +84,6 @@ public class RadiusAttack : AbilitySO
             worldDirection.y
         ).normalized;
     }
-
-    // ==================================================
-    // ATTACK START
-    // ==================================================
 
     public void PlayAttackStart(GameObject user, GameObject target)
     {
@@ -178,14 +165,6 @@ public class RadiusAttack : AbilitySO
                 0f,
                 angle + rotationOffset
             );
-
-        Debug.Log(
-            $"[RadiusAttack] Rotating {user.name} toward {target.name}. " +
-            $"Visual direction: {visualDirection}, " +
-            $"Angle: {angle + rotationOffset}, " +
-            $"Board rotation: " +
-            (board != null ? board.GetCurrentRotation() : 0)
-        );
     }
 
     private void PlayAttackStartEffect(GameObject user)
@@ -202,10 +181,6 @@ public class RadiusAttack : AbilitySO
         if (effect != null)
             Object.Destroy(effect, attackStartDuration);
     }
-
-    // ==================================================
-    // USE - CALLED AT IMPACT
-    // ==================================================
 
     public override bool Use(GameObject user, GameObject target)
     {
@@ -230,10 +205,6 @@ public class RadiusAttack : AbilitySO
         int damage = useAbilityDamage
             ? GetDamage()
             : explosionDamage;
-
-        // ==================================================
-        // EXPLOSION PREFAB
-        // ==================================================
 
         if (explosionPrefab != null)
         {
@@ -269,10 +240,6 @@ public class RadiusAttack : AbilitySO
 
             return true;
         }
-
-        // ==================================================
-        // FALLBACK DAMAGE
-        // ==================================================
 
         bool hitSomething = false;
 
@@ -351,10 +318,6 @@ public class RadiusAttack : AbilitySO
 
         return hitSomething;
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     public override void OnAttackStart(GameObject user, GameObject target)
     {

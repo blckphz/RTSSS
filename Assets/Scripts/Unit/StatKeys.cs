@@ -8,9 +8,7 @@
 // The same strings are typed into ring (Stat Bonuses) and StatusEffectSO assets.
 public static class StatKeys
 {
-    // ------------------------------------------------------------
     // Shared stats. The core systems read these for every unit.
-    // ------------------------------------------------------------
 
     // Added to the unit's max health when it spawns.
     public const string MaxHealth = "max_health";
@@ -36,9 +34,7 @@ public static class StatKeys
     // Extra rounds a brain control lasts.
     public const string ControlRounds = "control_rounds";
 
-    // ------------------------------------------------------------
     // Rustymancer stats. Only Rusty's abilities read these.
-    // ------------------------------------------------------------
 
     // Extra chain lightning jumps.
     public const string Jumps = "jumps";

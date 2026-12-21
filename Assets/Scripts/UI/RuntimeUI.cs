@@ -17,10 +17,6 @@ public static class RuntimeUI
     public static readonly Color AccentColor =
         new Color(1f, 0.72f, 0.1f, 1f);
 
-    // ============================================================
-    // CANVAS
-    // ============================================================
-
     // Adds a full-screen overlay canvas to "root".
     public static Canvas CreateCanvas(GameObject root, int sortingOrder)
     {
@@ -37,10 +33,6 @@ public static class RuntimeUI
 
         return canvas;
     }
-
-    // ============================================================
-    // RECTS
-    // ============================================================
 
     public static RectTransform CreateRect(
         string name,
@@ -93,10 +85,6 @@ public static class RuntimeUI
         return image;
     }
 
-    // ============================================================
-    // TEXT
-    // ============================================================
-
     public static TextMeshProUGUI CreateText(
         string name,
         Transform parent,
@@ -119,10 +107,6 @@ public static class RuntimeUI
 
         return text;
     }
-
-    // ============================================================
-    // BUTTON
-    // ============================================================
 
     public static Button CreateButton(
         string name,
@@ -150,10 +134,6 @@ public static class RuntimeUI
 
         return button;
     }
-
-    // ============================================================
-    // SLIDER (0 - 1)
-    // ============================================================
 
     public static Slider CreateSlider(
         string name,
@@ -228,9 +208,7 @@ public static class RuntimeUI
         return slider;
     }
 
-    // ============================================================
     // TOGGLE (checkbox with a label)
-    // ============================================================
 
     public static Toggle CreateToggle(
         string name,

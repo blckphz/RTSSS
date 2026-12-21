@@ -1,20 +1,11 @@
-
 using System.Collections;
 using UnityEngine;
 
 public class GridHighlightVisuals : MonoBehaviour
 {
-    // ============================================================
-    // PLACEMENT
-    // ============================================================
-
     [Header("Placement")]
     [SerializeField] private Color placementColor = Color.green;
     [SerializeField, Range(0f, 1f)] private float placementAlpha = 0.5f;
-
-    // ============================================================
-    // PLACEMENT PULSE
-    // ============================================================
 
     [Header("Placement Pulse")]
     [SerializeField] private bool pulsePlacement = true;
@@ -22,41 +13,21 @@ public class GridHighlightVisuals : MonoBehaviour
     [SerializeField, Min(0f)] private float placementPulseAmount = 0.07f;
     [SerializeField, Min(0.01f)] private float placementPulseSpeed = 5f;
 
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
-
     [Header("Movement")]
     [SerializeField] private Color movementColor = Color.cyan;
     [SerializeField, Range(0f, 1f)] private float movementAlpha = 0.35f;
-
-    // ============================================================
-    // ABILITY RANGE
-    // ============================================================
 
     [Header("Ability Range")]
     [SerializeField] private Color abilityRangeColor = Color.yellow;
     [SerializeField, Range(0f, 1f)] private float abilityRangeAlpha = 0.35f;
 
-    // ============================================================
-    // ENEMY TILE
-    // ============================================================
-
     [Header("Enemy Tile")]
     [SerializeField] private Color enemyTileColor = Color.red;
     [SerializeField, Range(0f, 1f)] private float enemyTileAlpha = 0.85f;
 
-    // ============================================================
-    // HEAL TILE
-    // ============================================================
-
     [Header("Heal Tile")]
     [SerializeField] private Color healTileColor = Color.green;
     [SerializeField, Range(0f, 1f)] private float healTileAlpha = 0.85f;
-
-    // ============================================================
-    // NORMAL ANIMATIONS
-    // ============================================================
 
     [Header("Animations")]
     [SerializeField] private bool pulseAbility = true;
@@ -66,10 +37,6 @@ public class GridHighlightVisuals : MonoBehaviour
     [SerializeField, Min(0f)] private float scaleAmount = 0.06f;
     [SerializeField, Min(0f)] private float scaleSpeed = 5f;
 
-    // ============================================================
-    // BOMB PREVIEW RIPPLE
-    // ============================================================
-
     [Header("Bomb Preview Ripple")]
     [SerializeField]
     private Color bombRippleHighlightColor =
@@ -77,10 +44,6 @@ public class GridHighlightVisuals : MonoBehaviour
 
     [SerializeField, Min(0f)]
     private float bombRippleScaleAmount = 0.025f;
-
-    // ============================================================
-    // EXPLOSION
-    // ============================================================
 
     [Header("Explosion")]
     [SerializeField] private Color explosionColor = Color.red;
@@ -90,10 +53,6 @@ public class GridHighlightVisuals : MonoBehaviour
     [SerializeField]
     private AnimationCurve explosionPulseCurve =
         AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-
-    // ============================================================
-    // REFERENCES & STATE
-    // ============================================================
 
     private GameObject tileObject;
     private SpriteRenderer spriteRenderer;
@@ -126,10 +85,6 @@ public class GridHighlightVisuals : MonoBehaviour
     private float currentBombDistance;
     private float currentBombSpeed;
     private float currentBombFrequency;
-
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
 
     private void Awake()
     {
@@ -171,10 +126,6 @@ public class GridHighlightVisuals : MonoBehaviour
         initialized = true;
     }
 
-    // ============================================================
-    // FIND RENDERER
-    // ============================================================
-
     private void FindRenderer()
     {
         searchAttempted = true;
@@ -208,10 +159,6 @@ public class GridHighlightVisuals : MonoBehaviour
 
         spriteRenderer = renderers[0];
     }
-
-    // ============================================================
-    // UPDATE
-    // ============================================================
 
     private void Update()
     {
@@ -287,10 +234,6 @@ public class GridHighlightVisuals : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // BOMB RIPPLE ANIMATION
-    // ============================================================
-
     public void ShowBombPreview(
         Color color,
         float minAlpha,
@@ -358,19 +301,11 @@ public class GridHighlightVisuals : MonoBehaviour
         tileTransform.localScale = originalScale * multiplier;
     }
 
-    // ============================================================
-    // RESET SCALE
-    // ============================================================
-
     private void ResetScale()
     {
         if (tileTransform != null)
             tileTransform.localScale = originalScale;
     }
-
-    // ============================================================
-    // STATE HIGHLIGHTS
-    // ============================================================
 
     public void ShowPlacement()
     {
@@ -402,10 +337,6 @@ public class GridHighlightVisuals : MonoBehaviour
         SetState(VisualState.Heal, healTileColor, healTileAlpha);
     }
 
-    // ============================================================
-    // SET STATE
-    // ============================================================
-
     private void SetState(VisualState state, Color color, float alpha)
     {
         StopExplosionAnimation();
@@ -413,10 +344,6 @@ public class GridHighlightVisuals : MonoBehaviour
         currentState = state;
         ApplyColor(color, alpha);
     }
-
-    // ============================================================
-    // APPLY COLOR
-    // ============================================================
 
     private void ApplyColor(Color color, float alpha)
     {
@@ -431,10 +358,6 @@ public class GridHighlightVisuals : MonoBehaviour
         color.a = Mathf.Clamp01(alpha);
         spriteRenderer.color = color;
     }
-
-    // ============================================================
-    // RESET
-    // ============================================================
 
     public void Reset()
     {
@@ -453,10 +376,6 @@ public class GridHighlightVisuals : MonoBehaviour
             spriteRenderer.enabled = true;
         }
     }
-
-    // ============================================================
-    // EXPLOSION
-    // ============================================================
 
     public void PlayExplosion()
     {
@@ -524,10 +443,6 @@ public class GridHighlightVisuals : MonoBehaviour
         explosionCoroutine = null;
     }
 
-    // ============================================================
-    // STOP EXPLOSION
-    // ============================================================
-
     private void StopExplosionAnimation()
     {
         if (explosionCoroutine != null)
@@ -536,10 +451,6 @@ public class GridHighlightVisuals : MonoBehaviour
             explosionCoroutine = null;
         }
     }
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public Color GetPlacementColor() => placementColor;
     public Color GetMovementColor() => movementColor;

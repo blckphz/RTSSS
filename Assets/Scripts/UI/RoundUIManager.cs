@@ -12,12 +12,10 @@ public class RoundUIManager : MonoBehaviour
     [SerializeField]
     private TextMeshProUGUI currentRoundText;
 
-
     [Header("Display")]
 
     [SerializeField]
     private string roundPrefix = "Round ";
-
 
     [Header("Fantasy Juice")]
 
@@ -49,7 +47,6 @@ public class RoundUIManager : MonoBehaviour
     [SerializeField]
     private Color flashColor = new Color(1f, 0.75f, 0.25f, 1f);
 
-
     [Header("Optional Glow")]
 
     [Tooltip("Adds a subtle TMP glow during the announcement.")]
@@ -61,11 +58,6 @@ public class RoundUIManager : MonoBehaviour
     [Range(0f, 1f)]
     private float glowStrength = 0.75f;
 
-
-    // ============================================================
-    // INTERNAL
-    // ============================================================
-
     private Vector3 originalScale;
     private Vector3 originalPosition;
     private Quaternion originalRotation;
@@ -75,11 +67,6 @@ public class RoundUIManager : MonoBehaviour
     private float originalGlow;
 
     private Coroutine juiceCoroutine;
-
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -112,7 +99,6 @@ public class RoundUIManager : MonoBehaviour
         }
     }
 
-
     private void OnEnable()
     {
         if (roundManager == null)
@@ -122,7 +108,6 @@ public class RoundUIManager : MonoBehaviour
 
         roundManager.OnRoundChanged += UpdateRoundText;
     }
-
 
     private void Start()
     {
@@ -137,7 +122,6 @@ public class RoundUIManager : MonoBehaviour
         );
     }
 
-
     private void OnDisable()
     {
         if (roundManager == null)
@@ -147,11 +131,6 @@ public class RoundUIManager : MonoBehaviour
 
         roundManager.OnRoundChanged -= UpdateRoundText;
     }
-
-
-    // ============================================================
-    // ROUND TEXT
-    // ============================================================
 
     private void UpdateRoundText(int round)
     {
@@ -173,11 +152,6 @@ public class RoundUIManager : MonoBehaviour
         PlayRoundChangeJuice();
     }
 
-
-    // ============================================================
-    // JUICE
-    // ============================================================
-
     private void PlayRoundChangeJuice()
     {
         if (juiceCoroutine != null)
@@ -189,16 +163,10 @@ public class RoundUIManager : MonoBehaviour
             StartCoroutine(RoundChangeAnimation());
     }
 
-
     private IEnumerator RoundChangeAnimation()
     {
         Transform textTransform =
             currentRoundText.transform;
-
-
-        // --------------------------------------------------------
-        // RESET
-        // --------------------------------------------------------
 
         textTransform.localScale =
             originalScale;
@@ -214,11 +182,6 @@ public class RoundUIManager : MonoBehaviour
 
         SetGlow(originalGlow);
 
-
-        // --------------------------------------------------------
-        // IMPACT
-        // --------------------------------------------------------
-
         float elapsed = 0f;
 
         while (elapsed < impactDuration)
@@ -230,13 +193,11 @@ public class RoundUIManager : MonoBehaviour
                     elapsed / impactDuration
                 );
 
-
             // Fast magical "arrival".
             float eased =
                 1f - Mathf.Pow(1f - t, 3f);
 
-
-            // SCALE
+            // Scale
             textTransform.localScale =
                 Vector3.Lerp(
                     originalScale,
@@ -244,8 +205,7 @@ public class RoundUIManager : MonoBehaviour
                     eased
                 );
 
-
-            // FLOAT UP
+            // Float up
             textTransform.localPosition =
                 Vector3.Lerp(
                     originalPosition,
@@ -254,8 +214,7 @@ public class RoundUIManager : MonoBehaviour
                     eased
                 );
 
-
-            // SLIGHT ROTATION
+            // Slight rotation
             textTransform.localRotation =
                 Quaternion.Euler(
                     0f,
@@ -268,8 +227,7 @@ public class RoundUIManager : MonoBehaviour
                 ) *
                 originalRotation;
 
-
-            // GOLDEN COLOR
+            // Golden color
             float colorT =
                 Mathf.Clamp01(
                     elapsed / flashDuration
@@ -282,8 +240,7 @@ public class RoundUIManager : MonoBehaviour
                     colorT
                 );
 
-
-            // GLOW
+            // Glow
             if (useGlow)
             {
                 float glowT =
@@ -300,14 +257,8 @@ public class RoundUIManager : MonoBehaviour
                 );
             }
 
-
             yield return null;
         }
-
-
-        // --------------------------------------------------------
-        // SETTLE
-        // --------------------------------------------------------
 
         elapsed = 0f;
 
@@ -318,7 +269,6 @@ public class RoundUIManager : MonoBehaviour
             originalPosition +
             Vector3.up * floatHeight;
 
-
         Quaternion peakRotation =
             Quaternion.Euler(
                 0f,
@@ -326,7 +276,6 @@ public class RoundUIManager : MonoBehaviour
                 rotationAmount
             ) *
             originalRotation;
-
 
         while (elapsed < settleDuration)
         {
@@ -337,15 +286,13 @@ public class RoundUIManager : MonoBehaviour
                     elapsed / settleDuration
                 );
 
-
             // Smooth, graceful settle.
             float eased =
                 Mathf.Sin(
                     t * Mathf.PI * 0.5f
                 );
 
-
-            // SCALE
+            // Scale
             textTransform.localScale =
                 Vector3.Lerp(
                     peakScale,
@@ -353,8 +300,7 @@ public class RoundUIManager : MonoBehaviour
                     eased
                 );
 
-
-            // FLOAT BACK DOWN
+            // Float back down
             textTransform.localPosition =
                 Vector3.Lerp(
                     peakPosition,
@@ -362,8 +308,7 @@ public class RoundUIManager : MonoBehaviour
                     eased
                 );
 
-
-            // ROTATION BACK
+            // Rotation back
             textTransform.localRotation =
                 Quaternion.Lerp(
                     peakRotation,
@@ -371,8 +316,7 @@ public class RoundUIManager : MonoBehaviour
                     eased
                 );
 
-
-            // COLOR BACK TO NORMAL
+            // Color back to normal
             currentRoundText.color =
                 Color.Lerp(
                     flashColor,
@@ -382,8 +326,7 @@ public class RoundUIManager : MonoBehaviour
                     )
                 );
 
-
-            // GLOW FADES OUT
+            // Glow fades out
             if (useGlow)
             {
                 float glowT =
@@ -398,14 +341,8 @@ public class RoundUIManager : MonoBehaviour
                 );
             }
 
-
             yield return null;
         }
-
-
-        // --------------------------------------------------------
-        // FINAL RESET
-        // --------------------------------------------------------
 
         textTransform.localScale =
             originalScale;
@@ -423,11 +360,6 @@ public class RoundUIManager : MonoBehaviour
 
         juiceCoroutine = null;
     }
-
-
-    // ============================================================
-    // GLOW
-    // ============================================================
 
     private void SetGlow(float value)
     {

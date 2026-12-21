@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -30,20 +29,10 @@ public class StatusEffectManager : MonoBehaviour,
 
     private AttackUnit owner;
 
-
-    // ============================================================
-    // STUN ASSET
-    // ============================================================
-
     public static void SetStunEffect(StunEffect effect)
     {
         stunEffect = effect;
     }
-
-
-    // ============================================================
-    // LOOKUP
-    // ============================================================
 
     private static AttackUnit ResolveUnit(GameObject target)
     {
@@ -62,12 +51,10 @@ public class StatusEffectManager : MonoBehaviour,
         return unit;
     }
 
-
     private static StatusEffectManager Find(AttackUnit unit)
     {
         return unit != null ? unit.StatusEffects : null;
     }
-
 
     private static StatusEffectManager GetOrAdd(AttackUnit unit)
     {
@@ -92,7 +79,6 @@ public class StatusEffectManager : MonoBehaviour,
         return manager;
     }
 
-
     private void Awake()
     {
         if (owner == null)
@@ -101,7 +87,6 @@ public class StatusEffectManager : MonoBehaviour,
         if (owner != null && owner.StatusEffects == null)
             owner.StatusEffects = this;
     }
-
 
     private ActiveEffect FindActive(StatusEffectSO effect)
     {
@@ -116,11 +101,6 @@ public class StatusEffectManager : MonoBehaviour,
 
         return null;
     }
-
-
-    // ============================================================
-    // APPLY
-    // ============================================================
 
     public static bool Apply(
         GameObject target,
@@ -150,7 +130,6 @@ public class StatusEffectManager : MonoBehaviour,
 
         return true;
     }
-
 
     private void ApplyInternal(
         StatusEffectSO effect,
@@ -212,11 +191,6 @@ public class StatusEffectManager : MonoBehaviour,
         OnEffectsChanged?.Invoke(owner);
     }
 
-
-    // ============================================================
-    // REMOVE
-    // ============================================================
-
     public static bool Remove(
         GameObject target,
         StatusEffectSO effect)
@@ -227,7 +201,6 @@ public class StatusEffectManager : MonoBehaviour,
         return manager != null &&
                manager.RemoveInternal(effect);
     }
-
 
     private bool RemoveInternal(StatusEffectSO effect)
     {
@@ -249,7 +222,6 @@ public class StatusEffectManager : MonoBehaviour,
 
         return false;
     }
-
 
     public static void RemoveAll(GameObject target)
     {
@@ -281,11 +253,6 @@ public class StatusEffectManager : MonoBehaviour,
             manager.NotifyConditionRemoval();
     }
 
-
-    // ============================================================
-    // CONDITION REMOVAL
-    // ============================================================
-
     private void NotifyConditionRemoval()
     {
         if (owner == null)
@@ -298,18 +265,12 @@ public class StatusEffectManager : MonoBehaviour,
             condition.TriggerRemovalShake();
     }
 
-
-    // ============================================================
-    // QUERIES
-    // ============================================================
-
     public static bool Has(
         GameObject target,
         StatusEffectSO effect)
     {
         return GetStacks(target, effect) > 0;
     }
-
 
     public static int GetStacks(
         GameObject target,
@@ -326,7 +287,6 @@ public class StatusEffectManager : MonoBehaviour,
 
         return found != null ? found.stacks : 0;
     }
-
 
     public static int GetRemainingDuration(
         GameObject target,
@@ -346,27 +306,17 @@ public class StatusEffectManager : MonoBehaviour,
             : 0;
     }
 
-
-    // ============================================================
-    // STUN COMPATIBILITY
-    // ============================================================
-
     public static bool ApplyStun(
         GameObject target,
         int duration)
     {
         if (stunEffect == null)
         {
-            Debug.LogError(
-                "[StatusEffectManager] StunEffect has not been assigned."
-            );
-
             return false;
         }
 
         return Apply(target, stunEffect, duration);
     }
-
 
     public static bool ApplyStun(
         AttackUnit target,
@@ -376,20 +326,17 @@ public class StatusEffectManager : MonoBehaviour,
                ApplyStun(target.gameObject, duration);
     }
 
-
     public static bool IsStunned(GameObject target)
     {
         return stunEffect != null &&
                Has(target, stunEffect);
     }
 
-
     public static bool IsStunned(AttackUnit target)
     {
         return target != null &&
                IsStunned(target.gameObject);
     }
-
 
     public static int GetStunRemaining(GameObject target)
     {
@@ -398,7 +345,6 @@ public class StatusEffectManager : MonoBehaviour,
             : 0;
     }
 
-
     public static int GetStunRemaining(AttackUnit target)
     {
         return target != null
@@ -406,13 +352,11 @@ public class StatusEffectManager : MonoBehaviour,
             : 0;
     }
 
-
     public static void ClearStun(GameObject target)
     {
         if (stunEffect != null)
             Remove(target, stunEffect);
     }
-
 
     public static void ClearStun(AttackUnit target)
     {
@@ -420,30 +364,16 @@ public class StatusEffectManager : MonoBehaviour,
             ClearStun(target.gameObject);
     }
 
-
     public static bool ConsumeStunTurn(GameObject target)
     {
-        // Compatibility only.
-        // Duration is now automatically consumed by OnRoundEnd.
-        Debug.LogWarning(
-            "[StatusEffectManager] ConsumeStunTurn is deprecated. " +
-            "Stun duration is handled automatically."
-        );
-
         return IsStunned(target);
     }
-
 
     public static bool ConsumeStunTurn(AttackUnit target)
     {
         return target != null &&
                ConsumeStunTurn(target.gameObject);
     }
-
-
-    // ============================================================
-    // ACTING / MOVEMENT / VISIBILITY
-    // ============================================================
 
     public static bool PreventsActing(AttackUnit unit)
     {
@@ -461,7 +391,6 @@ public class StatusEffectManager : MonoBehaviour,
         return false;
     }
 
-
     public static bool PreventsMoving(AttackUnit unit)
     {
         StatusEffectManager manager = Find(unit);
@@ -478,7 +407,6 @@ public class StatusEffectManager : MonoBehaviour,
         return false;
     }
 
-
     public static bool HidesUnit(AttackUnit unit)
     {
         StatusEffectManager manager = Find(unit);
@@ -494,11 +422,6 @@ public class StatusEffectManager : MonoBehaviour,
 
         return false;
     }
-
-
-    // ============================================================
-    // STAT BONUSES
-    // ============================================================
 
     public static float GetStatBonus(
         AttackUnit unit,
@@ -526,16 +449,10 @@ public class StatusEffectManager : MonoBehaviour,
         return total;
     }
 
-
-    // ============================================================
-    // ACTIVE EFFECTS
-    // ============================================================
-
     public IReadOnlyList<ActiveEffect> GetActiveEffects()
     {
         return active;
     }
-
 
     public static void AppendConditionLabels(
         GameObject target,
@@ -563,11 +480,6 @@ public class StatusEffectManager : MonoBehaviour,
         }
     }
 
-
-    // ============================================================
-    // ROUND START
-    // ============================================================
-
     public void OnRoundStart()
     {
         for (int i = active.Count - 1; i >= 0; i--)
@@ -587,11 +499,6 @@ public class StatusEffectManager : MonoBehaviour,
             );
         }
     }
-
-
-    // ============================================================
-    // ROUND END
-    // ============================================================
 
     public void OnRoundEnd()
     {
@@ -629,11 +536,6 @@ public class StatusEffectManager : MonoBehaviour,
         if (removedStun)
             NotifyConditionRemoval();
     }
-
-
-    // ============================================================
-    // INCOMING DAMAGE
-    // ============================================================
 
     public int ModifyIncomingDamage(
         int damage,

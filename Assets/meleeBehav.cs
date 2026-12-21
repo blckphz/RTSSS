@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class meleeBehav : MonoBehaviour
@@ -49,10 +48,6 @@ public class meleeBehav : MonoBehaviour
 
         if (ownerController == null)
         {
-            Debug.LogWarning(
-                "[meleeBehav] AnimationController was not provided.",
-                this
-            );
             return;
         }
 
@@ -80,23 +75,11 @@ public class meleeBehav : MonoBehaviour
 
         if (visualTargetPoint == null)
         {
-            Debug.LogWarning(
-                $"[meleeBehav] Could not find {visualTargetPointName} " +
-                $"on {target.name}. Using target position.",
-                target
-            );
-
             transform.position = target.transform.position;
             return;
         }
 
         transform.position = visualTargetPoint.position;
-
-        Debug.Log(
-            $"[meleeBehav] Woosh moved to {target.name}/" +
-            $"{visualTargetPointName} at {visualTargetPoint.position}",
-            this
-        );
     }
 
     public void SetAttackDirection(Vector2Int direction)

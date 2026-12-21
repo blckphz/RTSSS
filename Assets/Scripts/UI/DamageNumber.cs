@@ -1,38 +1,18 @@
-
 using TMPro;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
 public class DamageNumber : MonoBehaviour
 {
-    // ==================================================
-    // REFERENCES
-    // ==================================================
-
     [Header("References")]
     [SerializeField] private TextMeshProUGUI damageText;
-
-
-    // ==================================================
-    // NUMBER TYPE
-    // ==================================================
 
     [Header("Number Type")]
     [SerializeField] private bool isHealNumber = false;
 
-
-    // ==================================================
-    // COLORS
-    // ==================================================
-
     [Header("Colors")]
     [SerializeField] private Color damageColor = Color.red;
     [SerializeField] private Color healColor = Color.green;
-
-
-    // ==================================================
-    // JUICY POP
-    // ==================================================
 
     [Header("Juicy Pop")]
     [Tooltip("How long the entrance animation takes.")]
@@ -48,18 +28,8 @@ public class DamageNumber : MonoBehaviour
     [Tooltip("Small random rotation that smoothly settles.")]
     [SerializeField] private float popRotation = 4f;
 
-
-    // ==================================================
-    // PAUSE
-    // ==================================================
-
     [Header("Pause")]
     [SerializeField] private float pauseDuration = 1f;
-
-
-    // ==================================================
-    // DAMAGE FLOAT
-    // ==================================================
 
     [Header("Damage Float")]
     [SerializeField] private float damageRiseDistance = 0.85f;
@@ -71,11 +41,6 @@ public class DamageNumber : MonoBehaviour
 
     [SerializeField] private float floatWobbleCycles = 1.25f;
 
-
-    // ==================================================
-    // HEAL FLOAT
-    // ==================================================
-
     [Header("Heal Float")]
     [SerializeField] private float healHorizontalDistance = 0.25f;
 
@@ -83,18 +48,8 @@ public class DamageNumber : MonoBehaviour
 
     [SerializeField] private float healVerticalSpeed = 1.5f;
 
-
-    // ==================================================
-    // MOVEMENT TIMING
-    // ==================================================
-
     [Header("Movement Timing")]
     [SerializeField] private float movementDuration = 0.85f;
-
-
-    // ==================================================
-    // FADE
-    // ==================================================
 
     [Header("Fade")]
     [SerializeField]
@@ -103,11 +58,6 @@ public class DamageNumber : MonoBehaviour
             0f, 1f,
             1f, 0f
         );
-
-
-    // ==================================================
-    // PRIVATE
-    // ==================================================
 
     private Rigidbody2D rb;
 
@@ -124,11 +74,6 @@ public class DamageNumber : MonoBehaviour
     private Quaternion originalRotation;
 
     private bool movementStarted;
-
-
-    // ==================================================
-    // UNITY
-    // ==================================================
 
     private void Awake()
     {
@@ -153,11 +98,6 @@ public class DamageNumber : MonoBehaviour
                 damageText.transform.localRotation;
         }
     }
-
-
-    // ==================================================
-    // SETUP
-    // ==================================================
 
     public void Setup(int amount)
     {
@@ -217,19 +157,9 @@ public class DamageNumber : MonoBehaviour
         rb.angularVelocity = 0f;
     }
 
-
-    // ==================================================
-    // UPDATE
-    // ==================================================
-
     private void Update()
     {
         timer += Time.deltaTime;
-
-
-        // ==================================================
-        // JUICY POP
-        // ==================================================
 
         if (timer < popDuration)
         {
@@ -247,21 +177,11 @@ public class DamageNumber : MonoBehaviour
                 originalRotation;
         }
 
-
-        // ==================================================
-        // STATIONARY PAUSE
-        // ==================================================
-
         if (timer < popDuration + pauseDuration)
         {
             transform.position = startPosition;
             return;
         }
-
-
-        // ==================================================
-        // START FLOATING
-        // ==================================================
 
         if (!movementStarted)
         {
@@ -279,11 +199,6 @@ public class DamageNumber : MonoBehaviour
 
         // Smooth deceleration.
         float easedT = EaseOutCubic(t);
-
-
-        // ==================================================
-        // DAMAGE MOVEMENT
-        // ==================================================
 
         if (!isHealNumber)
         {
@@ -310,11 +225,6 @@ public class DamageNumber : MonoBehaviour
                     0f
                 );
         }
-
-
-        // ==================================================
-        // HEAL MOVEMENT
-        // ==================================================
 
         else
         {
@@ -346,11 +256,6 @@ public class DamageNumber : MonoBehaviour
                 );
         }
 
-
-        // ==================================================
-        // FADE
-        // ==================================================
-
         if (damageText != null)
         {
             Color color = damageText.color;
@@ -360,21 +265,11 @@ public class DamageNumber : MonoBehaviour
             damageText.color = color;
         }
 
-
-        // ==================================================
-        // DESTROY
-        // ==================================================
-
         if (t >= 1f)
         {
             Destroy(gameObject);
         }
     }
-
-
-    // ==================================================
-    // POP ANIMATION
-    // ==================================================
 
     private void AnimatePop()
     {
@@ -449,11 +344,6 @@ public class DamageNumber : MonoBehaviour
                 randomRotation * rotationAmount
             );
     }
-
-
-    // ==================================================
-    // EASING
-    // ==================================================
 
     private float EaseOutCubic(float t)
     {

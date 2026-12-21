@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -19,10 +18,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
     public PassiveSO currentPassive;
 
     private int currentPassiveIndex = 0;
-
-    // ============================================================
-    // SET CHARACTER
-    // ============================================================
 
     public void SetCharacter(CharacterSO character)
     {
@@ -51,10 +46,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
         SetPassive(0);
     }
 
-    // ============================================================
-    // SET PASSIVE
-    // ============================================================
-
     public void SetPassive(int index)
     {
         if (allPassives == null || allPassives.Length == 0)
@@ -71,10 +62,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
 
         UpdateUI();
     }
-
-    // ============================================================
-    // UPDATE UI
-    // ============================================================
 
     private void UpdateUI()
     {
@@ -98,10 +85,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // CLEAR UI
-    // ============================================================
-
     private void ClearUI()
     {
         currentPassive = null;
@@ -119,10 +102,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
         if (passiveDescriptionText != null)
             passiveDescriptionText.text = "";
     }
-
-    // ============================================================
-    // NEXT / PREVIOUS
-    // ============================================================
 
     public void NextPassive()
     {
@@ -145,10 +124,6 @@ public class PassiveSwitchUIManager : MonoBehaviour
 
         SetPassive(previousIndex);
     }
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public PassiveSO GetCurrentPassive()
     {

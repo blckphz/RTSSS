@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -33,10 +34,6 @@ public class LevelNode
 
 public class LevelMapManager : MonoBehaviour
 {
-    // ========================================================
-    // WORLD SELECTION
-    // ========================================================
-
     [Header("World Selection")]
     [SerializeField] private WorldSO world1;
     [SerializeField] private WorldSO world2;
@@ -47,10 +44,6 @@ public class LevelMapManager : MonoBehaviour
     public WorldSO CurrentWorld => currentWorld;
     public WorldSO World1 => world1;
     public WorldSO World2 => world2;
-
-    // ========================================================
-    // WORLD NAME UI
-    // ========================================================
 
     [Header("World Name UI")]
     [SerializeField] private TMP_Text worldNameText;
@@ -75,10 +68,6 @@ public class LevelMapManager : MonoBehaviour
 
         worldNameText.enabled = visible;
     }
-
-    // ========================================================
-    // WORLD SETTINGS
-    // ========================================================
 
     private Sprite defaultNodeIcon =>
         currentWorld != null ? currentWorld.defaultNodeIcon : null;
@@ -166,11 +155,6 @@ public class LevelMapManager : MonoBehaviour
     private bool hideMapDuringEncounter =>
         currentWorld != null && currentWorld.hideMapDuringEncounter;
 
-
-    // ========================================================
-    // SCENE REFERENCES
-    // ========================================================
-
     [Header("Map Music")]
     [SerializeField] private musicManager musicManager;
 
@@ -192,11 +176,6 @@ public class LevelMapManager : MonoBehaviour
     [Header("Squad Save / Load")]
     [SerializeField] private SquadSO[] availableSquads;
 
-
-    // ========================================================
-    // RUNTIME STATE
-    // ========================================================
-
     private readonly List<List<LevelNode>> mapNodes =
         new List<List<LevelNode>>();
 
@@ -209,21 +188,19 @@ public class LevelMapManager : MonoBehaviour
     private bool runCompletePending;
     private bool pendingUpgradeReward;
     private bool pendingBossReward;
+    private bool rewardChoiceOpen;
 
-
-    // ========================================================
-    // UNITY LIFECYCLE
-    // ========================================================
+    private IEnumerator ShowPendingRewardNextFrame()
+    {
+        // Let the rest of the scene finish starting up first.
+        yield return null;
+        ShowPendingReward();
+    }
 
     private void Start()
     {
         if (currentWorld == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] No WorldSO assigned. Assign a world in the Inspector.",
-                this
-            );
-
             return;
         }
 
@@ -252,20 +229,10 @@ public class LevelMapManager : MonoBehaviour
         EncounterManager.OnEncounterVictory -= HandleEncounterVictory;
     }
 
-
-    // ========================================================
-    // WORLD SELECTION
-    // ========================================================
-
     public void SelectWorld1()
     {
         if (world1 == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] World 1 is not assigned!",
-                this
-            );
-
             return;
         }
 
@@ -276,11 +243,6 @@ public class LevelMapManager : MonoBehaviour
     {
         if (world2 == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] World 2 is not assigned!",
-                this
-            );
-
             return;
         }
 
@@ -291,33 +253,18 @@ public class LevelMapManager : MonoBehaviour
     {
         if (world == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] Cannot set a null world.",
-                this
-            );
-
             return;
         }
 
         currentWorld = world;
 
         UpdateWorldName();
-
-        Debug.Log(
-            "[LevelMapManager] Active world: " + currentWorld.worldName,
-            this
-        );
     }
 
     public void SetWorldAndGenerate(WorldSO world)
     {
         if (world == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] Cannot generate a map for a null world.",
-                this
-            );
-
             return;
         }
 
@@ -330,21 +277,11 @@ public class LevelMapManager : MonoBehaviour
         return currentWorld;
     }
 
-
-    // ========================================================
-    // LOAD OR GENERATE
-    // ========================================================
-
     private void LoadMapOrGenerate()
     {
         if (!LoadMap())
             GenerateMap();
     }
-
-
-    // ========================================================
-    // MAP GENERATION
-    // ========================================================
 
     [ContextMenu("Regenerate Map")]
     public void GenerateMap()
@@ -376,45 +313,19 @@ public class LevelMapManager : MonoBehaviour
     {
         if (currentWorld == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] Cannot generate map: no WorldSO assigned.",
-                this
-            );
-
             return false;
         }
 
         if (iconPrefab == null || linePrefab == null ||
             iconParent == null || lineParent == null)
         {
-            Debug.LogError(
-                "[LevelMapManager] Missing map prefab or parent references.",
-                this
-            );
-
             return false;
-        }
-
-        if (currentWorld.startEncounter == null)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] The current world has no start encounter.",
-                this
-            );
-        }
-
-        if (currentWorld.bossEncounter == null)
-        {
-            Debug.LogWarning(
-                "[LevelMapManager] The current world has no boss encounter.",
-                this
-            );
         }
 
         return true;
     }
 
-    // ORIGINAL NODE SPAWNING LOGIC
+    // Original node spawning logic
     private void SpawnNodes()
     {
         Vector2 baseOrigin = (Vector2)transform.position +
@@ -519,11 +430,6 @@ public class LevelMapManager : MonoBehaviour
         return node;
     }
 
-
-    // ========================================================
-    // ORIGINAL NODE POSITIONING LOGIC
-    // ========================================================
-
     private Vector2 GetValidNodePosition(
         Vector2 baseOrigin,
         int row,
@@ -586,11 +492,6 @@ public class LevelMapManager : MonoBehaviour
         return true;
     }
 
-
-    // ========================================================
-    // NODE ICON
-    // ========================================================
-
     private void SetNodeIconSprite(
         GameObject iconObject,
         EncounterDefinition encounter)
@@ -603,10 +504,6 @@ public class LevelMapManager : MonoBehaviour
 
         if (iconTransform == null)
         {
-            Debug.LogWarning(
-                "MapIconImage child not found on: " + iconObject.name
-            );
-
             return;
         }
 
@@ -614,10 +511,6 @@ public class LevelMapManager : MonoBehaviour
 
         if (image == null)
         {
-            Debug.LogWarning(
-                "MapIconImage has no Image component!"
-            );
-
             return;
         }
 
@@ -628,11 +521,6 @@ public class LevelMapManager : MonoBehaviour
 
         image.sprite = sprite;
     }
-
-
-    // ========================================================
-    // DIFFICULTY PROGRESSION
-    // ========================================================
 
     private Difficulty GetDifficultyForRow(int row)
     {
@@ -696,13 +584,6 @@ public class LevelMapManager : MonoBehaviour
 
         if (pool == null || pool.Count == 0)
         {
-            Debug.LogWarning(
-                "No encounters found for difficulty: " +
-                difficulty +
-                " in world: " +
-                (currentWorld != null ? currentWorld.worldName : "NULL")
-            );
-
             return null;
         }
 
@@ -799,18 +680,8 @@ public class LevelMapManager : MonoBehaviour
             }
         }
 
-        Debug.LogWarning(
-            "[LevelMapManager] Encounter '" + encounterName +
-            "' was not found in world '" + currentWorld.worldName + "'."
-        );
-
         return null;
     }
-
-
-    // ========================================================
-    // SQUAD SAVE / LOAD
-    // ========================================================
 
     private string GetSelectedSquadId()
     {
@@ -840,11 +711,6 @@ public class LevelMapManager : MonoBehaviour
             }
         }
     }
-
-
-    // ========================================================
-    // SAVE MAP
-    // ========================================================
 
     public void SaveMap()
     {
@@ -933,6 +799,10 @@ public class LevelMapManager : MonoBehaviour
         if (saveData.purchasedUpgradeIds == null)
             saveData.purchasedUpgradeIds = new List<string>();
 
+        saveData.pendingReward = !pendingUpgradeReward && !rewardChoiceOpen
+            ? GameSaveData.NoReward
+            : pendingBossReward ? GameSaveData.ArtifactReward : GameSaveData.RingReward;
+
         saveData.playerHealth = GetPlayerHealthForSave(previousSave);
         saveData.runStats = RunStats.ToSaveList();
 
@@ -956,11 +826,6 @@ public class LevelMapManager : MonoBehaviour
         return GameSaveData.UnknownHealth;
     }
 
-
-    // ========================================================
-    // LOAD MAP
-    // ========================================================
-
     public bool LoadMap()
     {
         if (GameSaverScript.Instance == null || currentWorld == null)
@@ -975,10 +840,6 @@ public class LevelMapManager : MonoBehaviour
         if (string.IsNullOrEmpty(data.worldId) ||
             data.worldId != currentWorld.worldId)
         {
-            Debug.Log(
-                "[LevelMapManager] Save does not belong to the active world."
-            );
-
             return false;
         }
 
@@ -1015,14 +876,6 @@ public class LevelMapManager : MonoBehaviour
 
             EncounterDefinition encounter =
                 FindEncounterByName(savedNode.encounterName);
-
-            if (encounter == null)
-            {
-                Debug.LogWarning(
-                    "[LevelMapManager] Saved node encounter could not be found: " +
-                    savedNode.encounterName
-                );
-            }
 
             LevelNode node = CreateNode(
                 savedNode.row,
@@ -1091,13 +944,16 @@ public class LevelMapManager : MonoBehaviour
         if (GameSession.Instance != null)
             GameSession.Instance.FinishLoadingSavedRun();
 
+        // A reward was won but not picked before the game closed: offer it now.
+        if (data.pendingReward != GameSaveData.NoReward)
+        {
+            pendingUpgradeReward = true;
+            pendingBossReward = data.pendingReward == GameSaveData.ArtifactReward;
+            StartCoroutine(ShowPendingRewardNextFrame());
+        }
+
         return true;
     }
-
-
-    // ========================================================
-    // PATH GENERATION
-    // ========================================================
 
     private void GeneratePaths()
     {
@@ -1195,11 +1051,6 @@ public class LevelMapManager : MonoBehaviour
 
         return false;
     }
-
-
-    // ========================================================
-    // LINE DRAWING
-    // ========================================================
 
     private void DrawLines2D()
     {
@@ -1322,11 +1173,6 @@ public class LevelMapManager : MonoBehaviour
         return image;
     }
 
-
-    // ========================================================
-    // START NODE
-    // ========================================================
-
     private void UnlockStartNode()
     {
         if (mapNodes.Count > 0 && mapNodes[0].Count > 0)
@@ -1341,11 +1187,6 @@ public class LevelMapManager : MonoBehaviour
         node.IsUnlocked = true;
         UpdateIconState(node);
     }
-
-
-    // ========================================================
-    // NODE SELECTION
-    // ========================================================
 
     public void SetCurrentNode(IconBehav icon)
     {
@@ -1431,11 +1272,6 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(selectedNode);
     }
 
-
-    // ========================================================
-    // VICTORY AND REWARDS
-    // ========================================================
-
     private void HandleEncounterVictory(
         EncounterDefinition completedEncounter)
     {
@@ -1448,6 +1284,10 @@ public class LevelMapManager : MonoBehaviour
              completedEncounter == currentWorld.bossEncounter);
 
         bool isFinalNode = currentNode.Row >= mapNodes.Count - 1;
+
+        // Set before CompleteCurrentNode saves, so the save owes the reward.
+        pendingUpgradeReward = true;
+        pendingBossReward = isBoss;
 
         CompleteCurrentNode();
 
@@ -1462,16 +1302,8 @@ public class LevelMapManager : MonoBehaviour
         if (victoryManager == null)
             victoryManager = FindFirstObjectByType<VictoryManager>();
 
-        pendingUpgradeReward = true;
-        pendingBossReward = isBoss;
-
         if (victoryManager != null)
             victoryManager.SetContinueButtonInteractable(true);
-
-        Debug.Log(
-            "[LevelMapManager] Victory registered. " +
-            "Upgrade reward queued until map return."
-        );
     }
 
     public void OnReturnedToMap()
@@ -1485,23 +1317,23 @@ public class LevelMapManager : MonoBehaviour
         if (mapCamera != null)
             mapCamera.ReturnToMapZoom();
 
+        ShowPendingReward();
+    }
+
+    // Shows the ring or artifact choice the player has won and not picked yet.
+    private void ShowPendingReward()
+    {
         if (!pendingUpgradeReward)
             return;
 
         pendingUpgradeReward = false;
-
-        Debug.Log("[LevelMapManager] Back on map. Showing upgrade choices.");
+        rewardChoiceOpen = true;
 
         if (upgradeChoiceUI == null)
             upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
 
         if (upgradeChoiceUI == null)
         {
-            Debug.LogWarning(
-                "[LevelMapManager] UpgradeChoiceUI not found. " +
-                "Skipping the reward selection."
-            );
-
             OnRewardSelected();
             return;
         }
@@ -1514,6 +1346,8 @@ public class LevelMapManager : MonoBehaviour
 
     private void OnRewardSelected()
     {
+        rewardChoiceOpen = false;
+
         if (runCompletePending)
         {
             runCompletePending = false;
@@ -1531,10 +1365,6 @@ public class LevelMapManager : MonoBehaviour
         pendingBossReward = false;
 
         SaveMap();
-
-        Debug.Log(
-            "[LevelMapManager] Upgrade selected. Map ready for next level."
-        );
     }
 
     private void CompleteRun()
@@ -1577,11 +1407,6 @@ public class LevelMapManager : MonoBehaviour
         currentNode = null;
         SaveMap();
     }
-
-
-    // ========================================================
-    // MAP VISIBILITY
-    // ========================================================
 
     public void HideMap()
     {
@@ -1641,11 +1466,6 @@ public class LevelMapManager : MonoBehaviour
             ShowMap();
     }
 
-
-    // ========================================================
-    // FIND NODE
-    // ========================================================
-
     private LevelNode FindNode(Transform target)
     {
         if (target == null)
@@ -1662,11 +1482,6 @@ public class LevelMapManager : MonoBehaviour
 
         return null;
     }
-
-
-    // ========================================================
-    // UPDATE ICON
-    // ========================================================
 
     private void UpdateIconState(LevelNode node)
     {
@@ -1763,11 +1578,6 @@ public class LevelMapManager : MonoBehaviour
                 node.Encounter != null && node.Encounter == bossEncounter);
     }
 
-
-    // ========================================================
-    // CLOSEST NODE
-    // ========================================================
-
     private LevelNode GetClosestNode(
         LevelNode target,
         List<LevelNode> pool)
@@ -1796,11 +1606,6 @@ public class LevelMapManager : MonoBehaviour
         return closest;
     }
 
-
-    // ========================================================
-    // CLEAR MAP
-    // ========================================================
-
     private void ClearMap()
     {
         if (iconParent != null)
@@ -1824,11 +1629,6 @@ public class LevelMapManager : MonoBehaviour
         currentNode = null;
         mapGenerated = false;
     }
-
-
-    // ========================================================
-    // GETTERS
-    // ========================================================
 
     public List<List<LevelNode>> GetMapNodes()
     {

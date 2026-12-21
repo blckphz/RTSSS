@@ -34,7 +34,7 @@ public class GameSession : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    // NEW GAME
+    // New game
     public void SetSelectedSquad(SquadSO squad)
     {
         if (squad == null)
@@ -46,7 +46,7 @@ public class GameSession : MonoBehaviour
         StartingUpgradePending = true;
     }
 
-    // LOAD GAME
+    // Load game
     public void BeginLoadingSavedRun()
     {
         NewRunPending = true;
@@ -76,7 +76,7 @@ public class GameSession : MonoBehaviour
         return SelectedSquad;
     }
 
-    // START NEW RUN
+    // Start new run
     public void StartNewRun()
     {
         if (SelectedSquad == null)
@@ -87,20 +87,20 @@ public class GameSession : MonoBehaviour
         StartingUpgradePending = true;
     }
 
-    // MAP FOR THE NEW RUN IS GENERATED
+    // Map for the new run is generated
     public void NewRunMapGenerated()
     {
         NewRunPending = false;
         IsLoadingSavedRun = false;
     }
 
-    // FINISH STARTING UPGRADES
+    // Finish starting upgrades
     public void StartingUpgradesComplete()
     {
         StartingUpgradePending = false;
     }
 
-    // CLEAR SESSION
+    // Clear session
     public void ClearSelectedSquad()
     {
         SelectedSquad = null;

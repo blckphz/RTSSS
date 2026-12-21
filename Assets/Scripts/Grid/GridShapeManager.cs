@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class GridShapeManager : MonoBehaviour
@@ -38,7 +37,6 @@ public class GridShapeManager : MonoBehaviour
 
         if (gridManager == null)
         {
-            Debug.LogError("[GridShapeManager] GridManager not found!", this);
             return;
         }
 
@@ -62,7 +60,6 @@ public class GridShapeManager : MonoBehaviour
 
         if (gridManager == null)
         {
-            Debug.LogError("[GridShapeManager] GridManager not found!", this);
             return;
         }
 

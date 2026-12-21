@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -70,10 +69,6 @@ public class WaterManager : MonoBehaviour
         UpdateBossWaterStatus();
     }
 
-    // ========================================================
-    // REFERENCES
-    // ========================================================
-
     private void FindReferences()
     {
         if (encounterManager == null)
@@ -85,10 +80,6 @@ public class WaterManager : MonoBehaviour
         if (bossLobster == null)
             bossLobster = FindFirstObjectByType<BossLobsterBrain>();
     }
-
-    // ========================================================
-    // TIDE VALIDATION
-    // ========================================================
 
     private bool CanUseTide()
     {
@@ -104,11 +95,7 @@ public class WaterManager : MonoBehaviour
         return encounter != null && encounter.useTide;
     }
 
-    // ========================================================
-    // ADVANCE TIDE
-    //
     // Called once per round, at the start of the enemy turn.
-    // ========================================================
 
     public void AdvanceTide()
     {
@@ -139,12 +126,8 @@ public class WaterManager : MonoBehaviour
         UpdateBossWaterStatus();
     }
 
-    // ========================================================
-    // RESET TIDE
-    //
     // Called when an encounter starts. Puts back every tile the
     // tide took, so the next fight starts on the full island.
-    // ========================================================
 
     public void ResetTide()
     {
@@ -156,10 +139,6 @@ public class WaterManager : MonoBehaviour
         UpdateBossWaterStatus();
     }
 
-    // ========================================================
-    // BOSS WATER STATUS
-    // ========================================================
-
     public void UpdateBossWaterStatus()
     {
         if (bossLobster == null)
@@ -168,10 +147,6 @@ public class WaterManager : MonoBehaviour
         if (bossLobster != null)
             bossLobster.RefreshWaterStatus();
     }
-
-    // ========================================================
-    // LAND / WATER CHECKS
-    // ========================================================
 
     public bool IsGridPositionOnLand(Vector2Int gridPosition)
     {
@@ -215,12 +190,8 @@ public class WaterManager : MonoBehaviour
                (landTile == null || tile == landTile);
     }
 
-    // ========================================================
-    // TIDE COMES IN
-    //
     // Takes away every land tile that touches water or the edge
     // of the tilemap, and remembers them.
-    // ========================================================
 
     private void FloodLandEdge()
     {
@@ -265,11 +236,7 @@ public class WaterManager : MonoBehaviour
             landTilemap.SetTile(removed[i].position, null);
     }
 
-    // ========================================================
-    // TIDE GOES OUT
-    //
     // Puts back the tiles of the most recent step.
-    // ========================================================
 
     private void RestoreLastFloodedEdge()
     {

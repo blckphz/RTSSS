@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 // Poison, bleed, burn: damage every time the player presses Next Round.

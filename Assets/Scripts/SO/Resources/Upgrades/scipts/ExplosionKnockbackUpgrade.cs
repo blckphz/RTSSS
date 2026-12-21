@@ -27,9 +27,5 @@ public class ExplosionKnockbackUpgrade : UpgradeSO
             return;
 
         unitData.UnlockExplosionKnockback();
-
-        Debug.Log(
-            "[ExplosionKnockbackUpgrade] Explosion knockback unlocked!"
-        );
     }
 }

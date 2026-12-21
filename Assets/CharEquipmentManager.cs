@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class CharEquipmentManager : MonoBehaviour
@@ -14,21 +13,14 @@ public class CharEquipmentManager : MonoBehaviour
     {
         if (turretCharacter == null)
         {
-            Debug.LogError("[CharEquipmentManager] Turret Character is missing!");
             return;
         }
 
         if (replacementAbility == null)
         {
-            Debug.LogError("[CharEquipmentManager] Replacement Ability is missing!");
             return;
         }
 
         turretCharacter.ReplaceAbility(0, replacementAbility);
-
-        Debug.Log(
-            "[CharEquipmentManager] First ability changed to: " +
-            replacementAbility.name
-        );
     }
 }

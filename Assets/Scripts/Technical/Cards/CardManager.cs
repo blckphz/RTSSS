@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,68 +5,32 @@ using UnityEngine.InputSystem;
 
 public class CardManager : MonoBehaviour
 {
-    // ==================================================
-    // REFERENCES
-    // ==================================================
-
     [Header("References")]
     [SerializeField] private GridManager gridManager;
 
-    // ==================================================
-    // CARD SETTINGS
-    // ==================================================
-
     [Header("Card Settings")]
     [SerializeField] private GameObject cardPrefab;
-
-    // ==================================================
-    // HAND SETTINGS
-    // ==================================================
 
     [Header("Hand Settings")]
     [SerializeField] private Transform handArea;
     [SerializeField] private float cardSpacing = 120f;
 
-    // ==================================================
-    // HAND LIMIT
-    // ==================================================
-
     [Header("Hand Limit")]
     [Min(0)]
     [SerializeField] private int maxHandSize = 3;
 
-    // ==================================================
-    // GRID PLACEMENT
-    // ==================================================
-
     [Header("Grid Placement")]
     [SerializeField] private Camera mainCamera;
-
-    // ==================================================
-    // CARD PLACEMENT PARTICLES
-    // ==================================================
 
     [Header("Card Placement Effects")]
     [SerializeField] private GameObject cardPlacementParticlePrefab;
     [SerializeField] private Vector3 cardPlacementParticleOffset = Vector3.zero;
 
-    // ==================================================
-    // RUNTIME CARD TEST
-    // ==================================================
-
     [Header("Runtime Card Test")]
     [SerializeField] private CharacterSO testCharacter;
 
-    // ==================================================
-    // INPUT
-    // ==================================================
-
     [Header("Input")]
     [SerializeField] private InputActionReference spawnCardAction;
-
-    // ==================================================
-    // HAND RIPPLE ANIMATION
-    // ==================================================
 
     [Header("Hand Ripple Animation")]
     [SerializeField] private float rippleDistance = 25f;
@@ -77,23 +40,14 @@ public class CardManager : MonoBehaviour
     [SerializeField] private float rippleStartDelay = 2f;
     [SerializeField] private bool continuousRipple = true;
 
-    // ==================================================
-    // RUNTIME
-    // ==================================================
-
     private readonly List<CardUI> hand = new List<CardUI>();
 
     private Coroutine rippleCoroutine;
     private bool cardBeingDragged;
 
-    // ==================================================
-    // UNITY
-    // ==================================================
-
     private void Awake()
     {
         InitializeReferences();
-        ValidateReferences();
     }
 
     private void OnEnable()
@@ -101,12 +55,6 @@ public class CardManager : MonoBehaviour
         if (spawnCardAction != null)
         {
             spawnCardAction.action.Enable();
-        }
-        else
-        {
-            Debug.LogWarning(
-                "[CardManager] Spawn Card Input Action is missing."
-            );
         }
     }
 
@@ -120,12 +68,6 @@ public class CardManager : MonoBehaviour
         StopHandRipple();
     }
 
-
-
-    // ==================================================
-    // INITIALIZATION
-    // ==================================================
-
     private void InitializeReferences()
     {
         if (gridManager == null)
@@ -134,35 +76,6 @@ public class CardManager : MonoBehaviour
         if (mainCamera == null)
             mainCamera = Camera.main;
     }
-
-    // ==================================================
-    // VALIDATION
-    // ==================================================
-
-    private void ValidateReferences()
-    {
-        if (gridManager == null)
-            Debug.LogError("[CardManager] GridManager missing.", this);
-
-        if (mainCamera == null)
-            Debug.LogError("[CardManager] Main Camera missing.", this);
-
-        if (cardPrefab == null)
-            Debug.LogError("[CardManager] Card prefab missing.", this);
-
-        if (handArea == null)
-            Debug.LogError("[CardManager] Hand Area missing.", this);
-
-        if (spawnCardAction == null)
-            Debug.LogWarning(
-                "[CardManager] Spawn Card Input Action is not assigned.",
-                this
-            );
-    }
-
-    // ==================================================
-    // PLAY CARD PLACEMENT PARTICLE
-    // ==================================================
 
     public void PlayCardPlacementParticle(Vector3 position)
     {
@@ -179,31 +92,15 @@ public class CardManager : MonoBehaviour
         );
     }
 
-    // ==================================================
-    // START NEW ENCOUNTER HAND
-    // ==================================================
-
     public void StartNewEncounterHand()
     {
-        Debug.Log("[CardManager] Starting new encounter hand.");
-
         RebuildSquadHand();
     }
-
-    // ==================================================
-    // RESTORE HAND AFTER LOADING
-    // ==================================================
 
     public void RestoreHandAfterLoad()
     {
-        Debug.Log("[CardManager] Restoring hand after loading.");
-
         RebuildSquadHand();
     }
-
-    // ==================================================
-    // REBUILD HAND
-    // ==================================================
 
     private void RebuildSquadHand()
     {
@@ -215,10 +112,6 @@ public class CardManager : MonoBehaviour
 
         if (GameSession.Instance == null)
         {
-            Debug.LogError(
-                "[CardManager] GameSession.Instance is missing!",
-                this
-            );
             return;
         }
 
@@ -227,15 +120,7 @@ public class CardManager : MonoBehaviour
         ArrangeHand();
 
         PlayHandRipple();
-
-        Debug.Log(
-            "[CardManager] Hand rebuild complete. Cards: " + hand.Count
-        );
     }
-
-    // ==================================================
-    // CLEAR HAND
-    // ==================================================
 
     private void ClearHand()
     {
@@ -250,10 +135,6 @@ public class CardManager : MonoBehaviour
         hand.Clear();
     }
 
-    // ==================================================
-    // CREATE SQUAD HAND
-    // ==================================================
-
     private void CreateSquadHand()
     {
         if (GameSession.Instance == null)
@@ -264,20 +145,12 @@ public class CardManager : MonoBehaviour
 
         if (selectedSquad == null)
         {
-            Debug.LogError(
-                "[CardManager] No squad selected in GameSession!",
-                this
-            );
             return;
         }
 
         if (selectedSquad.squadMembers == null ||
             selectedSquad.squadMembers.Length == 0)
         {
-            Debug.LogError(
-                "[CardManager] Selected squad has no members!",
-                this
-            );
             return;
         }
 
@@ -285,52 +158,31 @@ public class CardManager : MonoBehaviour
         {
             if (character == null)
             {
-                Debug.LogWarning(
-                    "[CardManager] Squad contains a null character."
-                );
                 continue;
             }
 
             CreateCard(character);
         }
-
-        Debug.Log(
-            "[CardManager] Squad hand created. Total cards: " + hand.Count
-        );
     }
-
-    // ==================================================
-    // CREATE CARD
-    // ==================================================
 
     public void CreateCard(CharacterSO character)
     {
         if (character == null)
         {
-            Debug.LogWarning("[CardManager] Cannot create null character.");
             return;
         }
 
         // Remove destroyed cards before checking the hand limit.
         hand.RemoveAll(card => card == null);
 
-        // HAND LIMIT CHECK
+        // Hand limit check
         if (hand.Count >= Mathf.Max(0, maxHandSize))
         {
-            Debug.LogWarning(
-                "[CardManager] Hand is full. Cannot add another card. " +
-                "Limit: " + maxHandSize,
-                this
-            );
             return;
         }
 
         if (cardPrefab == null || handArea == null)
         {
-            Debug.LogError(
-                "[CardManager] Card prefab or hand area is missing!",
-                this
-            );
             return;
         }
 
@@ -346,9 +198,6 @@ public class CardManager : MonoBehaviour
 
         if (rect == null)
         {
-            Debug.LogError(
-                "[CardManager] Card prefab has no RectTransform."
-            );
             Destroy(cardObject);
             return;
         }
@@ -357,10 +206,6 @@ public class CardManager : MonoBehaviour
 
         if (!cardObject.TryGetComponent<CardUI>(out CardUI card))
         {
-            Debug.LogError(
-                "[CardManager] Card prefab is missing CardUI.",
-                cardObject
-            );
             Destroy(cardObject);
             return;
         }
@@ -370,12 +215,7 @@ public class CardManager : MonoBehaviour
         hand.Add(card);
 
         ArrangeHand();
-
     }
-
-    // ==================================================
-    // REMOVE CARD
-    // ==================================================
 
     public void RemoveCard(CardUI card)
     {
@@ -388,21 +228,14 @@ public class CardManager : MonoBehaviour
 
         ArrangeHand();
 
-        Debug.Log("[CardManager] Card removed: " + card.name);
-
         if (hand.Count > 0)
             PlayHandRipple();
     }
-
-    // ==================================================
-    // RETURN CARD TO HAND
-    // ==================================================
 
     public void ReturnCardToHand(CardUI card)
     {
         if (card == null)
         {
-            Debug.LogWarning("[CardManager] Cannot return null card.");
             return;
         }
 
@@ -412,11 +245,6 @@ public class CardManager : MonoBehaviour
         if (!hand.Contains(card) &&
             hand.Count >= Mathf.Max(0, maxHandSize))
         {
-            Debug.LogWarning(
-                "[CardManager] Cannot return card because the hand is full. " +
-                "Limit: " + maxHandSize,
-                this
-            );
             return;
         }
 
@@ -431,14 +259,8 @@ public class CardManager : MonoBehaviour
 
         ArrangeHand();
 
-        Debug.Log("[CardManager] Card returned to hand: " + card.name);
-
         PlayHandRipple();
     }
-
-    // ==================================================
-    // ARRANGE HAND
-    // ==================================================
 
     public void ArrangeHand()
     {
@@ -471,10 +293,6 @@ public class CardManager : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // CARD DRAG STARTED
-    // ==================================================
-
     public void OnCardDragStarted()
     {
         cardBeingDragged = true;
@@ -482,14 +300,9 @@ public class CardManager : MonoBehaviour
         StopHandRipple();
     }
 
-    // ==================================================
-    // CARD DRAG ENDED
-    // ==================================================
-
     public void OnCardDragEnded(bool returnedToHand)
     {
         cardBeingDragged = false;
-
 
         if (returnedToHand && hand.Count > 0)
         {
@@ -497,10 +310,6 @@ public class CardManager : MonoBehaviour
             PlayHandRipple();
         }
     }
-
-    // ==================================================
-    // PLAY HAND RIPPLE
-    // ==================================================
 
     public void PlayHandRipple()
     {
@@ -518,10 +327,6 @@ public class CardManager : MonoBehaviour
 
         rippleCoroutine = StartCoroutine(HandRippleRoutine());
     }
-
-    // ==================================================
-    // STOP HAND RIPPLE
-    // ==================================================
 
     public void StopHandRipple()
     {
@@ -542,10 +347,6 @@ public class CardManager : MonoBehaviour
                 rect.anchoredPosition = card.GetHandPosition();
         }
     }
-
-    // ==================================================
-    // CONTINUOUS HAND RIPPLE
-    // ==================================================
 
     private IEnumerator HandRippleRoutine()
     {
@@ -623,10 +424,6 @@ public class CardManager : MonoBehaviour
         rippleCoroutine = null;
     }
 
-    // ==================================================
-    // INDEPENDENT CARD RIPPLE ANIMATION
-    // ==================================================
-
     private IEnumerator AnimateCardRipple(
         RectTransform rect,
         Vector2 original,
@@ -683,10 +480,6 @@ public class CardManager : MonoBehaviour
         if (rect != null && !cardBeingDragged)
             rect.anchoredPosition = original;
     }
-
-    // ==================================================
-    // GETTERS
-    // ==================================================
 
     public GridManager GetGridManager()
     {

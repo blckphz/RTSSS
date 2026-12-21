@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -11,7 +10,6 @@ public enum GridShapeType
     Pyramid,
     Donut
 }
-
 
 public static class GridShapeEvaluator
 {
@@ -115,22 +113,12 @@ public static class GridShapeEvaluator
     }
 }
 
-
-
 public class GridManager : MonoBehaviour
 {
-    // =========================================================
-    // GRID REFERENCES
-    // =========================================================
-
     [Header("Grid References")]
     [SerializeField] private Grid grid;
     [SerializeField] private GameObject floorTilePrefab;
     [SerializeField] private Transform floorParent;
-
-    // =========================================================
-    // GRID CONFIGURATION
-    // =========================================================
 
     [Header("Grid Configuration")]
     [SerializeField, Min(1)] private int width = 11;
@@ -140,40 +128,16 @@ public class GridManager : MonoBehaviour
     private int minRadius = 2;
     private int maxRadius = 5;
 
-    // =========================================================
-    // GRID CENTERING
-    // =========================================================
-
     [Header("Grid Centering")]
     [SerializeField] private bool centerGridAtWorldOrigin = true;
 
-    // =========================================================
-    // HIGHLIGHT MANAGER
-    // =========================================================
-
     [Header("Highlight Manager")]
     [SerializeField] private GridHighlightManager highlightManager;
-
-    // =========================================================
-    // TIDE PUSH JUICE
-    // =========================================================
 
     [Header("Tide Push Juice")]
     [Tooltip("Hop and splash for units the tide pushes off a flooded tile.")]
     [SerializeField] private TidePushEffect.Settings tidePushEffect =
         new TidePushEffect.Settings();
-
-    // =========================================================
-    // GIZMOS
-    // =========================================================
-
-    [Header("Gizmos")]
-    [SerializeField] private bool showGridGizmos = true;
-    [SerializeField] private bool showCenterGizmo = true;
-
-    // =========================================================
-    // GRID DATA
-    // =========================================================
 
     private GameObject[,] occupiedCells;
     private GameObject[,] floorTiles;
@@ -182,62 +146,30 @@ public class GridManager : MonoBehaviour
 
     private bool initialized;
 
-    // =========================================================
-    // MOVEMENT
-    // =========================================================
-
     private readonly HashSet<GameObject> movingUnits =
         new HashSet<GameObject>();
-
-    // =========================================================
-    // FOOTPRINT CACHE
-    // =========================================================
 
     private readonly Dictionary<GameObject, int> footprintSizeCache =
         new Dictionary<GameObject, int>();
 
     private int maxCachedFootprintSize = 1;
 
-    // =========================================================
-    // WALKABLE OBSTACLES
-    // =========================================================
-
     private readonly HashSet<Vector2Int> walkableObstacleCells =
         new HashSet<Vector2Int>();
-
-    // =========================================================
-    // HEALTH MANAGERS
-    // =========================================================
 
     private readonly HashSet<HealthManager> healthManagedObjects =
         new HashSet<HealthManager>();
 
-    // =========================================================
-    // ORIGINAL GRID POSITION
-    // =========================================================
-
     private Vector3 originalGridLocalPosition;
     private bool originalGridPositionCached;
 
-    // =========================================================
-    // EVENTS
-    // =========================================================
-
     public event Action OnGridChanged;
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
         Initialize();
         RegisterExistingHealthManagers();
     }
-
-    // =========================================================
-    // INITIALIZE
-    // =========================================================
 
     private void Initialize()
     {
@@ -273,10 +205,6 @@ public class GridManager : MonoBehaviour
         initialized = true;
     }
 
-    // =========================================================
-    // HEALTH MANAGER REGISTRATION
-    // =========================================================
-
     public void RegisterHealthManager(HealthManager healthManager)
     {
         if (healthManager == null)
@@ -306,10 +234,6 @@ public class GridManager : MonoBehaviour
                 RegisterHealthManager(managers[i]);
         }
     }
-
-    // =========================================================
-    // HEALTH MANAGER OBSTACLE CHECK
-    // =========================================================
 
     public bool HasHealthManagerObstacle(
         Vector2Int position,
@@ -366,10 +290,6 @@ public class GridManager : MonoBehaviour
         return false;
     }
 
-    // =========================================================
-    // GRID DIMENSIONS
-    // =========================================================
-
     public void SetGridDimensions(
         int newWidth,
         int newHeight,
@@ -400,10 +320,6 @@ public class GridManager : MonoBehaviour
             destroyInvalidUnits
         );
     }
-
-    // =========================================================
-    // SET GRID SHAPE
-    // =========================================================
 
     public void SetGridShape(
         GridShapeType newShape,
@@ -471,10 +387,6 @@ public class GridManager : MonoBehaviour
         NotifyGridChanged();
     }
 
-    // =========================================================
-    // WALKABLE OBSTACLE REGISTRATION
-    // =========================================================
-
     public bool RegisterWalkableObstacle(
         Vector2Int position,
         GameObject ignoreObject = null)
@@ -506,10 +418,6 @@ public class GridManager : MonoBehaviour
         return walkableObstacleCells.Contains(position);
     }
 
-    // =========================================================
-    // REMOVE INVALID WALKABLE OBSTACLE CELLS
-    // =========================================================
-
     private void RemoveInvalidWalkableObstacleCells()
     {
         if (walkableObstacleCells.Count == 0)
@@ -529,10 +437,6 @@ public class GridManager : MonoBehaviour
             walkableObstacleCells.Remove(invalidCells[i]);
         }
     }
-
-    // =========================================================
-    // RESTORE PREVIOUS OCCUPANTS
-    // =========================================================
 
     private void RestorePreviousOccupants(
         GameObject[,] previousOccupants,
@@ -624,14 +528,10 @@ public class GridManager : MonoBehaviour
         );
     }
 
-    // =========================================================
-    // PUSH UNITS OFF REMOVED TILES
-    //
     // Used when the tide shrinks the board: units (anything with an
     // AttackUnit) on a tile that is gone are pushed to the closest
     // free tile instead of being destroyed. Other objects, such as
     // obstacles, are still removed as before.
-    // =========================================================
 
     private void RemoveOrDisplaceUnit(
         GameObject unit,
@@ -706,12 +606,6 @@ public class GridManager : MonoBehaviour
                 continue;
             }
 
-            // The board is full: nowhere to go.
-            Debug.LogWarning(
-                $"[GridManager] No free tile to push {unit.name} to.",
-                unit
-            );
-
             if (destroyInvalidUnits)
                 Destroy(unit);
             else
@@ -773,10 +667,6 @@ public class GridManager : MonoBehaviour
         return false;
     }
 
-    // =========================================================
-    // ARRAY VALIDATION
-    // =========================================================
-
     private bool IsArrayPositionValid(
         Vector2Int position,
         GameObject[,] array)
@@ -787,10 +677,6 @@ public class GridManager : MonoBehaviour
                position.y >= 0 &&
                position.y < array.GetLength(1);
     }
-
-    // =========================================================
-    // CLEAR FLOOR TILES
-    // =========================================================
 
     private void ClearFloorTiles()
     {
@@ -813,10 +699,6 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    // =========================================================
-    // CLEAR GRID HIGHLIGHTS
-    // =========================================================
-
     private void ClearGridHighlights()
     {
         if (highlightManager == null && gridTransform != null)
@@ -835,10 +717,6 @@ public class GridManager : MonoBehaviour
             highlightBrain.ClearAllHighlights();
     }
 
-    // =========================================================
-    // NOTIFY GRID CHANGED
-    // =========================================================
-
     private void NotifyGridChanged()
     {
         OnGridChanged?.Invoke();
@@ -849,10 +727,6 @@ public class GridManager : MonoBehaviour
         if (highlightBrain != null)
             highlightBrain.ResetForNewEncounter();
     }
-
-    // =========================================================
-    // CENTER GRID
-    // =========================================================
 
     private void CenterGrid()
     {
@@ -878,10 +752,6 @@ public class GridManager : MonoBehaviour
             originalGridLocalPosition - localOffset;
     }
 
-    // =========================================================
-    // GRID BOUNDS
-    // =========================================================
-
     public int GetMinX()
     {
         return -(width / 2);
@@ -901,10 +771,6 @@ public class GridManager : MonoBehaviour
     {
         return GetMinY() + height - 1;
     }
-
-    // =========================================================
-    // COORDINATE CONVERSION
-    // =========================================================
 
     private Vector2Int LogicalToArrayPosition(Vector2Int logicalPos)
     {
@@ -938,10 +804,6 @@ public class GridManager : MonoBehaviour
             unityCell.y - height / 2
         );
     }
-
-    // =========================================================
-    // BOARD ROTATION
-    // =========================================================
 
     private bool IsGridControlledByBoard()
     {
@@ -1002,10 +864,6 @@ public class GridManager : MonoBehaviour
                rotationQuaternion * (gridWorldPosition - center);
     }
 
-    // =========================================================
-    // WORLD TO GRID
-    // =========================================================
-
     public Vector2Int WorldToGridPosition(Vector3 worldPosition)
     {
         if (grid == null)
@@ -1020,10 +878,6 @@ public class GridManager : MonoBehaviour
         return UnityCellToLogical(unityCell);
     }
 
-    // =========================================================
-    // GRID TO WORLD
-    // =========================================================
-
     public Vector3 GridToWorldPosition(Vector2Int gridPosition)
     {
         if (grid == null)
@@ -1037,10 +891,6 @@ public class GridManager : MonoBehaviour
 
         return ConvertGridToWorldSpace(unrotatedWorld);
     }
-
-    // =========================================================
-    // INSIDE GRID
-    // =========================================================
 
     public bool IsInsideGrid(Vector2Int position)
     {
@@ -1064,10 +914,6 @@ public class GridManager : MonoBehaviour
             maxRadius
         );
     }
-
-    // =========================================================
-    // CREATE FLOOR
-    // =========================================================
 
     private void CreateFloor()
     {
@@ -1116,10 +962,6 @@ public class GridManager : MonoBehaviour
         }
     }
 
-    // =========================================================
-    // FOOTPRINT SIZE
-    // =========================================================
-
     public int GetUnitFootprintSize(GameObject unit)
     {
         if (unit == null)
@@ -1154,10 +996,6 @@ public class GridManager : MonoBehaviour
         return size;
     }
 
-    // =========================================================
-    // FOOTPRINT OFFSET
-    // =========================================================
-
     private Vector2Int GetFootprintMinOffset(int size)
     {
         return new Vector2Int(
@@ -1165,10 +1003,6 @@ public class GridManager : MonoBehaviour
             -(size / 2)
         );
     }
-
-    // =========================================================
-    // CELL IN UNIT FOOTPRINT
-    // =========================================================
 
     public bool IsCellInUnitFootprint(
         GameObject unit,
@@ -1185,10 +1019,6 @@ public class GridManager : MonoBehaviour
                cell.y >= anchor.y + minOffset.y &&
                cell.y < anchor.y + minOffset.y + size;
     }
-
-    // =========================================================
-    // FOOTPRINT INSIDE GRID
-    // =========================================================
 
     public bool IsFootprintInsideGrid(
         GameObject unit,
@@ -1213,10 +1043,6 @@ public class GridManager : MonoBehaviour
 
         return true;
     }
-
-    // =========================================================
-    // FIND FOOTPRINT OCCUPANT
-    // =========================================================
 
     private GameObject FindFootprintOccupant(
         Vector2Int position,
@@ -1307,10 +1133,6 @@ public class GridManager : MonoBehaviour
         return null;
     }
 
-    // =========================================================
-    // OCCUPANT VALIDATION
-    // =========================================================
-
     private bool IsOccupantValid(
         GameObject occupant,
         Vector2Int position)
@@ -1336,10 +1158,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    // =========================================================
-    // REMOVE UNIT REFERENCES
-    // =========================================================
-
     private void RemoveUnitReferences(GameObject unit)
     {
         if (unit == null || occupiedCells == null)
@@ -1357,10 +1175,6 @@ public class GridManager : MonoBehaviour
             }
         }
     }
-
-    // =========================================================
-    // IS CELL OCCUPIED
-    // =========================================================
 
     public bool IsCellOccupied(Vector2Int position)
     {
@@ -1387,10 +1201,6 @@ public class GridManager : MonoBehaviour
 
         return IsOccupantValid(occupant, position);
     }
-
-    // =========================================================
-    // GET UNIT AT
-    // =========================================================
 
     public GameObject GetUnitAt(Vector2Int position)
     {
@@ -1432,10 +1242,6 @@ public class GridManager : MonoBehaviour
         return null;
     }
 
-    // =========================================================
-    // GET UNIT GRID POSITION
-    // =========================================================
-
     public Vector2Int GetUnitGridPosition(GameObject unit)
     {
         if (unit == null)
@@ -1463,10 +1269,6 @@ public class GridManager : MonoBehaviour
 
         return WorldToGridPosition(unit.transform.position);
     }
-
-    // =========================================================
-    // CAN MOVE TO CELL
-    // =========================================================
 
     public bool CanMoveToCell(
         GameObject unit,
@@ -1503,10 +1305,6 @@ public class GridManager : MonoBehaviour
 
         return true;
     }
-
-    // =========================================================
-    // PLACE UNIT
-    // =========================================================
 
     public bool PlaceUnit(
         GameObject unit,
@@ -1579,10 +1377,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    // =========================================================
-    // SYNCHRONIZE UNIT POSITION
-    // =========================================================
-
     private void SynchronizeUnitPosition(
         GameObject unit,
         Vector2Int position)
@@ -1599,10 +1393,6 @@ public class GridManager : MonoBehaviour
             unit.transform.position =
                 GridToWorldPosition(position);
     }
-
-    // =========================================================
-    // ENSURE UNIT REGISTERED
-    // =========================================================
 
     private bool EnsureUnitRegistered(
         GameObject unit,
@@ -1642,10 +1432,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    // =========================================================
-    // REMOVE UNIT BY POSITION
-    // =========================================================
-
     public void RemoveUnit(Vector2Int position)
     {
         if (occupiedCells == null ||
@@ -1663,10 +1449,6 @@ public class GridManager : MonoBehaviour
         occupiedCells[array.x, array.y] = null;
     }
 
-    // =========================================================
-    // REMOVE UNIT BY GAMEOBJECT
-    // =========================================================
-
     public void RemoveUnit(GameObject unit)
     {
         if (unit == null)
@@ -1678,10 +1460,6 @@ public class GridManager : MonoBehaviour
 
         RemoveUnitReferences(unit);
     }
-
-    // =========================================================
-    // CLEANUP DEAD UNITS
-    // =========================================================
 
     public void CleanupDeadUnits()
     {
@@ -1710,10 +1488,6 @@ public class GridManager : MonoBehaviour
             }
         }
     }
-
-    // =========================================================
-    // START MOVE UNIT
-    // =========================================================
 
     public bool StartMoveUnit(
         GameObject unit,
@@ -1784,10 +1558,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    // =========================================================
-    // FINISH MOVE UNIT
-    // =========================================================
-
     public void FinishMoveUnit(
         GameObject unit,
         Vector2Int position)
@@ -1829,18 +1599,10 @@ public class GridManager : MonoBehaviour
         movingUnits.Remove(unit);
     }
 
-    // =========================================================
-    // IS UNIT MOVING
-    // =========================================================
-
     public bool IsUnitMoving(GameObject unit)
     {
         return unit != null && movingUnits.Contains(unit);
     }
-
-    // =========================================================
-    // MOVE UNIT
-    // =========================================================
 
     public bool MoveUnit(
         GameObject unit,
@@ -1860,14 +1622,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    // =========================================================
-    // GET RANDOM FREE CELL
-    // =========================================================
-
-    // =========================================================
-    // GET RANDOM FREE CELL
-    // =========================================================
-
     public bool TryGetRandomFreeCell(
         out Vector2Int position)
     {
@@ -1876,10 +1630,6 @@ public class GridManager : MonoBehaviour
             0f
         );
     }
-
-    // =========================================================
-    // CENTRE / EDGE WEIGHTED FREE CELL
-    // =========================================================
 
     public bool TryGetCentreWeightedFreeCell(
         out Vector2Int position,
@@ -2043,7 +1793,6 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-
     private static Vector2Int PickCentreWeightedCell(
         List<Vector2Int> cells,
         Vector2 centre,
@@ -2087,10 +1836,6 @@ public class GridManager : MonoBehaviour
         return cells[cells.Count - 1];
     }
 
-    // =========================================================
-    // GET FLOOR TILE
-    // =========================================================
-
     public GameObject GetFloorTile(Vector2Int position)
     {
         if (floorTiles == null ||
@@ -2108,10 +1853,6 @@ public class GridManager : MonoBehaviour
         return floorTiles[array.x, array.y];
     }
 
-    // =========================================================
-    // GET DISTANCE
-    // =========================================================
-
     public int GetDistance(
         Vector2Int a,
         Vector2Int b)
@@ -2120,144 +1861,45 @@ public class GridManager : MonoBehaviour
                Mathf.Abs(a.y - b.y);
     }
 
-    // =========================================================
-    // GET WIDTH
-    // =========================================================
-
     public int GetWidth()
     {
         return width;
     }
-
-    // =========================================================
-    // GET HEIGHT
-    // =========================================================
 
     public int GetHeight()
     {
         return height;
     }
 
-    // =========================================================
-    // GET SHAPE
-    // =========================================================
-
     public GridShapeType GetShape()
     {
         return gridShape;
     }
-
-    // =========================================================
-    // GET GRID
-    // =========================================================
 
     public Grid GetGrid()
     {
         return grid;
     }
 
-    // =========================================================
-    // GET HIGHLIGHT MANAGER
-    // =========================================================
-
     public GridHighlightManager GetHighlightManager()
     {
         return highlightManager;
     }
-
-    // =========================================================
-    // GET MIN RADIUS
-    // =========================================================
 
     public int GetMinRadius()
     {
         return minRadius;
     }
 
-    // =========================================================
-    // GET MAX RADIUS
-    // =========================================================
-
     public int GetMaxRadius()
     {
         return maxRadius;
     }
 
-    // =========================================================
-    // IS INITIALIZED
-    // =========================================================
-
     public bool IsInitialized()
     {
         return initialized;
     }
-
-    // =========================================================
-    // GIZMOS
-    // =========================================================
-
-    private void OnDrawGizmos()
-    {
-        if (!showGridGizmos)
-            return;
-
-        if (grid == null)
-            grid = GetComponent<Grid>();
-
-        if (grid == null)
-            return;
-
-        Gizmos.color = Color.gray;
-
-        int minX = GetMinX();
-        int maxX = GetMaxX();
-
-        int minY = GetMinY();
-        int maxY = GetMaxY();
-
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                if (!IsInsideGrid(new Vector2Int(x, y)))
-                    continue;
-
-                Vector3 bl = GetLogicalGridCorner(x, y);
-                Vector3 br = GetLogicalGridCorner(x + 1, y);
-                Vector3 tr = GetLogicalGridCorner(x + 1, y + 1);
-                Vector3 tl = GetLogicalGridCorner(x, y + 1);
-
-                Gizmos.DrawLine(bl, br);
-                Gizmos.DrawLine(br, tr);
-                Gizmos.DrawLine(tr, tl);
-                Gizmos.DrawLine(tl, bl);
-            }
-        }
-
-        if (showCenterGizmo)
-        {
-            Gizmos.color = Color.yellow;
-
-            Vector3 center =
-                GridToWorldPosition(Vector2Int.zero);
-
-            Gizmos.DrawSphere(center, 0.15f);
-
-            Gizmos.DrawLine(
-                center + Vector3.left * 0.5f,
-                center + Vector3.right * 0.5f
-            );
-
-            Gizmos.DrawLine(
-                center + Vector3.down * 0.5f,
-                center + Vector3.up * 0.5f
-            );
-        }
-    }
-
-    // =========================================================
-    // GET LOGICAL GRID CORNER
-    // =========================================================
 
     private Vector3 GetLogicalGridCorner(int x, int y)
     {

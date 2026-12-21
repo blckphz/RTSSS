@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -10,9 +9,6 @@ public class EscManager : MonoBehaviour
 {
     [Header("Pause UI")]
     [SerializeField] private GameObject pauseMenu;
-
-    [Header("Transition")]
-    private TransitionManager transitionManager;
 
     [Header("Input")]
     [SerializeField] private InputActionReference pauseAction;
@@ -78,9 +74,6 @@ public class EscManager : MonoBehaviour
         isPaused = false;
         isFastSpeed = false;
         isReturningToMainMenu = false;
-
-        transitionManager =
-            FindFirstObjectByType<TransitionManager>();
 
         if (canvasJuiceManager == null)
         {
@@ -348,18 +341,9 @@ public class EscManager : MonoBehaviour
             chromaticAberration.intensity.value = 0f;
         }
 
-        Time.timeScale = 1f;
-
-        if (transitionManager == null)
-        {
-            transitionManager =
-                FindFirstObjectByType<TransitionManager>();
-        }
-
-        if (transitionManager != null)
-        {
-            transitionManager.PlayBackTransition();
-        }
+        // Plays the menu transition, and still loads the menu when the
+        // transition object is switched off or missing.
+        RunFlow.ReturnToMainMenu();
 
         mainMenuCoroutine = null;
     }

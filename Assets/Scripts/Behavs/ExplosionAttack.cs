@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -49,10 +48,6 @@ public class ExplosionAttack : MonoBehaviour
     [SerializeField, Min(0.01f)]
     private float screenShakeDuration = 0.2f;
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     private GameObject owner;
     private AbilitySO sourceAbility;
 
@@ -68,10 +63,6 @@ public class ExplosionAttack : MonoBehaviour
     // Reused during an explosion.
     private readonly HashSet<GameObject> damagedEnemies =
         new HashSet<GameObject>();
-
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
 
     private void Awake()
     {
@@ -152,10 +143,6 @@ public class ExplosionAttack : MonoBehaviour
         knockbackPlayerWithoutDamage = enabled;
     }
 
-    // ============================================================
-    // SHARED EXPLOSION SHAPE CALCULATIONS
-    // ============================================================
-
     public static int GetExplosionDistance(
         int x,
         int y,
@@ -230,10 +217,6 @@ public class ExplosionAttack : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // BOSS CHECK
-    // ============================================================
-
     private bool IsBoss(GameObject target)
     {
         if (target == null)
@@ -249,10 +232,6 @@ public class ExplosionAttack : MonoBehaviour
 
         return unitData != null && unitData.IsBoss();
     }
-
-    // ============================================================
-    // OWNER UNIT DATA
-    // ============================================================
 
     private UnitData GetOwnerUnitData()
     {
@@ -270,10 +249,6 @@ public class ExplosionAttack : MonoBehaviour
         return unitData;
     }
 
-    // ============================================================
-    // UPGRADE CHECK
-    // ============================================================
-
     private bool IsKnockbackUnlocked()
     {
         if (!applyKnockback || owner == null)
@@ -283,28 +258,13 @@ public class ExplosionAttack : MonoBehaviour
 
         if (unitData == null)
         {
-            Debug.LogWarning(
-                "[ExplosionAttack] Cannot check knockback upgrade: " +
-                "owner has no UnitData component.",
-                owner
-            );
-
             return false;
         }
 
         bool unlocked = unitData.HasExplosionKnockbackUpgrade();
 
-        Debug.Log(
-            $"[ExplosionAttack] Knockback upgrade unlocked: {unlocked}",
-            owner
-        );
-
         return unlocked;
     }
-
-    // ============================================================
-    // SCHEDULE EXPLOSION
-    // ============================================================
 
     private void ScheduleExplosion()
     {
@@ -319,10 +279,6 @@ public class ExplosionAttack : MonoBehaviour
             Explode();
     }
 
-    // ============================================================
-    // FIND MANAGERS
-    // ============================================================
-
     private void FindManagers()
     {
         if (gridManager == null)
@@ -330,14 +286,7 @@ public class ExplosionAttack : MonoBehaviour
 
         if (highlightManager == null)
             highlightManager = FindFirstObjectByType<GridHighlightManager>();
-
-        if (gridManager == null)
-            Debug.LogError("[ExplosionAttack] No GridManager found.", this);
     }
-
-    // ============================================================
-    // EXPLODE
-    // ============================================================
 
     public void Explode()
     {
@@ -422,10 +371,6 @@ public class ExplosionAttack : MonoBehaviour
             Destroy(gameObject, destroyDelay);
     }
 
-    // ============================================================
-    // PLAYER KNOCKBACK
-    // ============================================================
-
     private void KnockbackPlayer(Vector2Int explosionCenter)
     {
         HealthManager[] healthManagers =
@@ -495,10 +440,6 @@ public class ExplosionAttack : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // DAMAGE FALLOFF
-    // ============================================================
-
     private int CalculateDamageAtDistance(int distance)
     {
         if (radius <= 0)
@@ -514,10 +455,6 @@ public class ExplosionAttack : MonoBehaviour
             damage * Mathf.Clamp01(multiplier)
         );
     }
-
-    // ============================================================
-    // DYNAMIC KNOCKBACK DISTANCE
-    // ============================================================
 
     private int CalculateKnockbackDistance(
         int distanceFromCenter,
@@ -541,10 +478,6 @@ public class ExplosionAttack : MonoBehaviour
 
         return Mathf.Max(1, knockbackDistance);
     }
-
-    // ============================================================
-    // ATTACK TILE
-    // ============================================================
 
     private void AttackTile(
         Vector2Int position,
@@ -633,10 +566,6 @@ public class ExplosionAttack : MonoBehaviour
             }
         }
 
-        // ========================================================
-        // DAMAGE AND CRITICAL-HIT CALCULATION
-        // ========================================================
-
         if (targetHealth == null || tileDamage <= 0)
             return;
 
@@ -664,8 +593,6 @@ public class ExplosionAttack : MonoBehaviour
             ? sourceAbility.GetAttackType()
             : (AbilitySO.AttackType?)null;
 
- 
-
         // Pass all four arguments to HealthManager.
         targetHealth.TakeDamage(
             finalDamage,
@@ -673,19 +600,6 @@ public class ExplosionAttack : MonoBehaviour
             attackType,
             owner
         );
-
-        if (isCritical)
-        {
-            Debug.Log(
-                $"[ExplosionAttack] CRITICAL HIT on {target.name}! " +
-                $"Damage: {finalDamage}",
-                target
-            );
-        }
-
-        // ========================================================
-        // BOMB STUN UPGRADE
-        // ========================================================
 
         if (!isPlayer)
         {
@@ -707,13 +621,6 @@ public class ExplosionAttack : MonoBehaviour
                 int stunDuration =
                     ownerData.GetBombStunDuration();
 
-                Debug.Log(
-                    $"[ExplosionAttack] Bomb stun chance: " +
-                    $"{stunChance * 100f}% " +
-                    $"(Base: {baseStunChance * 100f}% + " +
-                    $"Ring: {ringStunBonus * 100f}%)"
-                );
-
                 if (Random.value < stunChance)
                 {
                     StatusEffectManager.ApplyStun(
@@ -722,19 +629,10 @@ public class ExplosionAttack : MonoBehaviour
                     );
 
                     RunStats.Add(RunStats.BombStuns);
-
-                    Debug.Log(
-                        $"[ExplosionAttack] {target.name} " +
-                        "was stunned by the bomb!"
-                    );
                 }
             }
         }
     }
-
-    // ============================================================
-    // VISUALS
-    // ============================================================
 
     private void PlayExplosionFlash()
     {
@@ -748,29 +646,17 @@ public class ExplosionAttack : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // ANIMATION EVENT
-    // ============================================================
-
     public void AnimationEvent_DisableExplosion()
     {
         if (destroyAfterExplosion)
             Destroy(gameObject, destroyDelay);
     }
 
-    // ============================================================
-    // DESTROY
-    // ============================================================
-
     private void DestroyExplosion()
     {
         if (destroyAfterExplosion)
             Destroy(gameObject, destroyDelay);
     }
-
-    // ============================================================
-    // PLAYER KNOCKBACK PREVIEW
-    // ============================================================
 
     public bool TryGetPlayerKnockbackLandingTile(
         GameObject explosionOwner,
@@ -899,10 +785,6 @@ public class ExplosionAttack : MonoBehaviour
             )
         );
     }
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public int GetRadius() => radius;
 

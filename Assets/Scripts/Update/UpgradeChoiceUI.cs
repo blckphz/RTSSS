@@ -1,10 +1,10 @@
-﻿
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class UpgradeChoiceUI : MonoBehaviour
@@ -25,7 +25,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     [Header("Dynamic Description Position")]
     [SerializeField] private float descriptionExtraSpacing = 5f;
-    [SerializeField] private bool enableNameDebugLogs = true;
 
     [Header("Rarity Colors")]
     [SerializeField] private Color normalColor = new Color(0.85f, 0.85f, 0.85f);
@@ -111,15 +110,14 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private int remainingRerolls;
     private int currentlyHoveredCard = -1;
+    private readonly Vector3[] hoverAnchors = new Vector3[CHOICE_COUNT];
+    private readonly Vector3[] restingPositions = new Vector3[CHOICE_COUNT];
+    private readonly List<RaycastResult> pointerHits = new List<RaycastResult>(16);
 
     private readonly List<UpgradeSO> excludedUpgrades = new List<UpgradeSO>();
 
     private UpgradeSO.Rarity currentRarity;
     private bool currentRingsOnly;
-
-    // =====================================================
-    // UNITY
-    // =====================================================
 
     private void Awake()
     {
@@ -170,11 +168,19 @@ public class UpgradeChoiceUI : MonoBehaviour
             Vector3 desiredScale =
                 originalScales[i] * targetScale;
 
-            upgradeCardParents[i].localScale = Vector3.Lerp(
-                upgradeCardParents[i].localScale,
-                desiredScale,
-                scaleBlend
-            );
+            Transform card = upgradeCardParents[i];
+            if (card.localScale != desiredScale)
+            {
+                Vector3 scale = Vector3.Lerp(card.localScale, desiredScale, scaleBlend);
+                if ((scale - desiredScale).sqrMagnitude < 0.000001f)
+                    scale = desiredScale;
+
+                // The prefab's visible card is offset from its root. Grow from
+                // the bottom of the artwork so it stays under the pointer.
+                card.localScale = scale;
+                card.localPosition = restingPositions[i] + card.localRotation *
+                    Vector3.Scale(hoverAnchors[i], originalScales[i] - scale);
+            }
 
             float brightness = isHovering[i]
                 ? hoverBrightness
@@ -183,10 +189,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             UpdateCardBrightness(i, brightnessBlend, brightness);
         }
     }
-
-    // =====================================================
-    // BRIGHTNESS
-    // =====================================================
 
     private void UpdateCardBrightness(
         int index,
@@ -239,29 +241,22 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // PREFAB VALIDATION
-    // =====================================================
-
     private bool ValidatePrefabReferences()
     {
         bool valid = true;
 
         if (upgradeCanvas == null)
         {
-            Debug.LogError("[UpgradeChoiceUI] Upgrade Canvas is missing!");
             valid = false;
         }
 
         if (cardContainer == null)
         {
-            Debug.LogError("[UpgradeChoiceUI] Card Container is missing!");
             valid = false;
         }
 
         if (upgradeCardPrefab == null)
         {
-            Debug.LogError("[UpgradeChoiceUI] Upgrade Card Prefab is missing!");
             valid = false;
         }
 
@@ -273,10 +268,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         return valid;
     }
-
-    // =====================================================
-    // CREATE CARDS
-    // =====================================================
 
     private void CreateUpgradeCards()
     {
@@ -290,9 +281,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             if (card == null)
             {
-                Debug.LogError(
-                    $"[UpgradeChoiceUI] Failed to instantiate card {i + 1}."
-                );
                 continue;
             }
 
@@ -307,14 +295,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgradeRarities[i] = card.RarityText;
             backgrounds[i] = card.BackgroundImage;
         }
-
-        Debug.Log("[UpgradeChoiceUI] Created 3 upgrade card instances.");
     }
-
-    // =====================================================
-    // VALIDATE CREATED CARDS
-    // =====================================================
-
 
     private bool ValidateCreatedCards()
     {
@@ -350,30 +331,12 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             if (missingReferences.Count > 0)
             {
-                Debug.LogError(
-                    $"[UpgradeChoiceUI] CARD {i + 1} INVALID!\n" +
-                    $"Missing references: {string.Join(", ", missingReferences)}",
-                    this
-                );
-
                 allValid = false;
-            }
-            else
-            {
-                Debug.Log(
-                    $"[UpgradeChoiceUI] Card {i + 1} references validated.",
-                    cardInstances[i]
-                );
             }
         }
 
         return allValid;
     }
-
-
-    // =====================================================
-    // CARD CANVAS SORTING
-    // =====================================================
 
     private void SetupCardCanvases()
     {
@@ -427,10 +390,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // INITIALIZE CARDS
-    // =====================================================
-
     private void InitializeCards()
     {
         SetupCardCanvases();
@@ -444,9 +403,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             if (cardRect == null)
             {
-                Debug.LogError(
-                    $"[UpgradeChoiceUI] Card {i + 1} needs a RectTransform."
-                );
                 continue;
             }
 
@@ -491,14 +447,11 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // HOVER
-    // =====================================================
-
     public void OnCardHoverEnter(int index)
     {
         if (!selectionInProgress ||
             !entranceAnimationFinished ||
+            EscManager.isPaused ||
             index < 0 ||
             index >= CHOICE_COUNT ||
             currentChoices[index] == null)
@@ -551,10 +504,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         RestoreCardSorting();
     }
 
-    // =====================================================
-    // STARTING UPGRADE
-    // =====================================================
-
     public void ShowStartingUpgradeChoice(Action onSelected = null)
     {
         ShowStartingArtifactChoice(onSelected);
@@ -567,10 +516,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             ShowStartingRingChoice(onSelected);
         });
     }
-
-    // =====================================================
-    // STARTING RING
-    // =====================================================
 
     public void ShowStartingRingChoice(Action onSelected = null)
     {
@@ -587,10 +532,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             true
         );
     }
-
-    // =====================================================
-    // BOSS ARTIFACT REWARD
-    // =====================================================
 
     public void ShowArtifactChoices(Action onSelected = null)
     {
@@ -613,10 +554,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         );
     }
 
-    // =====================================================
-    // NORMAL / ELITE RING REWARD
-    // =====================================================
-
     public void ShowRingChoices(Action onSelected = null)
     {
         if (!GetUpdateManager())
@@ -633,10 +570,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         );
     }
 
-    // =====================================================
-    // UPDATE MANAGER
-    // =====================================================
-
     private bool GetUpdateManager()
     {
         if (updateManager == null)
@@ -644,16 +577,11 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (updateManager == null)
         {
-            Debug.LogError("[UpgradeChoiceUI] UpdateManager missing!");
             return false;
         }
 
         return true;
     }
-
-    // =====================================================
-    // GET AVAILABLE UPGRADES
-    // =====================================================
 
     private List<UpgradeSO> GetAvailableUpgrades(
         UpgradeSO.Rarity rarity,
@@ -669,9 +597,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (available == null)
         {
-            Debug.LogWarning(
-                "[UpgradeChoiceUI] Available upgrades list is null."
-            );
             return result;
         }
 
@@ -694,11 +619,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             result.Add(upgrade);
         }
 
-        Debug.Log(
-            $"[UpgradeChoiceUI] Found {result.Count} upgrades. " +
-            $"Rings only: {ringsOnly} | {rarity}"
-        );
-
         return result;
     }
 
@@ -706,10 +626,6 @@ public class UpgradeChoiceUI : MonoBehaviour
     {
         return GetAvailableUpgrades(currentRarity, currentRingsOnly);
     }
-
-    // =====================================================
-    // SHOW CHOICES
-    // =====================================================
 
     private void ShowChoices(
         List<UpgradeSO> availableUpgrades,
@@ -719,9 +635,6 @@ public class UpgradeChoiceUI : MonoBehaviour
     {
         if (selectionInProgress)
         {
-            Debug.LogWarning(
-                "[UpgradeChoiceUI] Selection already in progress."
-            );
             return;
         }
 
@@ -747,7 +660,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (availableUpgrades == null || availableUpgrades.Count == 0)
         {
-            Debug.LogWarning("[UpgradeChoiceUI] No available upgrades.");
             CompleteSelection();
             return;
         }
@@ -779,14 +691,9 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
         else
         {
-            Debug.LogError("[UpgradeChoiceUI] Upgrade Canvas is missing!");
             CompleteSelection();
         }
     }
-
-    // =====================================================
-    // SHUFFLE
-    // =====================================================
 
     private void ShuffleUpgrades(List<UpgradeSO> upgrades)
     {
@@ -799,10 +706,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgrades[randomIndex] = temp;
         }
     }
-
-    // =====================================================
-    // REROLL
-    // =====================================================
 
     private void RerollChoices()
     {
@@ -831,10 +734,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (availableUpgrades.Count == 0)
         {
-            Debug.LogWarning(
-                "[UpgradeChoiceUI] No new upgrades available for reroll."
-            );
-
             UpdateRerollButton();
             return;
         }
@@ -865,16 +764,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             StartCoroutine(AdjustDescriptionsAfterLayout());
 
         PlayChoiceAnimation();
-
-        Debug.Log(
-            $"[UpgradeChoiceUI] Rerolled successfully! " +
-            $"Remaining rerolls: {remainingRerolls}"
-        );
     }
-
-    // =====================================================
-    // REROLL AVAILABILITY
-    // =====================================================
 
     private bool CanReroll()
     {
@@ -904,19 +794,11 @@ public class UpgradeChoiceUI : MonoBehaviour
             rerollButtonText.text = $"REROLL ({remainingRerolls})";
     }
 
-    // =====================================================
-    // CLEAR CHOICES
-    // =====================================================
-
     private void ClearCurrentChoices()
     {
         for (int i = 0; i < CHOICE_COUNT; i++)
             currentChoices[i] = null;
     }
-
-    // =====================================================
-    // SETUP BUTTONS
-    // =====================================================
 
     private void SetupButtons()
     {
@@ -960,10 +842,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         RestoreCardSorting();
     }
 
-    // =====================================================
-    // DYNAMIC DESCRIPTION POSITION
-    // =====================================================
-
     private IEnumerator AdjustDescriptionsAfterLayout()
     {
         yield return null;
@@ -997,6 +875,11 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         descriptionRect.anchoredPosition =
             originalDescriptionPositions[index];
+
+        // The card's name now shrinks to fit its own box (auto size in
+        // the UpdateCardUI prefab), so the description keeps its place.
+        if (nameText.enableAutoSizing)
+            return;
 
         Canvas.ForceUpdateCanvases();
 
@@ -1063,12 +946,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             newPosition.y -= descriptionExtraSpacing;
 
         descriptionRect.anchoredPosition = newPosition;
-
     }
-
-    // =====================================================
-    // RARITY COLORS
-    // =====================================================
 
     private Color GetRarityColor(UpgradeSO.Rarity rarity)
     {
@@ -1087,10 +965,6 @@ public class UpgradeChoiceUI : MonoBehaviour
                 return Color.white;
         }
     }
-
-    // =====================================================
-    // CARD THROW ANIMATION
-    // =====================================================
 
     private void PlayChoiceAnimation()
     {
@@ -1137,7 +1011,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
 
         bool firstCard = true;
-        int animatedCount = 0;
 
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
@@ -1152,26 +1025,40 @@ public class UpgradeChoiceUI : MonoBehaviour
             }
 
             firstCard = false;
-            animatedCount++;
 
             cardThrowCoroutines[i] = StartCoroutine(ThrowCard(i));
         }
 
-        float totalWait =
-            Mathf.Max(0.01f, throwDuration) +
-            Mathf.Max(0f, throwStagger) * Mathf.Max(0, animatedCount - 1);
+        // Staggering already happened above. Wait for the actual landings,
+        // not another full stagger after the last throw.
+        for (int i = 0; i < CHOICE_COUNT; i++)
+        {
+            if (cardThrowCoroutines[i] != null)
+                yield return cardThrowCoroutines[i];
+        }
 
-        yield return new WaitForSecondsRealtime(totalWait);
-
-        // IMPORTANT: Explicitly restore all card scales
-        // before enabling hover interaction.
+        // Restore every card's scale and remember where it landed, so the
+        // hover can grow it from the bottom of its artwork.
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
             if (currentChoices[i] == null ||
                 upgradeCardParents[i] == null)
                 continue;
 
-            upgradeCardParents[i].localScale = originalScales[i];
+            Transform card = upgradeCardParents[i];
+            card.localScale = originalScales[i];
+            restingPositions[i] = card.localPosition;
+
+            if (backgrounds[i] != null)
+            {
+                RectTransform art = backgrounds[i].rectTransform;
+                Vector3 bottom = new Vector3(art.rect.center.x, art.rect.yMin, 0f);
+                hoverAnchors[i] = card.InverseTransformPoint(art.TransformPoint(bottom));
+            }
+            else
+            {
+                hoverAnchors[i] = Vector3.zero;
+            }
         }
 
         ResetHoverStates();
@@ -1180,6 +1067,31 @@ public class UpgradeChoiceUI : MonoBehaviour
         animationCoroutine = null;
 
         UpdateRerollButton();
+        RefreshHoverAfterLanding();
+    }
+
+    private void RefreshHoverAfterLanding()
+    {
+        // The mouse may have entered a card while it was still flying.
+        // The EventSystem will not send that again for a mouse that
+        // stays still, so check what is under it now.
+        if (EventSystem.current == null || Mouse.current == null)
+            return;
+
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            position = Mouse.current.position.ReadValue()
+        };
+
+        EventSystem.current.RaycastAll(pointer, pointerHits);
+        if (pointerHits.Count > 0)
+        {
+            var hover = pointerHits[0].gameObject.GetComponentInParent<UpgradeCardHoverHandler>();
+            if (hover != null)
+                hover.OnPointerEnter(pointer);
+        }
+
+        pointerHits.Clear();
     }
 
     private IEnumerator ThrowCard(int index)
@@ -1188,7 +1100,6 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (card == null)
         {
-            Debug.LogError("[UpgradeChoiceUI] Card must have a RectTransform.");
             yield break;
         }
 
@@ -1367,10 +1278,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // SELECT UPGRADE
-    // =====================================================
-
     private void SelectUpgrade(int index)
     {
         if (!selectionInProgress || !entranceAnimationFinished)
@@ -1398,15 +1305,10 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         ResetHoverStates();
 
-
         updateManager.ApplyUpgrade(selectedUpgrade);
 
         CompleteSelection();
     }
-
-    // =====================================================
-    // COMPLETE SELECTION
-    // =====================================================
 
     private void CompleteSelection()
     {
@@ -1444,14 +1346,8 @@ public class UpgradeChoiceUI : MonoBehaviour
         ClearCurrentChoices();
         excludedUpgrades.Clear();
 
-        Debug.Log("[UpgradeChoiceUI] Selection completed.");
-
         callback?.Invoke();
     }
-
-    // =====================================================
-    // RESET SCALES
-    // =====================================================
 
     private void ResetChoiceScales()
     {
@@ -1469,10 +1365,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgradeCardParents[i].localPosition = originalPositions[i];
         }
     }
-
-    // =====================================================
-    // HIDE
-    // =====================================================
 
     public void HideUpgradeChoices()
     {
@@ -1510,14 +1402,8 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgradeCanvas.SetActive(false);
 
         ClearCurrentChoices();
-
-        Debug.Log("[UpgradeChoiceUI] Upgrade choices hidden.");
     }
 }
-
-// =============================================================
-// CARD HOVER HANDLER
-// =============================================================
 
 public class UpgradeCardHoverHandler : MonoBehaviour,
     IPointerEnterHandler,

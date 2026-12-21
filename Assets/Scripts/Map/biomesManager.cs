@@ -10,37 +10,17 @@ public class biomesManager : MonoBehaviour
     [SerializeField]
     private Transform biomeRoot;
 
-
-    // ============================================================
-    // SET BIOME
-    // ============================================================
-
     public void SetBiome(string biomeName)
     {
         if (biomeRoot == null)
         {
-            Debug.LogWarning(
-                "[BiomesManager] Biome Root is not assigned.",
-                this
-            );
-
             return;
         }
 
         if (string.IsNullOrWhiteSpace(biomeName))
         {
-            Debug.LogWarning(
-                "[BiomesManager] Biome name is empty.",
-                this
-            );
-
             return;
         }
-
-
-        // ========================================================
-        // TURN OFF ALL BIOMES
-        // ========================================================
 
         for (int i = 0; i < biomeRoot.childCount; i++)
         {
@@ -55,42 +35,16 @@ public class biomesManager : MonoBehaviour
             biome.gameObject.SetActive(false);
         }
 
-
-        // ========================================================
-        // FIND REQUESTED BIOME
-        // ========================================================
-
         Transform selectedBiome =
             biomeRoot.Find(biomeName);
 
-
         if (selectedBiome == null)
         {
-            Debug.LogWarning(
-                "[BiomesManager] Could not find biome '" +
-                biomeName +
-                "' under Biome Root.",
-                this
-            );
-
             return;
         }
 
-
-        // ========================================================
-        // TURN ON REQUESTED BIOME
-        // ========================================================
-
         selectedBiome.gameObject.SetActive(true);
-
-
-  
     }
-
-
-    // ============================================================
-    // TURN OFF ALL BIOMES
-    // ============================================================
 
     public void DisableAllBiomes()
     {
@@ -98,7 +52,6 @@ public class biomesManager : MonoBehaviour
         {
             return;
         }
-
 
         for (int i = 0; i < biomeRoot.childCount; i++)
         {

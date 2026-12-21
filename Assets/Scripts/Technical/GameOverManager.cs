@@ -11,12 +11,10 @@ public class GameOverManager : MonoBehaviour
     [SerializeField]
     private UpdateManager updateManager;
 
-
     [Header("Game Over UI")]
 
     [SerializeField]
     private GameObject gameOverCanvas;
-
 
     private void Awake()
     {
@@ -38,7 +36,6 @@ public class GameOverManager : MonoBehaviour
         }
     }
 
-
     private void OnEnable()
     {
         if (gameStateManager == null)
@@ -58,7 +55,6 @@ public class GameOverManager : MonoBehaviour
         }
     }
 
-
     private void OnDisable()
     {
         if (gameStateManager != null)
@@ -67,11 +63,6 @@ public class GameOverManager : MonoBehaviour
                 HandleGameStateChanged;
         }
     }
-
-
-    // ============================================================
-    // GAME STATE
-    // ============================================================
 
     private void HandleGameStateChanged(
         GameState newState
@@ -90,11 +81,6 @@ public class GameOverManager : MonoBehaviour
         }
     }
 
-
-    // ============================================================
-    // SHOW
-    // ============================================================
-
     private void ShowGameOverCanvas()
     {
         if (gameOverCanvas == null)
@@ -104,11 +90,6 @@ public class GameOverManager : MonoBehaviour
 
         gameOverCanvas.SetActive(true);
     }
-
-
-    // ============================================================
-    // HIDE
-    // ============================================================
 
     private void HideGameOverCanvas()
     {
@@ -120,23 +101,8 @@ public class GameOverManager : MonoBehaviour
         gameOverCanvas.SetActive(false);
     }
 
-
-    // ============================================================
-    // BACK TO MENU
-    // ============================================================
-
     public void BackToMenu()
     {
-        Debug.Log(
-            "[GameOverManager] " +
-            "Returning to menu. Resetting run upgrades."
-        );
-
-
-        // --------------------------------------------------------
-        // RESET RUNTIME UPGRADES
-        // --------------------------------------------------------
-
         if (updateManager == null)
         {
             updateManager =
@@ -147,11 +113,6 @@ public class GameOverManager : MonoBehaviour
         {
             updateManager.ResetAllUpgrades();
         }
-
-
-        // --------------------------------------------------------
-        // CHANGE GAME STATE
-        // --------------------------------------------------------
 
         if (gameStateManager == null)
         {
@@ -166,17 +127,7 @@ public class GameOverManager : MonoBehaviour
             );
         }
 
-
-        // --------------------------------------------------------
-        // HIDE GAME OVER
-        // --------------------------------------------------------
-
         HideGameOverCanvas();
-
-
-        // --------------------------------------------------------
-        // LOAD MENU SCENE
-        // --------------------------------------------------------
 
         RunFlow.ReturnToMainMenu();
     }

@@ -5,11 +5,6 @@ public class TargetingSystem : MonoBehaviour
     [Header("References")]
     [SerializeField] private GridManager gridManager;
 
-
-    // ==================================================
-    // UNITY
-    // ==================================================
-
     private void Awake()
     {
         if (gridManager == null)
@@ -18,11 +13,6 @@ public class TargetingSystem : MonoBehaviour
                 FindFirstObjectByType<GridManager>();
         }
     }
-
-
-    // ==================================================
-    // FIND NEAREST TARGET
-    // ==================================================
 
     public GameObject FindNearestTarget(
         AttackUnit attacker,
@@ -103,11 +93,6 @@ public class TargetingSystem : MonoBehaviour
         return nearestTarget;
     }
 
-
-    // ==================================================
-    // TEAM VALIDATION
-    // ==================================================
-
     private bool IsValidTargetTeam(
         Team unitTeam,
         Team targetTeam)
@@ -128,11 +113,6 @@ public class TargetingSystem : MonoBehaviour
         // Direct team targeting.
         return unitTeam == targetTeam;
     }
-
-
-    // ==================================================
-    // DISTANCE
-    // ==================================================
 
     public int GetDistanceBetweenUnits(
         AttackUnit a,
@@ -160,11 +140,6 @@ public class TargetingSystem : MonoBehaviour
             bPosition
         );
     }
-
-
-    // ==================================================
-    // GRID
-    // ==================================================
 
     public GridManager GetGridManager()
     {

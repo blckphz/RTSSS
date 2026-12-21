@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -30,47 +29,16 @@ public class cameraMoveScript : MonoBehaviour
     [SerializeField] private Vector2 minBounds;
     [SerializeField] private Vector2 maxBounds;
 
-    [Header("Debug")]
-    [SerializeField] private bool enableDebugLogs = true;
-
-    [Tooltip("Minimum interval between free-camera movement logs.")]
-    [SerializeField] private float movementLogInterval = 0.5f;
-
     [Header("Map Zoom")]
     [Tooltip("Seconds to zoom back out to the map view after a level.")]
     [SerializeField, Min(0f)] private float mapZoomReturnDuration = 0.8f;
 
     private bool freeMode = true;
-    private float nextMovementLogTime;
 
     // Zoom when the scene first showed the map.
     private float mapZoom;
     private bool hasMapZoom;
     private Coroutine mapZoomRoutine;
-
-    private void Awake()
-    {
-        if (cameraTarget == null)
-        {
-            Debug.LogWarning(
-                "[CameraDebug] Camera Target is not assigned.",
-                this
-            );
-        }
-        else
-        {
-            LogCameraTarget("Awake - Initial camera target");
-        }
-
-        if (cinemachineCamera == null)
-        {
-            Debug.LogWarning(
-                "[CameraDebug] Cinemachine Camera is not assigned.",
-                this
-            );
-        }
-
-    }
 
     private void Start()
     {
@@ -147,10 +115,6 @@ public class cameraMoveScript : MonoBehaviour
     {
         if (newTarget == null)
         {
-            Debug.LogWarning(
-                "[CameraDebug] SetCameraTarget received NULL.",
-                this
-            );
             return;
         }
 
@@ -163,23 +127,11 @@ public class cameraMoveScript : MonoBehaviour
             : Vector3.zero;
 
         cameraTarget = newTarget;
-
-        LogCameraTarget(
-            $"SetCameraTarget: {previousTarget} -> {newTarget.name}; " +
-            $"previous position = {previousPosition}"
-        );
     }
 
     public Transform GetCameraTarget()
     {
         return cameraTarget;
-    }
-
-    private void LogCameraTarget(string reason)
-    {
-        if (!enableDebugLogs)
-            return;
-
     }
 
     private void HandleEdgeScrolling()
@@ -235,12 +187,6 @@ public class cameraMoveScript : MonoBehaviour
 
         newPosition.z = cameraTarget.position.z;
         cameraTarget.position = newPosition;
-
-        if (enableDebugLogs && Time.time >= nextMovementLogTime)
-        {
-            nextMovementLogTime =
-                Time.time + Mathf.Max(0.05f, movementLogInterval);
-        }
     }
 
     private void HandleZoom()
@@ -269,32 +215,18 @@ public class cameraMoveScript : MonoBehaviour
         newSize = Mathf.Clamp(newSize, minZoom, maxZoom);
 
         cinemachineCamera.Lens.OrthographicSize = newSize;
-
-        if (enableDebugLogs)
-        {
-            Debug.Log(
-                $"[CameraDebug] ZOOM: {oldSize:F2} -> {newSize:F2}",
-                cinemachineCamera
-            );
-        }
     }
 
     public void EnableFreeMode()
     {
         bool wasFreeMode = freeMode;
         freeMode = true;
-
-        if (!wasFreeMode)
-            LogCameraTarget("Free camera mode ENABLED");
     }
 
     public void DisableFreeMode()
     {
         bool wasFreeMode = freeMode;
         freeMode = false;
-
-        if (wasFreeMode)
-            LogCameraTarget("Free camera mode DISABLED");
     }
 
     public bool IsFreeMode()
@@ -312,14 +244,5 @@ public class cameraMoveScript : MonoBehaviour
 
         cinemachineCamera.Lens.OrthographicSize =
             Mathf.Clamp(maxZoom, minZoom, maxZoom);
-
-        if (enableDebugLogs)
-        {
-            Debug.Log(
-                $"[CameraDebug] ZOOM RESET: {oldSize:F2} -> " +
-                $"{cinemachineCamera.Lens.OrthographicSize:F2}",
-                this
-            );
-        }
     }
 }

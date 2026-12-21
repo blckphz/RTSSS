@@ -6,10 +6,6 @@ using UnityEngine;
 )]
 public class BearTrapAttack : AbilitySO
 {
-    // ============================================================
-    // BEAR TRAP
-    // ============================================================
-
     [Header("Bear Trap")]
 
     [SerializeField]
@@ -17,11 +13,6 @@ public class BearTrapAttack : AbilitySO
 
     [SerializeField]
     private bool destroyAfterTrigger = true;
-
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public GameObject GetBearTrapPrefab()
     {
@@ -37,12 +28,7 @@ public class BearTrapAttack : AbilitySO
     public override ClickTileTargeting TileTargeting =>
         ClickTileTargeting.AlwaysTile;
 
-
-    // ============================================================
-    // CAN HIT TILE
-    //
     // A trap can only be placed on an empty tile inside the range.
-    // ============================================================
 
     public override bool CanHitTile(
         GridManager gridManager,
@@ -69,11 +55,6 @@ public class BearTrapAttack : AbilitySO
         );
     }
 
-
-    // ============================================================
-    // USE AT TILE
-    // ============================================================
-
     public override bool UseAtTile(
         GameObject user,
         GridManager gridManager,
@@ -85,11 +66,6 @@ public class BearTrapAttack : AbilitySO
 
         if (bearTrapPrefab == null)
         {
-            Debug.LogError(
-                "[BearTrapAttack] Bear Trap Prefab is not assigned.",
-                this
-            );
-
             return false;
         }
 
@@ -111,12 +87,6 @@ public class BearTrapAttack : AbilitySO
 
         if (trap == null)
         {
-            Debug.LogError(
-                "[BearTrapAttack] The Bear Trap prefab has no " +
-                "trapbehav component.",
-                this
-            );
-
             Destroy(trapObject);
 
             return false;
@@ -133,12 +103,7 @@ public class BearTrapAttack : AbilitySO
         return true;
     }
 
-
-    // ============================================================
-    // NORMAL USE
-    //
     // A bear trap is placed on a tile, never used on a unit.
-    // ============================================================
 
     public override bool Use(
         GameObject user,

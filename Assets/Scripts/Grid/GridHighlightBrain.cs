@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -17,56 +16,28 @@ public class GridHighlightBrain : MonoBehaviour
         SingleCell
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     [Header("References")]
     [SerializeField] private GridManager gridManager;
     [SerializeField] private GridHighlightManager highlightManager;
 
-    // ============================================================
-    // BOARD ROTATION
-    // ============================================================
-
     [Header("Board Rotation")]
     [SerializeField] private bool refreshAfterBoardRotation = true;
     [SerializeField, Min(0f)] private float boardRotationThreshold = 0.1f;
-
-    // ============================================================
-    // CURRENT STATE
-    // ============================================================
 
     [SerializeField]
     private HighlightState currentState = HighlightState.None;
 
     private HighlightState cachedState = HighlightState.None;
 
-    // ============================================================
-    // MOVEMENT VISIBILITY
-    // ============================================================
-
     private bool movementRangeHidden;
     private bool movementRangeHiddenWhileMoving;
-
-    // ============================================================
-    // CACHED MOVEMENT DATA
-    // ============================================================
 
     private Vector2Int cachedCenterPos;
     private Vector2Int cachedUserTile;
     private int cachedRange;
     private GameObject cachedUser;
 
-    // ============================================================
-    // CACHED ABILITY DATA
-    // ============================================================
-
     private AbilitySO cachedAbility;
-
-    // ============================================================
-    // CUSTOM DATA
-    // ============================================================
 
     private readonly List<Vector2Int> cachedCustomPositions =
         new List<Vector2Int>(64);
@@ -74,40 +45,20 @@ public class GridHighlightBrain : MonoBehaviour
     private readonly List<Vector2Int> cachedOffsetCells =
         new List<Vector2Int>(64);
 
-    // ============================================================
-    // USER COMPONENT CACHE
-    // ============================================================
-
     private UnitTilePin cachedUserTilePin;
     private UnitMoveBrain cachedMoveBrain;
-
-    // ============================================================
-    // GRID BOUNDS
-    // ============================================================
 
     private int minGridX;
     private int maxGridX;
     private int minGridY;
     private int maxGridY;
 
-    // ============================================================
-    // REUSABLE LIST
-    // ============================================================
-
     private readonly List<Vector2Int> reusableTileList =
         new List<Vector2Int>(128);
-
-    // ============================================================
-    // BOARD ROTATION STATE
-    // ============================================================
 
     private Quaternion lastBoardRotation;
     private bool isBoardRotating;
     private Coroutine boardRotationCoroutine;
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -163,10 +114,6 @@ public class GridHighlightBrain : MonoBehaviour
         CheckHighlightedUnitTileChanged();
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     private void FindReferences()
     {
         if (gridManager == null)
@@ -184,10 +131,6 @@ public class GridHighlightBrain : MonoBehaviour
         return gridManager != null &&
                highlightManager != null;
     }
-
-    // ============================================================
-    // RESET
-    // ============================================================
 
     public void ResetForNewEncounter()
     {
@@ -231,10 +174,6 @@ public class GridHighlightBrain : MonoBehaviour
         lastBoardRotation = transform.rotation;
     }
 
-    // ============================================================
-    // GRID BOUNDS
-    // ============================================================
-
     public void RefreshGridBounds()
     {
         if (gridManager == null)
@@ -257,10 +196,6 @@ public class GridHighlightBrain : MonoBehaviour
                position.y >= minGridY &&
                position.y <= maxGridY;
     }
-
-    // ============================================================
-    // BOARD ROTATION
-    // ============================================================
 
     private void CheckBoardRotationChange()
     {
@@ -303,10 +238,6 @@ public class GridHighlightBrain : MonoBehaviour
         isBoardRotating = false;
         boardRotationCoroutine = null;
     }
-
-    // ============================================================
-    // MOVEMENT EVENTS
-    // ============================================================
 
     private void HandleMovementStarted(UnitMoveBrain movingUnit)
     {
@@ -365,10 +296,6 @@ public class GridHighlightBrain : MonoBehaviour
         RefreshMovementRangeFromCache();
     }
 
-    // ============================================================
-    // MOVEMENT VALIDATION
-    // ============================================================
-
     private bool CanShowMovementRange()
     {
         if (cachedMoveBrain == null)
@@ -376,10 +303,6 @@ public class GridHighlightBrain : MonoBehaviour
 
         return cachedMoveBrain.GetMoveRange() > 0;
     }
-
-    // ============================================================
-    // HIGHLIGHTED UNIT TILE TRACKING
-    // ============================================================
 
     private void CheckHighlightedUnitTileChanged()
     {
@@ -406,10 +329,6 @@ public class GridHighlightBrain : MonoBehaviour
             RefreshActiveHighlights();
     }
 
-    // ============================================================
-    // ACTIVE STATE
-    // ============================================================
-
     public HighlightState GetCurrentState()
     {
         return currentState;
@@ -419,10 +338,6 @@ public class GridHighlightBrain : MonoBehaviour
     {
         return currentState != HighlightState.None;
     }
-
-    // ============================================================
-    // CLEAR ALL HIGHLIGHTS
-    // ============================================================
 
     public void ClearAllHighlights()
     {
@@ -449,10 +364,6 @@ public class GridHighlightBrain : MonoBehaviour
         if (highlightManager != null)
             highlightManager.ClearAllHighlights();
     }
-
-    // ============================================================
-    // REFRESH ACTIVE HIGHLIGHTS
-    // ============================================================
 
     public void RefreshActiveHighlights()
     {
@@ -483,10 +394,6 @@ public class GridHighlightBrain : MonoBehaviour
                 break;
         }
     }
-
-    // ============================================================
-    // MOVEMENT RANGE
-    // ============================================================
 
     public void ShowMovementRange(
         Vector2Int centerPosition,
@@ -527,10 +434,6 @@ public class GridHighlightBrain : MonoBehaviour
         RefreshGridBounds();
         RefreshMovementRangeFromCache();
     }
-
-    // ============================================================
-    // REFRESH MOVEMENT RANGE
-    // ============================================================
 
     private void RefreshMovementRangeFromCache()
     {
@@ -616,10 +519,6 @@ public class GridHighlightBrain : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // HIDE MOVEMENT RANGE
-    // ============================================================
-
     public void HideMovementRange()
     {
         movementRangeHidden = true;
@@ -633,10 +532,6 @@ public class GridHighlightBrain : MonoBehaviour
     {
         return movementRangeHidden;
     }
-
-    // ============================================================
-    // MOVEMENT CACHE STATE
-    // ============================================================
 
     public void ClearMovementHighlightState()
     {
@@ -661,10 +556,6 @@ public class GridHighlightBrain : MonoBehaviour
             highlightManager.ClearMovementRange();
     }
 
-    // ============================================================
-    // UNIT STATE CHANGE REFRESH
-    // ============================================================
-
     public void RefreshAfterUnitStateChanged()
     {
         if (isBoardRotating || !HasReferences())
@@ -672,10 +563,6 @@ public class GridHighlightBrain : MonoBehaviour
 
         RefreshActiveHighlights();
     }
-
-    // ============================================================
-    // USER TILE
-    // ============================================================
 
     private bool TryGetUserLogicalTile(
         GameObject user,
@@ -716,10 +603,6 @@ public class GridHighlightBrain : MonoBehaviour
                currentState == HighlightState.ScriptableObjectAbility;
     }
 
-    // ============================================================
-    // CACHE USER COMPONENTS
-    // ============================================================
-
     private void CacheUserComponents(GameObject user)
     {
         cachedUserTilePin = null;
@@ -731,10 +614,6 @@ public class GridHighlightBrain : MonoBehaviour
         cachedUserTilePin = user.GetComponent<UnitTilePin>();
         cachedMoveBrain = user.GetComponent<UnitMoveBrain>();
     }
-
-    // ============================================================
-    // BASIC ABILITY
-    // ============================================================
 
     public void ShowBasicAbilityRange(
         Vector2Int centerPosition,
@@ -790,10 +669,6 @@ public class GridHighlightBrain : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // SCRIPTABLE OBJECT ABILITY
-    // ============================================================
-
     public void ShowScriptableObjectAbility(
         AbilitySO ability,
         GameObject user = null)
@@ -815,10 +690,6 @@ public class GridHighlightBrain : MonoBehaviour
         RefreshGridBounds();
         RefreshAbilityRangeFromCache();
     }
-
-    // ============================================================
-    // CUSTOM TILES
-    // ============================================================
 
     public void ShowCustomTiles(
         List<Vector2Int> positions,
@@ -853,10 +724,6 @@ public class GridHighlightBrain : MonoBehaviour
             cachedUser
         );
     }
-
-    // ============================================================
-    // OFFSET CELLS
-    // ============================================================
 
     public void ShowOffsetCells(
         Vector2Int centerPosition,
@@ -902,10 +769,6 @@ public class GridHighlightBrain : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // SINGLE CELL
-    // ============================================================
-
     public void ShowSingleCell(
         Vector2Int position,
         GameObject user = null)
@@ -938,10 +801,6 @@ public class GridHighlightBrain : MonoBehaviour
             cachedUser
         );
     }
-
-    // ============================================================
-    // ACCESSORS
-    // ============================================================
 
     public GridManager GetGridManager()
     {

@@ -4,17 +4,9 @@ using UnityEngine.UI;
 
 public class MainMenuClassSelector : MonoBehaviour
 {
-    // ============================================================
-    // SELECTED SQUAD
-    // ============================================================
-
     [Header("Selected Squad")]
     public SquadSO selectedSquad;
     public TransitionManager transitionmanager;
-
-    // ============================================================
-    // UI
-    // ============================================================
 
     [Header("UI")]
     public GameObject squadSelectionCanvas;
@@ -30,10 +22,6 @@ public class MainMenuClassSelector : MonoBehaviour
 
     private bool continuing;
 
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Start()
     {
         if (continueButton != null)
@@ -48,10 +36,6 @@ public class MainMenuClassSelector : MonoBehaviour
             continueButton.onClick.RemoveListener(OnContinueClicked);
     }
 
-    // ============================================================
-    // PLAY BUTTON
-    // ============================================================
-
     public void OnPlayClicked()
     {
         if (squadSelectionCanvas != null)
@@ -59,10 +43,6 @@ public class MainMenuClassSelector : MonoBehaviour
             squadSelectionCanvas.SetActive(true);
         }
     }
-
-    // ============================================================
-    // CONTINUE BUTTON
-    // ============================================================
 
     public bool HasContinuableSave()
     {
@@ -85,19 +65,11 @@ public class MainMenuClassSelector : MonoBehaviour
 
         if (GameSession.Instance == null)
         {
-            Debug.LogError(
-                "[MainMenuClassSelector] GameSession does not exist!"
-            );
-
             return;
         }
 
         if (!HasContinuableSave())
         {
-            Debug.LogWarning(
-                "[MainMenuClassSelector] No saved run to continue."
-            );
-
             RefreshContinueButton();
             return;
         }
@@ -111,57 +83,29 @@ public class MainMenuClassSelector : MonoBehaviour
         LoadGameScene();
     }
 
-    // ============================================================
-    // SQUAD SELECTION
-    // ============================================================
-
     public void OnClassIconClicked(SquadSO clickedSquad)
     {
         if (clickedSquad == null)
         {
-            Debug.LogWarning(
-                "[MainMenuClassSelector] Clicked squad is null."
-            );
-
             return;
         }
 
         selectedSquad = clickedSquad;
     }
 
-    // ============================================================
-    // START GAME
-    // ============================================================
-
     public void StartGamePressed()
     {
         if (selectedSquad == null)
         {
-            Debug.LogWarning(
-                "[MainMenuClassSelector] No squad selected!"
-            );
-
             return;
         }
 
         if (GameSession.Instance == null)
         {
-            Debug.LogError(
-                "[MainMenuClassSelector] GameSession does not exist!"
-            );
-
             return;
         }
 
-        // --------------------------------------------------------
-        // SAVE SELECTED SQUAD
-        // --------------------------------------------------------
-
         GameSession.Instance.SetSelectedSquad(selectedSquad);
-
-        // --------------------------------------------------------
-        // DROP THE PREVIOUS RUN
-        // --------------------------------------------------------
 
         // The new run writes its own save once the starting upgrade
         // is picked. Until then an old save must not be continuable.
@@ -175,15 +119,6 @@ public class MainMenuClassSelector : MonoBehaviour
 
         if (UpdateManager.Instance != null)
             UpdateManager.Instance.BeginNewRun();
-
-        // --------------------------------------------------------
-        // TUTORIAL
-        // --------------------------------------------------------
-
-
-        // --------------------------------------------------------
-        // LOAD GAME SCENE
-        // --------------------------------------------------------
 
         LoadGameScene();
     }

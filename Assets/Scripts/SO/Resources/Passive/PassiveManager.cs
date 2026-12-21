@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -76,10 +75,6 @@ public class PassiveManager : MonoBehaviour,
         return manager;
     }
 
-    // ============================================================
-    // DAMAGE
-    // ============================================================
-
     public int ModifyIncomingDamage(
         int damage,
         AbilitySO.DamageType damageType,
@@ -128,10 +123,6 @@ public class PassiveManager : MonoBehaviour,
 
         return Mathf.Max(0, damage);
     }
-
-    // ============================================================
-    // EVENTS
-    // ============================================================
 
     public void OnRoundStart()
     {

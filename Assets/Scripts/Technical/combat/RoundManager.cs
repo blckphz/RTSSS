@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -59,10 +58,6 @@ public class RoundManager : MonoBehaviour
 
     private bool roundRunning;
 
-    // ==================================================
-    // UNITY
-    // ==================================================
-
     private void Awake()
     {
         if (combatManager == null)
@@ -106,10 +101,6 @@ public class RoundManager : MonoBehaviour
         EnablePlayerTurnInteraction();
     }
 
-    // ==================================================
-    // INFO TRIGGER CONTROL
-    // ==================================================
-
     private void SetAllInfoTriggersDisabled(bool disabled)
     {
         HoverInfoTrigger[] triggers =
@@ -124,36 +115,26 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // START ROUND
-    // ==================================================
-
     public void StartRound()
     {
-        Debug.Log("[RoundManager] Next Round button pressed.");
-
         if (roundRunning)
         {
-            Debug.Log("[RoundManager] StartRound blocked: round already running.");
             return;
         }
 
         if (currentState != RoundState.Setup)
         {
-            Debug.Log("[RoundManager] StartRound blocked: not in Setup state.");
             return;
         }
 
         if (!IsPlayerOnField())
         {
-            Debug.Log("[RoundManager] StartRound blocked: no living player.");
             return;
         }
 
         if (encounterManager != null &&
             encounterManager.IsFinished())
         {
-            Debug.Log("[RoundManager] StartRound blocked: encounter finished.");
             return;
         }
 
@@ -163,16 +144,8 @@ public class RoundManager : MonoBehaviour
                 "Next Round button pressed"
             );
         }
-        else
-        {
-            Debug.LogWarning(
-                "[RoundManager] GridHighlightManager reference is missing."
-            );
-        }
 
         roundRunning = true;
-
-        Debug.Log("[RoundManager] Round started. Preparing units.");
 
         CombatUtility.SetPlayerInputLocked(false);
 
@@ -186,14 +159,8 @@ public class RoundManager : MonoBehaviour
         StartCoroutine(RunRoundPipeline());
     }
 
-    // ==================================================
-    // ROUND PIPELINE
-    // ==================================================
-
     private IEnumerator RunRoundPipeline()
     {
-        Debug.Log("[RoundManager] Running round pipeline.");
-
         if (gridManager != null)
             gridManager.CleanupDeadUnits();
 
@@ -226,7 +193,7 @@ public class RoundManager : MonoBehaviour
             yield break;
         }
 
-        // ENEMY TURN
+        // Enemy turn
         SetRoundState(RoundState.EnemyTurn);
         SetAllInfoTriggersDisabled(true);
 
@@ -249,10 +216,6 @@ public class RoundManager : MonoBehaviour
 
         EndRound();
     }
-
-    // ==================================================
-    // PLAYER + ALLY TURN
-    // ==================================================
 
     private IEnumerator ExecutePlayerAndAllyTurn()
     {
@@ -292,10 +255,6 @@ public class RoundManager : MonoBehaviour
             }
         }
     }
-
-    // ==================================================
-    // ENEMY TURN
-    // ==================================================
 
     private IEnumerator ExecuteEnemyTurn()
     {
@@ -420,14 +379,8 @@ public class RoundManager : MonoBehaviour
         combatManager.ClearEnemyTurnLocks();
     }
 
-    // ==================================================
-    // PLAYER INTERACTION CONTROL
-    // ==================================================
-
     private void DisablePlayerTurnInteraction()
     {
-        Debug.Log("[RoundManager] Disabling player interaction.");
-
         CombatUtility.SetPlayerInputLocked(true);
 
         if (gridHighlightManager != null)
@@ -447,10 +400,6 @@ public class RoundManager : MonoBehaviour
         if (lineWalkPreview != null)
             lineWalkPreview.SetPlayerWalkPreviewDisabled(false);
     }
-
-    // ==================================================
-    // END ROUND
-    // ==================================================
 
     private void EndRound()
     {
@@ -483,10 +432,6 @@ public class RoundManager : MonoBehaviour
         OnRoundChanged?.Invoke(currentRound);
     }
 
-    // ==================================================
-    // RESET
-    // ==================================================
-
     public void ResetRounds()
     {
         StopAllCoroutines();
@@ -518,10 +463,6 @@ public class RoundManager : MonoBehaviour
         OnRoundStateChanged?.Invoke(currentState);
     }
 
-    // ==================================================
-    // CACHE UNITS
-    // ==================================================
-
     private void RefreshCachedUnits()
     {
         cachedUnits.Clear();
@@ -538,10 +479,6 @@ public class RoundManager : MonoBehaviour
                 cachedUnits.Add(units[i]);
         }
     }
-
-    // ==================================================
-    // RESET MOVEMENT
-    // ==================================================
 
     private void ResetAllUnitMovement()
     {
@@ -560,10 +497,6 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // COOLDOWNS
-    // ==================================================
-
     private void UpdateAllUnitCooldowns()
     {
         for (int i = 0; i < cachedUnits.Count; i++)
@@ -577,10 +510,6 @@ public class RoundManager : MonoBehaviour
             NotifyRoundStart(unit);
         }
     }
-
-    // ==================================================
-    // ROUND CALLBACKS
-    // ==================================================
 
     private void NotifyRoundStart(AttackUnit unit)
     {
@@ -624,10 +553,6 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    // ==================================================
-    // ENSURE ENEMIES
-    // ==================================================
-
     private bool EnsureEnemiesExist()
     {
         if (encounterManager != null &&
@@ -647,10 +572,6 @@ public class RoundManager : MonoBehaviour
 
         return false;
     }
-
-    // ==================================================
-    // PLAYER CHECK
-    // ==================================================
 
     private bool IsPlayerOnField()
     {
@@ -674,28 +595,16 @@ public class RoundManager : MonoBehaviour
         return false;
     }
 
-    // ==================================================
-    // UNIT VALIDATION
-    // ==================================================
-
     private bool IsValidUnit(AttackUnit unit)
     {
         return CombatUtility.IsAlive(unit);
     }
-
-    // ==================================================
-    // ABILITY CHECK
-    // ==================================================
 
     private bool HasAnyAbility(AttackUnit unit)
     {
         return unit != null &&
                unit.GetAbilityCount() > 0;
     }
-
-    // ==================================================
-    // ROUND STATE
-    // ==================================================
 
     private void SetRoundState(RoundState newState)
     {
@@ -705,10 +614,6 @@ public class RoundManager : MonoBehaviour
         currentState = newState;
         OnRoundStateChanged?.Invoke(currentState);
     }
-
-    // ==================================================
-    // PUBLIC STATE
-    // ==================================================
 
     public bool IsSetupPhase()
     {
@@ -739,10 +644,6 @@ public class RoundManager : MonoBehaviour
     {
         return IsPlayerOnField();
     }
-
-    // ==================================================
-    // ABILITY LOG
-    // ==================================================
 
     public void LogAbilityUse(
         string unitName,

@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -38,11 +37,6 @@ public class ChainLightning : AbilitySO
     [SerializeField]
     private string abilitySpawnPointName = "AbilitySpawnPoint";
 
-
-    // ============================================================
-    // EFFECTIVE STUN CHANCE (RING BONUS)
-    // ============================================================
-
     public float GetEffectiveStunPercentage(GameObject user)
     {
         float bonusStun = 0f;
@@ -68,11 +62,6 @@ public class ChainLightning : AbilitySO
         );
     }
 
-
-    // ============================================================
-    // EFFECTIVE MAX JUMPS
-    // ============================================================
-
     public int GetEffectiveMaxJumps(GameObject user)
     {
         int bonusJumps = 0;
@@ -93,11 +82,6 @@ public class ChainLightning : AbilitySO
 
         return Mathf.Max(1, maxJumps + bonusJumps);
     }
-
-
-    // ============================================================
-    // EFFECTIVE BOUNCE RANGE
-    // ============================================================
 
     public float GetEffectiveBounceRange(GameObject user)
     {
@@ -124,11 +108,6 @@ public class ChainLightning : AbilitySO
         return maxJumpDistance + bonusRange;
     }
 
-
-    // ============================================================
-    // GET ATTACK UNIT
-    // ============================================================
-
     private AttackUnit GetAttackUnit(GameObject obj)
     {
         if (obj == null)
@@ -144,11 +123,6 @@ public class ChainLightning : AbilitySO
 
         return unit;
     }
-
-
-    // ============================================================
-    // GET TURRET
-    // ============================================================
 
     private turretbehav GetTurret(GameObject obj)
     {
@@ -166,73 +140,38 @@ public class ChainLightning : AbilitySO
         return turret;
     }
 
-
-    // ============================================================
-    // UNLOCKED PLAYER TURRET
-    // ============================================================
-
     private bool IsUnlockedPlayerTurret(
         AttackUnit targetUnit,
         turretbehav turret)
     {
         if (targetUnit == null)
         {
-            Debug.LogWarning(
-                "[ChainLightning DEBUG] Target AttackUnit is NULL."
-            );
             return false;
         }
 
         if (turret == null)
         {
-            Debug.LogWarning(
-                "[ChainLightning DEBUG] turretbehav NOT FOUND on: " +
-                targetUnit.gameObject.name
-            );
             return false;
         }
 
         Team team = targetUnit.GetTeam();
         bool unlocked = turret.IsChainLightningUnlocked();
 
-        Debug.Log(
-            "[ChainLightning DEBUG] Turret check: " +
-            targetUnit.gameObject.name +
-            " | Team: " + team +
-            " | Unlocked: " + unlocked
-        );
-
         return unlocked && team == Team.Player;
     }
-
-
-    // ============================================================
-    // CAN HIT
-    // ============================================================
 
     public override bool CanHit(
         GridManager gridManager,
         GameObject user,
         GameObject target)
     {
-        Debug.Log(
-            "[ChainLightning DEBUG] CanHit called."
-        );
-
         if (gridManager == null || user == null || target == null)
         {
-            Debug.LogWarning(
-                "[ChainLightning DEBUG] CanHit failed: " +
-                "GridManager, user, or target is NULL."
-            );
             return false;
         }
 
         if (!CanUseAfterMovement(user))
         {
-            Debug.LogWarning(
-                "[ChainLightning DEBUG] CanHit failed: movement restriction."
-            );
             return false;
         }
 
@@ -241,9 +180,6 @@ public class ChainLightning : AbilitySO
 
         if (userUnit == null || targetUnit == null)
         {
-            Debug.LogWarning(
-                "[ChainLightning DEBUG] CanHit failed: missing AttackUnit."
-            );
             return false;
         }
 
@@ -313,15 +249,8 @@ public class ChainLightning : AbilitySO
         return false;
     }
 
-
-    // ============================================================
-    // USE
-    // ============================================================
-
     public override bool Use(GameObject user, GameObject target)
     {
-        Debug.Log("[ChainLightning DEBUG] Use called.");
-
         if (user == null || target == null)
             return false;
 
@@ -391,11 +320,6 @@ public class ChainLightning : AbilitySO
 
         if (projectileComponent == null)
         {
-            Debug.LogError(
-                "[ChainLightning DEBUG] Projectile prefab is missing " +
-                "ChainLightningProjectile."
-            );
-
             Destroy(projectile);
             return false;
         }
@@ -418,11 +342,6 @@ public class ChainLightning : AbilitySO
 
         return true;
     }
-
-
-    // ============================================================
-    // TURRET CHARGES
-    // ============================================================
 
     private int GetTurretCharges(
         List<GameObject> chain,
@@ -449,11 +368,6 @@ public class ChainLightning : AbilitySO
         return 0;
     }
 
-
-    // ============================================================
-    // SPAWN POINT
-    // ============================================================
-
     private Transform FindAbilitySpawnPoint(GameObject user)
     {
         if (user == null)
@@ -476,11 +390,6 @@ public class ChainLightning : AbilitySO
 
         return null;
     }
-
-
-    // ============================================================
-    // CHAIN PREVIEW
-    // ============================================================
 
     public List<GameObject> GetChainPreview(
         GameObject user,
@@ -553,11 +462,6 @@ public class ChainLightning : AbilitySO
         return chain;
     }
 
-
-    // ============================================================
-    // INITIAL TARGET VALIDATION
-    // ============================================================
-
     private bool IsValidInitialTarget(
         GameObject user,
         GameObject target,
@@ -604,11 +508,6 @@ public class ChainLightning : AbilitySO
         );
     }
 
-
-    // ============================================================
-    // CHAIN TARGET VALIDATION
-    // ============================================================
-
     private bool IsValidChainTarget(
         GameObject user,
         GameObject target,
@@ -640,11 +539,6 @@ public class ChainLightning : AbilitySO
             targetUnit.gameObject
         );
     }
-
-
-    // ============================================================
-    // FIND CLOSEST ENEMY
-    // ============================================================
 
     private GameObject FindClosestEnemy(
         GameObject user,
@@ -748,11 +642,6 @@ public class ChainLightning : AbilitySO
         return closestEnemy;
     }
 
-
-    // ============================================================
-    // LINE OF SIGHT
-    // ============================================================
-
     private bool HasObjectOnLine(
         GridManager gridManager,
         Vector2Int start,
@@ -827,11 +716,6 @@ public class ChainLightning : AbilitySO
         return false;
     }
 
-
-    // ============================================================
-    // SAME UNIT
-    // ============================================================
-
     private bool IsSameUnit(
         GameObject occupied,
         GameObject unitToIgnore)
@@ -850,11 +734,6 @@ public class ChainLightning : AbilitySO
                occupiedUnit == ignoredUnit;
     }
 
-
-    // ============================================================
-    // STUN GETTERS
-    // ============================================================
-
     public float GetStunPercentage()
     {
         return stunPercentage;
@@ -864,11 +743,6 @@ public class ChainLightning : AbilitySO
     {
         return stunDuration;
     }
-
-
-    // ============================================================
-    // INITIAL TARGET BOUNCE RANGE VALIDATION
-    // ============================================================
 
     public bool IsInitialTargetInRange(
         GameObject user,
@@ -903,11 +777,6 @@ public class ChainLightning : AbilitySO
         return distance <= effectiveRange;
     }
 
-
-    // ============================================================
-    // BOUNCE RANGE DISPLAY
-    // ============================================================
-
     public int GetEffectiveBounceRangeForDisplay(GameObject user)
     {
         float effectiveRange = GetEffectiveBounceRange(user);
@@ -918,10 +787,6 @@ public class ChainLightning : AbilitySO
 
         return Mathf.RoundToInt(effectiveRange);
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     // Clicking a friendly turret charges it instead of selecting it.
     public override bool CanTargetFriendlyUnits => true;
@@ -980,10 +845,6 @@ public class ChainLightning : AbilitySO
                 detectionRange < 0 ? "Unlimited" : $"{detectionRange} tiles"));
     }
 
-    // ============================================================
-    // SHARED HIT EFFECT
-    // ============================================================
-
     public void PlayAbilityHitEffect(
         GameObject target,
         Quaternion rotation)
@@ -1013,5 +874,4 @@ public class ChainLightning : AbilitySO
             particle.Play(true);
         }
     }
-
 }

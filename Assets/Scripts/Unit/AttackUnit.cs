@@ -67,10 +67,6 @@ public class AttackUnit : MonoBehaviour
         NeutralType
     }
 
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         CacheReferences();
@@ -88,10 +84,6 @@ public class AttackUnit : MonoBehaviour
         if (characterData != null)
             Initialize(characterData);
     }
-
-    // ============================================================
-    // REFERENCES
-    // ============================================================
 
     private void CacheReferences()
     {
@@ -181,10 +173,6 @@ public class AttackUnit : MonoBehaviour
         return dayNightManager;
     }
 
-    // ============================================================
-    // PLAYER LOCKED / IGNORE BY ENEMIES
-    // ============================================================
-
     public bool IsPlayerLocked()
     {
         return playerLocked;
@@ -204,10 +192,6 @@ public class AttackUnit : MonoBehaviour
     {
         ignoreByEnemies = value;
     }
-
-    // ============================================================
-    // INITIALIZE
-    // ============================================================
 
     public void Initialize(CharacterSO data)
     {
@@ -251,10 +235,6 @@ public class AttackUnit : MonoBehaviour
         if (updateManager != null)
             updateManager.SetCurrentUnit(unitData);
     }
-
-    // ============================================================
-    // ABILITY DATA
-    // ============================================================
 
     private AbilityData GetAbilityData(AbilitySO abilitySO)
     {
@@ -358,10 +338,6 @@ public class AttackUnit : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // GRID POSITION
-    // ============================================================
-
     public void SetLogicalGridPosition(Vector2Int position)
     {
         logicalGridPosition = position;
@@ -413,19 +389,11 @@ public class AttackUnit : MonoBehaviour
         // Preserved API.
     }
 
-    // ============================================================
-    // ABILITY ATTACK START VISUALS
-    // ============================================================
-
     private void PlayAbilityAttackStart(AbilitySO ability, GameObject target)
     {
         if (ability != null)
             ability.OnAttackStart(gameObject, target);
     }
-
-    // ============================================================
-    // ATTACK INITIALIZATION
-    // ============================================================
 
     private void BeginEnemyAttack(
         AbilitySO ability,
@@ -440,10 +408,6 @@ public class AttackUnit : MonoBehaviour
         attackInProgress = true;
         waitingForEggLanding = false;
     }
-
-    // ============================================================
-    // ATTACK
-    // ============================================================
 
     public bool Attack(GameObject target, AbilitySO selectedAbility)
     {
@@ -519,10 +483,6 @@ public class AttackUnit : MonoBehaviour
         return Attack(target, selectedAbility);
     }
 
-    // ============================================================
-    // ATTACK AT TILE
-    // ============================================================
-
     public bool AttackAtTile(Vector2Int targetTile, AbilitySO selectedAbility)
     {
         if (!CombatUtility.IsPlayerTurnInputAllowed(this) ||
@@ -587,10 +547,6 @@ public class AttackUnit : MonoBehaviour
         return attackInProgress;
     }
 
-    // ============================================================
-    // PLAYER LOCK VALIDATION
-    // ============================================================
-
     private bool HasPlayerOnTile(Vector2Int targetTile)
     {
         List<AttackUnit> allUnits = CombatUtility.GetAllAliveUnits();
@@ -614,10 +570,6 @@ public class AttackUnit : MonoBehaviour
     {
         return !playerLocked || HasPlayerOnTile(targetTile);
     }
-
-    // ============================================================
-    // COMPLETE ABILITY
-    // ============================================================
 
     private void CompleteAbilityUse(AbilitySO abilitySO)
     {
@@ -644,10 +596,6 @@ public class AttackUnit : MonoBehaviour
 
         OnAbilityUsed?.Invoke(this, abilitySO);
     }
-
-    // ============================================================
-    // ANIMATION EVENTS
-    // ============================================================
 
     public void OnAttackAnimationEvent()
     {
@@ -750,10 +698,6 @@ public class AttackUnit : MonoBehaviour
         yield return StartCoroutine(WaitForCurrentAttackFinished());
     }
 
-    // ============================================================
-    // RESOLVE UNIT TILE
-    // ============================================================
-
     private Vector2Int ResolveUnitTile(GameObject unit)
     {
         if (unit == null)
@@ -773,10 +717,6 @@ public class AttackUnit : MonoBehaviour
             ? cachedGridManager.WorldToGridPosition(unit.transform.position)
             : Vector2Int.zero;
     }
-
-    // ============================================================
-    // ENEMY ATTACK ANIMATION
-    // ============================================================
 
     private void PlayEnemyAttackAnimation(GameObject target)
     {
@@ -882,10 +822,6 @@ public class AttackUnit : MonoBehaviour
         return useDirectionalEnemyAttackAnimation && animationController != null;
     }
 
-    // ============================================================
-    // VALID TARGET
-    // ============================================================
-
     private HealthManager GetTargetHealth(GameObject target)
     {
         if (target == null)
@@ -960,10 +896,6 @@ public class AttackUnit : MonoBehaviour
         return targetTeam != attackerTeam;
     }
 
-    // ============================================================
-    // CAN ATTACK
-    // ============================================================
-
     public bool CanAttack()
     {
         if (healthManager == null || healthManager.IsDead() || attackInProgress)
@@ -987,10 +919,6 @@ public class AttackUnit : MonoBehaviour
     {
         return healthManager == null || healthManager.IsDead();
     }
-
-    // ============================================================
-    // GRID MANAGER
-    // ============================================================
 
     public GridManager GetGridManager()
     {
@@ -1034,10 +962,6 @@ public class AttackUnit : MonoBehaviour
             : Vector2Int.zero;
     }
 
-    // ============================================================
-    // ATTACK RANGE
-    // ============================================================
-
     public int GetAttackRange()
     {
         int maxRange = 0;
@@ -1080,10 +1004,6 @@ public class AttackUnit : MonoBehaviour
         return maxRange;
     }
 
-    // ============================================================
-    // EFFECTIVE DAMAGE
-    // ============================================================
-
     public int GetEffectiveDamage(AbilitySO abilitySO)
     {
         if (abilitySO == null)
@@ -1104,10 +1024,6 @@ public class AttackUnit : MonoBehaviour
         return Mathf.Max(0, damage);
     }
 
-    // ============================================================
-    // EFFECTIVE RANGE
-    // ============================================================
-
     public int GetEffectiveRange(AbilitySO abilitySO)
     {
         if (abilitySO == null)
@@ -1125,10 +1041,6 @@ public class AttackUnit : MonoBehaviour
 
         return Mathf.Max(1, range);
     }
-
-    // ============================================================
-    // DAY / NIGHT BONUSES
-    // ============================================================
 
     private int GetDayNightDamageBonus()
     {
@@ -1227,10 +1139,6 @@ public class AttackUnit : MonoBehaviour
             : manager.IsNight();
     }
 
-    // ============================================================
-    // ABILITY ACCESSORS
-    // ============================================================
-
     public List<AbilityData> GetRuntimeAbilities()
     {
         return abilities;
@@ -1280,10 +1188,6 @@ public class AttackUnit : MonoBehaviour
             abilities.Remove(data);
     }
 
-    // ============================================================
-    // TEAM AND REFERENCES
-    // ============================================================
-
     public Team GetTeam()
     {
         return healthManager == null ? Team.Ally : healthManager.GetTeam();
@@ -1313,10 +1217,6 @@ public class AttackUnit : MonoBehaviour
         FindUnitData();
         return unitData;
     }
-
-    // ============================================================
-    // GENERIC STATS
-    // ============================================================
 
     // Set by StatusEffectManager the first time this unit receives a
     // status effect. Null for units that never had one.
@@ -1391,10 +1291,6 @@ public class AttackUnit : MonoBehaviour
         return attackInProgress;
     }
 
-    // ============================================================
-    // CLEAR ATTACK
-    // ============================================================
-
     private void ClearPendingAttack()
     {
         animationEventAbility = null;
@@ -1405,10 +1301,6 @@ public class AttackUnit : MonoBehaviour
         waitingForEggLanding = false;
         attackInProgress = false;
     }
-
-    // ============================================================
-    // ADD ABILITY USE
-    // ============================================================
 
     public bool AddAbilityUse(AbilitySO abilitySO)
     {
@@ -1423,10 +1315,6 @@ public class AttackUnit : MonoBehaviour
         data.AddUse();
         return true;
     }
-
-    // ============================================================
-    // ENCOUNTER SETTINGS
-    // ============================================================
 
     public bool CountsTowardVictory()
     {

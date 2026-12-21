@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -49,10 +48,6 @@ public class MovementTilePrefabPreview : MonoBehaviour
 
     private Vector3 previewBaseScale;
     private Coroutine effectsCoroutine;
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -146,10 +141,6 @@ public class MovementTilePrefabPreview : MonoBehaviour
         UpdateMousePreview();
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     private void FindReferences()
     {
         if (gridManager == null)
@@ -184,18 +175,10 @@ public class MovementTilePrefabPreview : MonoBehaviour
                previewInstance != null;
     }
 
-    // ============================================================
-    // CREATE PREVIEW
-    // ============================================================
-
     private void CreatePreviewInstance()
     {
         if (previewPrefab == null)
         {
-            Debug.LogWarning(
-                "[MovementTilePrefabPreview] Preview prefab is not assigned.",
-                this
-            );
             return;
         }
 
@@ -207,20 +190,12 @@ public class MovementTilePrefabPreview : MonoBehaviour
 
         if (previewSpriteRenderer == null)
         {
-            Debug.LogWarning(
-                "[MovementTilePrefabPreview] Preview prefab has no SpriteRenderer.",
-                previewInstance
-            );
             return;
         }
 
         previewBaseScale = previewInstance.transform.localScale;
         SetPreviewAlpha(maxAlpha);
     }
-
-    // ============================================================
-    // CHARACTER ICON
-    // ============================================================
 
     private void UpdatePreviewSprite(HoverInfoTrigger selectedUnit)
     {
@@ -235,28 +210,16 @@ public class MovementTilePrefabPreview : MonoBehaviour
 
         if (character == null)
         {
-            Debug.LogWarning(
-                "[MovementTilePrefabPreview] No CharacterSO found for selected unit.",
-                selectedUnit
-            );
             return;
         }
 
         if (character.icon == null)
         {
-            Debug.LogWarning(
-                $"[MovementTilePrefabPreview] {character.characterName} has no icon assigned.",
-                selectedUnit
-            );
             return;
         }
 
         previewSpriteRenderer.sprite = character.icon;
     }
-
-    // ============================================================
-    // MOUSE PREVIEW
-    // ============================================================
 
     private void UpdateMousePreview()
     {
@@ -332,10 +295,6 @@ public class MovementTilePrefabPreview : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // PULSE AND TRANSPARENCY
-    // ============================================================
-
     private void StartEffectsCoroutine()
     {
         StopEffectsCoroutine();
@@ -408,10 +367,6 @@ public class MovementTilePrefabPreview : MonoBehaviour
         previewSpriteRenderer.color = color;
     }
 
-    // ============================================================
-    // HIDE PREVIEW
-    // ============================================================
-
     private void HidePreview()
     {
         hasLastHoveredCell = false;
@@ -429,18 +384,10 @@ public class MovementTilePrefabPreview : MonoBehaviour
         SetPreviewAlpha(maxAlpha);
     }
 
-    // ============================================================
-    // PUBLIC API
-    // ============================================================
-
     public void ClearPreview()
     {
         HidePreview();
     }
-
-    // ============================================================
-    // CLEANUP
-    // ============================================================
 
     private void OnDisable()
     {

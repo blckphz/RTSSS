@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -97,10 +96,6 @@ public class BombAttack : AbilitySO
         return Mathf.Max(0, radius);
     }
 
-    // ============================================================
-    // EXPLOSION PREVIEW
-    // ============================================================
-
     public List<Vector2Int> GetExplosionTiles(
         GridManager gridManager,
         Vector2Int center,
@@ -146,10 +141,6 @@ public class BombAttack : AbilitySO
             center,
             GetEffectiveExplosionRadius(null));
     }
-
-    // ============================================================
-    // SHARED SHAPE CALCULATIONS
-    // ============================================================
 
     public static int GetExplosionDistance(
         int x,
@@ -210,10 +201,6 @@ public class BombAttack : AbilitySO
     public override ClickTileTargeting TileTargeting =>
         ClickTileTargeting.EmptyTileOnly;
 
-    // ============================================================
-    // USE ON OBJECT
-    // ============================================================
-
     public override bool Use(GameObject user, GameObject target)
     {
         if (!base.Use(user, target))
@@ -249,10 +236,6 @@ public class BombAttack : AbilitySO
         return LaunchProjectile(user, gridManager, targetTile);
     }
 
-    // ============================================================
-    // USE ON TILE
-    // ============================================================
-
     public override bool UseAtTile(
         GameObject user,
         GridManager gridManager,
@@ -264,10 +247,6 @@ public class BombAttack : AbilitySO
         return LaunchProjectile(user, gridManager, targetTile);
     }
 
-    // ============================================================
-    // LAUNCH PROJECTILE
-    // ============================================================
-
     private bool LaunchProjectile(
         GameObject user,
         GridManager gridManager,
@@ -278,15 +257,11 @@ public class BombAttack : AbilitySO
 
         if (bombProjectilePrefab == null)
         {
-            Debug.LogWarning(
-                "BombAttack: Bomb projectile prefab is not assigned.");
             return false;
         }
 
         if (explosionPrefab == null)
         {
-            Debug.LogWarning(
-                "BombAttack: Explosion prefab is not assigned.");
             return false;
         }
 
@@ -312,10 +287,6 @@ public class BombAttack : AbilitySO
 
         if (projectile == null)
         {
-            Debug.LogError(
-                "BombAttack: Projectile prefab has no BombProjectile component.",
-                projectileObject);
-
             Destroy(projectileObject);
             return false;
         }
@@ -343,17 +314,8 @@ public class BombAttack : AbilitySO
             shape,
             this);
 
-        Debug.Log(
-            $"[BombAttack] Launched bomb | " +
-            $"Ability={name} | Damage={effectiveDamage}",
-            projectileObject);
-
         return true;
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     public override void AddBehaviours(
         List<AbilityBehaviour> behaviours,
@@ -393,7 +355,6 @@ public class BombAttack : AbilitySO
             {
                 explosive.AddStat("Knockback", "Yes");
             }
-
         }
 
         behaviours.Add(explosive);

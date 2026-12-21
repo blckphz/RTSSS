@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,10 +11,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     [SerializeField] private RectTransform backgroundTransform;
     [SerializeField] private CanvasGroup backgroundCanvasGroup;
 
-    // =========================================================
-    // LETTER WAVE
-    // =========================================================
-
     [Header("Letter Wave")]
     [SerializeField] private bool enableLetterWave = true;
 
@@ -26,19 +21,11 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     [SerializeField] private float letterWaveHeight = 3f;
     [SerializeField] private float letterWaveCooldown = 0.6f;
 
-    // =========================================================
-    // HOVER WAVE SPEED
-    // =========================================================
-
     [Header("Hover Wave Speed")]
     [SerializeField] private float normalWaveSpeed = 5f;
     [SerializeField] private float hoverWaveSpeed = 8f;
 
     private bool isHovered;
-
-    // =========================================================
-    // TEXT IDLE JUICE
-    // =========================================================
 
     [Header("Text Idle Juice")]
     [SerializeField] private float textBreathingAmount = 0.025f;
@@ -50,10 +37,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     [SerializeField] private float textRotationAmount = 0.8f;
     [SerializeField] private float textRotationSpeed = 1.2f;
 
-    // =========================================================
-    // BACKGROUND JUICE
-    // =========================================================
-
     [Header("Background Idle Juice")]
     [SerializeField] private bool enableBackgroundBreathing = true;
 
@@ -61,10 +44,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     [SerializeField] private float backgroundPulseSpeed = 1.8f;
 
     [SerializeField] private float backgroundAlphaAmount = 0.08f;
-
-    // =========================================================
-    // ROUND CHANGE PUNCH
-    // =========================================================
 
     [Header("Round Change Punch")]
     [SerializeField] private float punchScale = 1.25f;
@@ -75,10 +54,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
     [SerializeField] private float textSquashAmount = 0.12f;
     [SerializeField] private float rotationPunchAmount = 5f;
-
-    // =========================================================
-    // INTERNAL
-    // =========================================================
 
     private Vector3 originalTextScale;
     private Vector3 originalTextPosition;
@@ -91,10 +66,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     private string cachedText;
 
     private Coroutine punchCoroutine;
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
@@ -147,10 +118,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
         AnimateBackground();
     }
 
-    // =========================================================
-    // MOUSE HOVER
-    // =========================================================
-
     public void OnPointerEnter(PointerEventData eventData)
     {
         isHovered = true;
@@ -160,10 +127,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     {
         isHovered = false;
     }
-
-    // =========================================================
-    // CACHE TMP GEOMETRY
-    // =========================================================
 
     private void CacheBaseVertices()
     {
@@ -218,10 +181,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
             TMP_VertexDataUpdateFlags.Vertices
         );
     }
-
-    // =========================================================
-    // LETTER WAVE
-    // =========================================================
 
     private void AnimateLetterWave()
     {
@@ -349,10 +308,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
         );
     }
 
-    // =========================================================
-    // TEXT IDLE JUICE
-    // =========================================================
-
     private void AnimateIdleText()
     {
         if (textTransform == null)
@@ -383,10 +338,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
             Quaternion.Euler(0f, 0f, rotation);
     }
 
-    // =========================================================
-    // BACKGROUND JUICE
-    // =========================================================
-
     private void AnimateBackground()
     {
         if (backgroundTransform == null ||
@@ -410,10 +361,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
         }
     }
 
-    // =========================================================
-    // ROUND CHANGE PUNCH
-    // =========================================================
-
     public void PlayRoundPunch()
     {
         if (punchCoroutine != null)
@@ -426,7 +373,7 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     {
         float elapsed = 0f;
 
-        // TEXT PUNCH
+        // Text punch
         while (elapsed < punchDuration)
         {
             elapsed += Time.unscaledDeltaTime;
@@ -467,7 +414,7 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
             yield return null;
         }
 
-        // BACKGROUND PUNCH
+        // Background punch
         elapsed = 0f;
 
         while (elapsed < backgroundPunchDuration)
@@ -495,10 +442,6 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
 
         punchCoroutine = null;
     }
-
-    // =========================================================
-    // RESTORE
-    // =========================================================
 
     private void RestoreTextTransform()
     {

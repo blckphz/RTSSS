@@ -13,25 +13,16 @@ public class WalkParticleManager : MonoBehaviour
     [Header("Particle Root")]
     [SerializeField] private Transform particleRoot;
 
-    [Header("Debug")]
-    [SerializeField] private bool debugLogs = true;
-
     private readonly Queue<GameObject> availableParticles =
         new Queue<GameObject>();
 
     private readonly List<GameObject> activeParticles =
         new List<GameObject>();
 
-
     private void Awake()
     {
         if (Instance != null && Instance != this)
         {
-            Debug.LogWarning(
-                "[WalkParticles][Manager] Duplicate manager found. Destroying this object.",
-                this
-            );
-
             Destroy(gameObject);
             return;
         }
@@ -41,64 +32,32 @@ public class WalkParticleManager : MonoBehaviour
         if (particleRoot == null)
         {
             particleRoot = transform;
-
-            DebugLog(
-                "Particle Root not assigned. Using manager Transform."
-            );
         }
-
-        DebugLog(
-            $"Awake. Prefab = " +
-            $"{(walkParticlePrefab != null ? walkParticlePrefab.name : "NULL")}, " +
-            $"Pool Size = {initialPoolSize}, " +
-            $"Expandable = {expandablePool}"
-        );
 
         PrewarmPool();
     }
 
-
     private void OnEnable()
     {
         UnitMoveBrain.OnWalkParticleTile += HandleWalkParticleTile;
-
-        DebugLog(
-            "Subscribed to tile particle event."
-        );
     }
-
 
     private void OnDisable()
     {
         UnitMoveBrain.OnWalkParticleTile -= HandleWalkParticleTile;
 
-        DebugLog(
-            "Unsubscribed from tile particle event."
-        );
-
         ReleaseAllParticles();
     }
-
 
     private void Update()
     {
         CheckFinishedParticles();
     }
 
-
-    // ============================================================
-    // POOL
-    // ============================================================
-
     private void PrewarmPool()
     {
         if (walkParticlePrefab == null)
         {
-            Debug.LogError(
-                "[WalkParticles][Manager] Walk Particle Prefab is NOT assigned!",
-                this
-            );
-
             return;
         }
 
@@ -122,12 +81,7 @@ public class WalkParticleManager : MonoBehaviour
                 );
             }
         }
-
-        DebugLog(
-            $"Pool ready. Available particles = {availableParticles.Count}"
-        );
     }
-
 
     private GameObject CreateParticleInstance()
     {
@@ -159,7 +113,6 @@ public class WalkParticleManager : MonoBehaviour
         return particle;
     }
 
-
     private GameObject GetParticleFromPool()
     {
         while (availableParticles.Count > 0)
@@ -175,25 +128,11 @@ public class WalkParticleManager : MonoBehaviour
 
         if (!expandablePool)
         {
-            Debug.LogWarning(
-                "[WalkParticles][Manager] Pool is empty and Expandable Pool is disabled.",
-                this
-            );
-
             return null;
         }
 
-        DebugLog(
-            "Pool empty. Creating additional particle."
-        );
-
         return CreateParticleInstance();
     }
-
-
-    // ============================================================
-    // TILE PARTICLE
-    // ============================================================
 
     private void HandleWalkParticleTile(
         Vector3 worldPosition
@@ -204,11 +143,6 @@ public class WalkParticleManager : MonoBehaviour
 
         if (particle == null)
         {
-            Debug.LogWarning(
-                "[WalkParticles][Manager] Could not get particle for tile.",
-                this
-            );
-
             return;
         }
 
@@ -235,19 +169,7 @@ public class WalkParticleManager : MonoBehaviour
         PlayParticleSystems(
             particle
         );
-
-        DebugLog(
-            $"Tile particle spawned -> " +
-            $"Position={worldPosition}, " +
-            $"Active={activeParticles.Count}, " +
-            $"Available={availableParticles.Count}"
-        );
     }
-
-
-    // ============================================================
-    // PLAY
-    // ============================================================
 
     private void PlayParticleSystems(
         GameObject particle
@@ -265,11 +187,6 @@ public class WalkParticleManager : MonoBehaviour
 
         if (systems.Length == 0)
         {
-            Debug.LogError(
-                $"[WalkParticles][Manager] NO ParticleSystem found -> {particle.name}",
-                particle
-            );
-
             return;
         }
 
@@ -289,11 +206,6 @@ public class WalkParticleManager : MonoBehaviour
             system.Play(true);
         }
     }
-
-
-    // ============================================================
-    // FINISHED PARTICLES
-    // ============================================================
 
     private void CheckFinishedParticles()
     {
@@ -362,19 +274,8 @@ public class WalkParticleManager : MonoBehaviour
             );
 
             activeParticles.RemoveAt(i);
-
-            DebugLog(
-                $"Tile particle finished -> " +
-                $"Active={activeParticles.Count}, " +
-                $"Available={availableParticles.Count}"
-            );
         }
     }
-
-
-    // ============================================================
-    // RETURN TO POOL
-    // ============================================================
 
     private void ReturnParticleToPool(
         GameObject particle
@@ -405,11 +306,6 @@ public class WalkParticleManager : MonoBehaviour
             particle
         );
     }
-
-
-    // ============================================================
-    // CLEANUP
-    // ============================================================
 
     private void ReleaseAllParticles()
     {
@@ -451,20 +347,5 @@ public class WalkParticleManager : MonoBehaviour
         }
 
         activeParticles.Clear();
-    }
-
-
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    private void DebugLog(
-        string message
-    )
-    {
-        if (!debugLogs)
-        {
-            return;
-        }
     }
 }

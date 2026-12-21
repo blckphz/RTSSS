@@ -1,17 +1,9 @@
-
 using UnityEngine;
 using Unity.Cinemachine;
-using StackTrace = System.Diagnostics.StackTrace;
-using StackFrame = System.Diagnostics.StackFrame;
-using System.IO;
 
 public class ScreenShaker : MonoBehaviour
 {
     public static ScreenShaker Instance { get; private set; }
-
-    // =====================================================
-    // CINEMACHINE
-    // =====================================================
 
     [Header("Cinemachine")]
     [SerializeField]
@@ -19,28 +11,9 @@ public class ScreenShaker : MonoBehaviour
 
     private CinemachineBasicMultiChannelPerlin perlin;
 
-    // =====================================================
-    // SHAKE STATE
-    // =====================================================
-
     private float shakeTimer;
     private float shakeTimerTotal;
     private float startingIntensity;
-
-    // =====================================================
-    // DEBUG
-    // =====================================================
-
-    [Header("Debug")]
-    [SerializeField]
-    private bool debugShakeCalls = true;
-
-    [SerializeField]
-    private bool showFullStackTrace = false;
-
-    // =====================================================
-    // UNITY
-    // =====================================================
 
     private void Awake()
     {
@@ -65,16 +38,11 @@ public class ScreenShaker : MonoBehaviour
 
         if (cinemachineCamera == null)
         {
-            Debug.LogError("[ScreenShaker] Could not find a CinemachineCamera!");
             return;
         }
 
         if (perlin == null)
         {
-            Debug.LogError(
-                "[ScreenShaker] CinemachineBasicMultiChannelPerlin missing!",
-                cinemachineCamera
-            );
             return;
         }
 
@@ -91,7 +59,8 @@ public class ScreenShaker : MonoBehaviour
         if (shakeTimer > 0f)
         {
             float t = shakeTimer / shakeTimerTotal;
-            perlin.AmplitudeGain = Mathf.Lerp(0f, startingIntensity, t);
+            // Falls off quickly at first, so hits feel sharp rather than wobbly.
+            perlin.AmplitudeGain = startingIntensity * t * t;
             perlin.FrequencyGain = 1f;
         }
         else
@@ -100,61 +69,19 @@ public class ScreenShaker : MonoBehaviour
         }
     }
 
-    // =====================================================
-    // SHAKE
-    // =====================================================
-
     public void Shake(float intensity, float duration = 0.15f)
     {
         if (perlin == null)
         {
-            Debug.LogWarning("[ScreenShaker] Shake requested, but Perlin noise is not connected!");
             return;
         }
 
-        // -------------------------------------------------
-        // DEBUG CALLER INFORMATION
-        // -------------------------------------------------
-
-        if (debugShakeCalls)
-        {
-            StackTrace stackTrace = new StackTrace(1, true);
-
-            StackFrame callerFrame = stackTrace.GetFrame(0);
-
-            string callerInfo = "Unknown caller";
-
-            if (callerFrame != null)
-            {
-                var method = callerFrame.GetMethod();
-
-                string scriptName = method?.DeclaringType?.Name ?? "Unknown Script";
-                string methodName = method?.Name ?? "Unknown Method";
-
-                string fileName = callerFrame.GetFileName();
-                int lineNumber = callerFrame.GetFileLineNumber();
-
-                callerInfo = $"{scriptName}.{methodName}()";
-
-                if (!string.IsNullOrEmpty(fileName))
-                {
-                    callerInfo += $" | {Path.GetFileName(fileName)}:{lineNumber}";
-                }
-            }
-
-           
-
-
-
-            if (showFullStackTrace)
-            {
-                UnityEngine.Debug.Log(stackTrace.ToString(), this);
-            }
-        }
-
-        // -------------------------------------------------
-        // PROTECT AGAINST INVALID VALUES
-        // -------------------------------------------------
+        // A weaker shake never cuts off a stronger one still playing.
+        float current = shakeTimer > 0f
+            ? startingIntensity * (shakeTimer / shakeTimerTotal) * (shakeTimer / shakeTimerTotal)
+            : 0f;
+        if (Mathf.Max(0f, intensity) * GameSettings.ScreenShake < current)
+            return;
 
         // Scaled by the Screen Shake slider in the options menu.
         startingIntensity =
@@ -166,24 +93,15 @@ public class ScreenShaker : MonoBehaviour
         perlin.FrequencyGain = 1f;
     }
 
-    // =====================================================
-    // STATIC SHAKE
-    // =====================================================
-
     public static void ShakeScreen(float intensity, float duration = 0.15f)
     {
         if (Instance == null)
         {
-            Debug.LogWarning("[ScreenShaker] Instance not found!");
             return;
         }
 
         Instance.Shake(intensity, duration);
     }
-
-    // =====================================================
-    // HELPER METHODS
-    // =====================================================
 
     private void ResetPerlin()
     {

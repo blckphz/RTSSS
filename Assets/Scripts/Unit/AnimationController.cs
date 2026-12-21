@@ -1,4 +1,3 @@
-
 using System.Collections;
 using UnityEngine;
 
@@ -45,10 +44,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
     // Last calculated attack direction
     private Vector2Int currentAttackDirection = Vector2Int.up;
 
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         if (animator == null)
@@ -56,19 +51,11 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         if (animator == null)
         {
-            Debug.LogError(
-                "[AnimationController] Animator reference is missing.",
-                this
-            );
             return;
         }
 
         if (animator.runtimeAnimatorController == null)
         {
-            Debug.LogError(
-                "[AnimationController] Animator has no controller.",
-                this
-            );
             return;
         }
 
@@ -78,10 +65,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         if (!string.IsNullOrEmpty(attackSequenceBool))
             animator.SetBool(attackSequenceBool, false);
     }
-
-    // ============================================================
-    // MELEE PREFAB REGISTRATION
-    // ============================================================
 
     public void RegisterMelee(meleeBehav melee)
     {
@@ -119,10 +102,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         return currentAttackDirection;
     }
 
-    // ============================================================
-    // ATTACK SEQUENCE BOOL
-    // ============================================================
-
     public void SetAttackSequenceActive(bool active)
     {
         if (animator == null || string.IsNullOrEmpty(attackSequenceBool))
@@ -138,10 +117,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         return animator.GetBool(attackSequenceBool);
     }
-
-    // ============================================================
-    // GENERIC ATTACK
-    // ============================================================
 
     public void PlayAttackAnimation()
     {
@@ -170,10 +145,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         if (attackUnit != null)
             attackUnit.OnAttackAnimationFinished();
     }
-
-    // ============================================================
-    // CONVERT DIRECTION
-    // ============================================================
 
     private Vector2Int ConvertDirectionToWorldDirection(
         Vector2Int direction)
@@ -217,10 +188,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
             : Vector2Int.left;
     }
 
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
-
     public void SetMovementDirection(Vector2Int direction)
     {
         if (animator == null || direction == Vector2Int.zero)
@@ -243,10 +210,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         else if (visualDirection == Vector2Int.right)
             PlayWalkRight();
     }
-
-    // ============================================================
-    // WALK
-    // ============================================================
 
     private void PlayWalkUp()
     {
@@ -275,10 +238,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         if (string.IsNullOrEmpty(stateName))
         {
-            Debug.LogWarning(
-                "[AnimationController] Walk state is empty.",
-                this
-            );
             return;
         }
 
@@ -287,10 +246,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         animator.Play(stateName, 0, 0f);
     }
-
-    // ============================================================
-    // ENEMY ATTACK
-    // ============================================================
 
     public void PlayEnemyAttack(Vector2Int direction)
     {
@@ -329,11 +284,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         if (attackAnimatorLayerIndex < 0)
         {
-            Debug.LogError(
-                "[AnimationController] Attack layer not found: "
-                + attackAnimatorLayerName,
-                this
-            );
             return;
         }
 
@@ -357,10 +307,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
 
         if (string.IsNullOrEmpty(stateToPlay))
         {
-            Debug.LogError(
-                "[AnimationController] Enemy attack state is empty.",
-                this
-            );
             return;
         }
 
@@ -390,10 +336,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         PlayEnemyAttack(direction);
     }
 
-    // ============================================================
-    // ATTACK HIT
-    // ============================================================
-
     public void AttackHit()
     {
         if (attackHitEventReceived)
@@ -408,10 +350,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
             attackUnit.OnAttackAnimationEvent();
     }
 
-    // ============================================================
-    // ATTACK FINISHED
-    // ============================================================
-
     public void AttackFinished()
     {
         attackFinishedEventReceived = true;
@@ -424,29 +362,17 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
             attackUnit.OnAttackAnimationFinished();
     }
 
-    // ============================================================
-    // WAIT FOR ATTACK HIT
-    // ============================================================
-
     public IEnumerator WaitForAttackHit()
     {
         while (!attackHitEventReceived)
             yield return null;
     }
 
-    // ============================================================
-    // WAIT FOR ENEMY ATTACK FINISHED
-    // ============================================================
-
     public IEnumerator WaitForEnemyAttackFinished()
     {
         while (!attackFinishedEventReceived)
             yield return null;
     }
-
-    // ============================================================
-    // BACKWARD COMPATIBILITY
-    // ============================================================
 
     public void PlayEnemyAttackDown(Vector2Int direction)
     {
@@ -459,10 +385,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
     {
         PlayEnemyAttack(attackerTile, targetTile);
     }
-
-    // ============================================================
-    // IDLE
-    // ============================================================
 
     public void PlayIdle()
     {
@@ -477,18 +399,10 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         animator.Play(idleState, 0, 0f);
     }
 
-    // ============================================================
-    // STOP WALKING
-    // ============================================================
-
     public void StopWalking()
     {
         isWalking = false;
     }
-
-    // ============================================================
-    // CHECK CURRENT STATE
-    // ============================================================
 
     private bool IsCurrentState(
         string stateName,
@@ -506,10 +420,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         return stateInfo.IsName(stateName);
     }
 
-    // ============================================================
-    // GET ATTACK LAYER INDEX
-    // ============================================================
-
     public int GetAttackAnimatorLayerIndex()
     {
         if (animator == null)
@@ -524,10 +434,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
         return attackAnimatorLayerIndex;
     }
 
-    // ============================================================
-    // GET ANIMATOR
-    // ============================================================
-
     public Animator GetAnimator()
     {
         return animator;
@@ -537,10 +443,6 @@ public class AnimationController : MonoBehaviour, IAttackAnimation
     {
         return attackAnimatorLayerName;
     }
-
-    // ============================================================
-    // PUBLIC STATE
-    // ============================================================
 
     public bool IsWalking() => isWalking;
     public bool HasAttackHit() => attackHitEventReceived;

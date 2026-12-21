@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -71,10 +70,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
     [SerializeField] private float hoverScale = 1.1f;
     [SerializeField] private float hoverDuration = 0.15f;
 
-    // =========================================================
-    // INTERNAL
-    // =========================================================
-
     private Vector3 originalScale;
     private Quaternion originalRotation;
 
@@ -106,10 +101,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
     private bool activationAnimationPlaying;
 
     private float activationRotationDirection = 1f;
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
@@ -171,10 +162,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         }
     }
 
-    // =========================================================
-    // PAUSE INTERACTION
-    // =========================================================
-
     private void LateUpdate()
     {
         if (canvasGroup == null)
@@ -185,10 +172,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         canvasGroup.interactable = canInteract;
         canvasGroup.blocksRaycasts = canInteract;
     }
-
-    // =========================================================
-    // RESET BUTTON
-    // =========================================================
 
     public void ResetNextRoundButton()
     {
@@ -243,10 +226,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         }
     }
 
-    // =========================================================
-    // ENABLE BUTTON
-    // =========================================================
-
     public void EnableNextRoundButton()
     {
         if (buttonTransform == null || isActive)
@@ -257,15 +236,15 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         // RANDOMIZE DIRECTION: 50/50
         reverseSpriteDirection = Random.value < 0.5f;
 
-        // RANDOMIZE WHICH SPRITE MOVES FIRST
+        // Randomize which sprite moves first
         leftSpriteGoesFirst = Random.value < 0.5f;
         idleLeftSpriteGoesFirst = Random.value < 0.5f;
 
-        // RANDOMIZE ROTATION DIRECTION
+        // Randomize rotation direction
         activationRotationDirection =
             Random.value < 0.5f ? 1f : -1f;
 
-        // RESET SPRITE POSITIONS
+        // Reset sprite positions
         if (leftSprite != null)
             leftSprite.anchoredPosition = leftOriginalPosition;
 
@@ -291,16 +270,12 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             StartCoroutine(ActivationJuiceAnimation());
     }
 
-    // =========================================================
-    // ACTIVATION JUICE ANIMATION
-    // =========================================================
-
     private IEnumerator ActivationJuiceAnimation()
     {
         float halfDuration = activationDuration * 0.45f;
         float elapsed = 0f;
 
-        // PHASE 1
+        // Phase 1
 
         while (elapsed < halfDuration)
         {
@@ -333,7 +308,7 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             yield return null;
         }
 
-        // PHASE 2
+        // Phase 2
 
         elapsed = 0f;
 
@@ -368,7 +343,7 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             yield return null;
         }
 
-        // PHASE 3
+        // Phase 3
 
         elapsed = 0f;
 
@@ -401,10 +376,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         activationAnimationPlaying = false;
         activationCoroutine = null;
     }
-
-    // =========================================================
-    // HOVER PROGRESS
-    // =========================================================
 
     private void UpdateHoverProgress()
     {
@@ -439,10 +410,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             );
         }
     }
-
-    // =========================================================
-    // BUTTON PULSE AND HOVER SCALE
-    // =========================================================
 
     private void UpdateButtonPulse()
     {
@@ -518,10 +485,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         );
     }
 
-    // =========================================================
-    // SPRITE OVERSHOOT
-    // =========================================================
-
     private float CalculateOvershoot(float t)
     {
         return Mathf.Sin(t * Mathf.PI * 0.95f)
@@ -529,10 +492,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
                * (1f - t)
                + Mathf.Sin(t * Mathf.PI * 0.45f);
     }
-
-    // =========================================================
-    // SPRITE MOVEMENT
-    // =========================================================
 
     private void UpdateSpriteMovement()
     {
@@ -622,10 +581,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             secondSprite.anchoredPosition = secondTarget;
     }
 
-    // =========================================================
-    // START IDLE ANIMATION
-    // =========================================================
-
     private void UpdateIdleLift()
     {
         if (idleLiftInterval <= 0f)
@@ -641,10 +596,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             idleAnimationRunning = true;
         }
     }
-
-    // =========================================================
-    // IDLE LIFT AND SIDEWAYS MOVEMENT
-    // =========================================================
 
     private Vector2 GetIdleOffset(
         bool leftGoesFirst,
@@ -681,10 +632,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         return new Vector2(sideMovement, verticalMovement);
     }
 
-    // =========================================================
-    // CANVAS GROUP FADE
-    // =========================================================
-
     private void UpdateCanvasGroup()
     {
         if (canvasGroup == null)
@@ -700,10 +647,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             Time.deltaTime * fadeSpeed
         );
     }
-
-    // =========================================================
-    // POINTER ENTER
-    // =========================================================
 
     public void OnPointerEnter(PointerEventData eventData)
     {
@@ -735,10 +678,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
             hoverObject.SetActive(true);
     }
 
-    // =========================================================
-    // POINTER EXIT
-    // =========================================================
-
     public void OnPointerExit(PointerEventData eventData)
     {
         SetHoverExit();
@@ -755,10 +694,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
         hoverSizeAnimationActive = false;
         punchTimer = 0f;
     }
-
-    // =========================================================
-    // PUBLIC HOVER METHODS
-    // =========================================================
 
     public void OnButtonHover()
     {
@@ -799,10 +734,6 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
 
         SetHoverExit();
     }
-
-    // =========================================================
-    // BUTTON PRESSED SOUND
-    // =========================================================
 
     public void OnButtonPressed()
     {

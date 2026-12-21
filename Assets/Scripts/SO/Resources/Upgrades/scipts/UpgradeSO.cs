@@ -35,22 +35,21 @@ public abstract class UpgradeSO : ScriptableObject
     // (starting ring and the reward after a normal fight).
     public virtual bool CountsAsRing => false;
 
+    // True when the upgrade can be bought again and every copy adds its
+    // effect on top. Such upgrades keep showing up in reward choices.
+    public virtual bool Stackable => false;
+
     public virtual void Apply(CharacterSO character)
     {
         if (character == null)
         {
-            Debug.LogError("[UpgradeSO] Character is null.");
             return;
         }
     }
 
-    // ============================================================
-    // TOOLTIP
-    //
     // Shown when hovering the upgrade in the perk bar: name,
     // description, then whatever AppendTooltipStats adds (its numbers
     // and what it has done this run, see RunStats).
-    // ============================================================
 
     public string BuildTooltip(bool includeDescription = true)
     {
@@ -99,7 +98,6 @@ public abstract class UpgradeSO : ScriptableObject
     {
         if (unitData == null)
         {
-            Debug.LogError("[UpgradeSO] UnitData is null.");
             return;
         }
     }

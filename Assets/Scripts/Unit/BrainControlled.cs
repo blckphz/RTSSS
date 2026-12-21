@@ -19,10 +19,6 @@ public class BrainControlled : MonoBehaviour,
 
     public int RoundsLeft => roundsLeft;
 
-    // ============================================================
-    // APPLY
-    // ============================================================
-
     // appliedDuringEnemyTurn: the round that is ending right now does
     // not count, otherwise an enemy's control would lose a round at once.
     public static BrainControlled Apply(
@@ -67,10 +63,6 @@ public class BrainControlled : MonoBehaviour,
 
         indicator = newIndicator;
     }
-
-    // ============================================================
-    // COUNTDOWN
-    // ============================================================
 
     // IRoundEndListener: called after the enemy turn.
     public void OnRoundEnd()
@@ -119,10 +111,6 @@ public class BrainControlled : MonoBehaviour,
         return true;
     }
 
-    // ============================================================
-    // RELEASE
-    // ============================================================
-
     public void Release()
     {
         if (released)
@@ -155,10 +143,6 @@ public class BrainControlled : MonoBehaviour,
             Destroy(indicator);
     }
 
-    // ============================================================
-    // INFO PANEL
-    // ============================================================
-
     public List<string> GetConditions()
     {
         List<string> conditions = new List<string>();
@@ -169,12 +153,8 @@ public class BrainControlled : MonoBehaviour,
         return conditions;
     }
 
-    // ============================================================
-    // REFRESH
-    //
     // The unit changed sides, so highlights and the info panel that
     // are on screen right now have to be redrawn.
-    // ============================================================
 
     private static void RefreshBoard()
     {

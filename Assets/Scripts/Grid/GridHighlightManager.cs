@@ -1,5 +1,4 @@
-﻿
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -102,7 +101,6 @@ public class GridHighlightManager : MonoBehaviour
 
     private bool dragPreviewIsHeal;
 
-
     private Vector2Int placementPosition;
     private bool hasPlacementPosition;
 
@@ -148,9 +146,6 @@ public class GridHighlightManager : MonoBehaviour
         UnitMoveBrain.OnMovementFinished -= HandleAnyUnitMovementFinished;
     }
 
-    // ============================================================
-    // HIDE WHILE ANY UNIT MOVES
-    // ============================================================
     // While any unit (player or enemy) is walking, the grid stops
     // drawing ability ranges, bomb previews, target outlines and
     // pulses, drag previews and the movement range. The underlying
@@ -204,10 +199,6 @@ public class GridHighlightManager : MonoBehaviour
         UpdateTargetPulse();
     }
 
-    // ============================================================
-    // REFERENCES
-    // ============================================================
-
     private void FindReferences()
     {
         if (gridManager == null)
@@ -216,10 +207,6 @@ public class GridHighlightManager : MonoBehaviour
         if (brain == null)
             brain = FindFirstObjectByType<GridHighlightBrain>();
     }
-
-    // ============================================================
-    // PLAYER HIGHLIGHT LOCK
-    // ============================================================
 
     public void SetPlayerHighlightsDisabled(bool disabled)
     {
@@ -288,10 +275,6 @@ public class GridHighlightManager : MonoBehaviour
         ClearDragAbilityPreview();
     }
 
-    // ============================================================
-    // GRID REFRESH
-    // ============================================================
-
     public void RefreshGrid()
     {
         FindReferences();
@@ -346,10 +329,6 @@ public class GridHighlightManager : MonoBehaviour
 
         return visuals;
     }
-
-    // ============================================================
-    // REFRESH
-    // ============================================================
 
     private void RefreshAllVisibleCells()
     {
@@ -416,7 +395,7 @@ public class GridHighlightManager : MonoBehaviour
             return;
         }
 
-        // CARD DRAG ABILITY PREVIEW
+        // Card drag ability preview
         if (dragPreviewCells.Contains(position))
         {
             if (dragPreviewIsHeal)
@@ -426,7 +405,6 @@ public class GridHighlightManager : MonoBehaviour
 
             return;
         }
-
 
         // BOMB PREVIEW MUST BE CHECKED BEFORE ABILITY CELLS.
         // This ensures explosion tiles show the ripple even when
@@ -484,10 +462,6 @@ public class GridHighlightManager : MonoBehaviour
 
         visual.Reset();
     }
-
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
 
     public void ShowMovementRange(
         Vector2Int centerPosition,
@@ -585,10 +559,6 @@ public class GridHighlightManager : MonoBehaviour
         return movementCells.Count > 0;
     }
 
-    // ============================================================
-    // MOVEMENT SUPPRESSION
-    // ============================================================
-
     public void DisableMovementRangeImmediately(string reason)
     {
         suppressMovementHighlight = true;
@@ -619,10 +589,6 @@ public class GridHighlightManager : MonoBehaviour
     {
         DisableMovementRangeImmediately("Bomb spawned");
     }
-
-    // ============================================================
-    // ABILITY TILES
-    // ============================================================
 
     public void ShowAbilityTiles(
         List<Vector2Int> positions,
@@ -675,10 +641,6 @@ public class GridHighlightManager : MonoBehaviour
 
         ResetShotgunDirection();
     }
-
-    // ============================================================
-    // DIRECTIONAL ABILITY PREVIEW
-    // ============================================================
 
     public void RefreshAbilityPreview()
     {
@@ -896,11 +858,7 @@ public class GridHighlightManager : MonoBehaviour
         return abilityCells.Contains(position);
     }
 
-    // ============================================================
-    // IMPACT PREVIEW (BOMB BLAST AND OTHER AREA ABILITIES)
-    //
     // Any ability that answers AbilitySO.TryGetImpactPreview gets it.
-    // ============================================================
 
     private void RefreshBombExplosionPreview()
     {
@@ -1010,10 +968,6 @@ public class GridHighlightManager : MonoBehaviour
         tempCellList.Clear();
     }
 
-    // ============================================================
-    // CURRENT ABILITY
-    // ============================================================
-
     public void SetCurrentAbility(AbilitySO ability)
     {
         if (currentAbility == ability)
@@ -1036,10 +990,6 @@ public class GridHighlightManager : MonoBehaviour
     {
         return currentAbilityIsHeal;
     }
-
-    // ============================================================
-    // ACTIVATE ABILITY
-    // ============================================================
 
     private bool IsTargetFootprintInAbilityCells(GameObject target)
     {
@@ -1106,20 +1056,12 @@ public class GridHighlightManager : MonoBehaviour
         return true;
     }
 
-    // ============================================================
-    // CLEAR TARGET VISUALS
-    // ============================================================
-
     private void ClearAbilityTargetVisualsOnly()
     {
         ClearAllTargetHovers();
         ClearAllTargetPulse();
         RefreshCells(abilityCells);
     }
-
-    // ============================================================
-    // CURRENT RANGE USER
-    // ============================================================
 
     private void SetCurrentRangeUser(GameObject user)
     {
@@ -1159,10 +1101,6 @@ public class GridHighlightManager : MonoBehaviour
     {
         return currentRangeUser;
     }
-
-    // ============================================================
-    // TARGET VALIDATION
-    // ============================================================
 
     private bool IsValidAbilityTarget(GameObject target)
     {
@@ -1242,10 +1180,6 @@ public class GridHighlightManager : MonoBehaviour
                IsValidAbilityTarget(target);
     }
 
-    // ============================================================
-    // TARGET HOVERS
-    // ============================================================
-
     private void RefreshAllTargetHovers()
     {
         ClearAllTargetHovers();
@@ -1314,10 +1248,6 @@ public class GridHighlightManager : MonoBehaviour
 
         activeAbilityOutlines.Clear();
     }
-
-    // ============================================================
-    // TARGET PULSE
-    // ============================================================
 
     private void AddTargetPulse(Transform target)
     {
@@ -1408,10 +1338,6 @@ public class GridHighlightManager : MonoBehaviour
         targetOriginalScales.Clear();
     }
 
-    // ============================================================
-    // PLACEMENT
-    // ============================================================
-
     public void SetPlacementTile(Vector2Int position)
     {
         if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
@@ -1464,10 +1390,6 @@ public class GridHighlightManager : MonoBehaviour
         return hasPlacementPosition && placementPosition == position;
     }
 
-    // ============================================================
-    // EXPLOSION
-    // ============================================================
-
     public void FlashExplosionTile(Vector2Int position)
     {
         if (gridManager == null || !gridManager.IsInsideGrid(position))
@@ -1491,10 +1413,6 @@ public class GridHighlightManager : MonoBehaviour
         explosionCells.Remove(position);
         RefreshTile(position);
     }
-
-    // ============================================================
-    // CLEAR
-    // ============================================================
 
     public void ClearAllHighlights()
     {
@@ -1525,10 +1443,6 @@ public class GridHighlightManager : MonoBehaviour
                 visual.Reset();
         }
     }
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
 
     public GridManager GetGridManager()
     {
@@ -1566,10 +1480,6 @@ public class GridHighlightManager : MonoBehaviour
         ResetShotgunDirection();
     }
 
-    // ============================================================
-    // ROTATION
-    // ============================================================
-
     public IEnumerator RefreshAfterBoardRotation()
     {
         yield return null;
@@ -1577,10 +1487,6 @@ public class GridHighlightManager : MonoBehaviour
 
         RefreshGrid();
     }
-
-    // ============================================================
-    // CARD DRAG ABILITY PREVIEW
-    // ============================================================
 
     public void ShowDragAbilityPreview(
         AbilitySO ability,
@@ -1654,5 +1560,4 @@ public class GridHighlightManager : MonoBehaviour
     {
         return dragPreviewCells.Contains(position);
     }
-
 }

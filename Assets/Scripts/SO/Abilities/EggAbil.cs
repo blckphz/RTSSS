@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using System.Collections.Generic;
 
@@ -36,45 +35,22 @@ public class EggAbil : AbilitySO
     [SerializeField, Min(0f)]
     private float frontPlayerPenalty = 100f;
 
-    [Header("Debug")]
-    [SerializeField] private bool enableEggDebug = true;
-
     public GameObject GetEggPrefab() => eggPrefab;
 
     public float GetProjectileSpeed() => projectileSpeed;
-
-    private void EggDebug(string message, Object context = null)
-    {
-        if (enableEggDebug)
-            Debug.Log("[EggAbil] " + message, context);
-    }
-
-    // ============================================================
-    // USE ABILITY
-    // ============================================================
 
     public override bool UseAtTile(
         GameObject user,
         GridManager gridManager,
         Vector2Int targetTile)
     {
-        EggDebug(
-            "UseAtTile called. User: " +
-            (user != null ? user.name : "NULL") +
-            ", GridManager: " +
-            (gridManager != null ? "OK" : "NULL"),
-            user
-        );
-
         if (user == null || gridManager == null)
         {
-            EggDebug("FAILED: User or GridManager is null.", user);
             return false;
         }
 
         if (eggPrefab == null)
         {
-            EggDebug("FAILED: Egg prefab is missing.", user);
             return false;
         }
 
@@ -84,29 +60,13 @@ public class EggAbil : AbilitySO
         bool isRetreating =
             boss != null && boss.IsRetreating();
 
-        EggDebug(
-            "Retreat state: " + isRetreating +
-            " | Boss component found: " + (boss != null),
-            user
-        );
-
         if (!TryGetBarricadeTile(
             gridManager,
             user,
             out targetTile))
         {
-            EggDebug(
-                "FAILED: No valid egg landing tile found.",
-                user
-            );
-
             return false;
         }
-
-        EggDebug(
-            "Selected landing tile: " + targetTile,
-            user
-        );
 
         Transform spawnPoint =
             user.transform.Find("AbilitySpawnPoint");
@@ -120,12 +80,6 @@ public class EggAbil : AbilitySO
 
         targetPosition.z = spawnPosition.z;
 
-        EggDebug(
-            "Projectile spawn: " + spawnPosition +
-            " | Target position: " + targetPosition,
-            user
-        );
-
         GameObject egg = Instantiate(
             eggPrefab,
             spawnPosition,
@@ -134,7 +88,6 @@ public class EggAbil : AbilitySO
 
         if (egg == null)
         {
-            EggDebug("FAILED: Egg instantiation returned null.", user);
             return false;
         }
 
@@ -143,11 +96,6 @@ public class EggAbil : AbilitySO
 
         if (eggBehaviour == null)
         {
-            EggDebug(
-                "FAILED: Egg prefab does not contain EggBehav.",
-                egg
-            );
-
             Destroy(egg);
             return false;
         }
@@ -157,11 +105,6 @@ public class EggAbil : AbilitySO
 
         if (attacker == null)
         {
-            EggDebug(
-                "FAILED: Lobster does not have AttackUnit.",
-                user
-            );
-
             Destroy(egg);
             return false;
         }
@@ -172,18 +115,8 @@ public class EggAbil : AbilitySO
             attacker
         );
 
-        EggDebug(
-            "SUCCESS: Egg projectile created and initialized. " +
-            "Retreating: " + isRetreating,
-            egg
-        );
-
         return true;
     }
-
-    // ============================================================
-    // USE
-    // ============================================================
 
     public override bool Use(
         GameObject user,
@@ -191,7 +124,6 @@ public class EggAbil : AbilitySO
     {
         if (user == null)
         {
-            EggDebug("Use failed: user is null.");
             return false;
         }
 
@@ -200,7 +132,6 @@ public class EggAbil : AbilitySO
 
         if (gridManager == null)
         {
-            EggDebug("Use failed: GridManager not found.", user);
             return false;
         }
 
@@ -210,10 +141,6 @@ public class EggAbil : AbilitySO
             Vector2Int.zero
         );
     }
-
-    // ============================================================
-    // BARRICADE TARGET SELECTION
-    // ============================================================
 
     private bool TryGetBarricadeTile(
         GridManager gridManager,
@@ -227,7 +154,6 @@ public class EggAbil : AbilitySO
 
         if (players == null || players.Count == 0)
         {
-            EggDebug("No player units found.", lobster);
             return false;
         }
 
@@ -246,25 +172,6 @@ public class EggAbil : AbilitySO
             gridManager.WorldToGridPosition(
                 lobster.transform.position
             );
-
-        EggDebug(
-            "TARGET SEARCH STARTED | " +
-            "Retreating: " + isRetreating +
-            " | Lobster tile: " + lobsterTile +
-            " | Pond tile: " + pondTile +
-            " | Players found: " + players.Count,
-            lobster
-        );
-
-        if (isRetreating &&
-            !gridManager.IsInsideGrid(pondTile))
-        {
-            EggDebug(
-                "WARNING: Pond tile is outside the grid: " +
-                pondTile,
-                lobster
-            );
-        }
 
         Vector2Int[] directions =
         {
@@ -289,10 +196,6 @@ public class EggAbil : AbilitySO
 
         float bestScore = float.NegativeInfinity;
 
-        // --------------------------------------------------------
-        // CHECK EACH PLAYER
-        // --------------------------------------------------------
-
         for (int p = 0; p < players.Count; p++)
         {
             AttackUnit player = players[p];
@@ -300,11 +203,6 @@ public class EggAbil : AbilitySO
             if (player == null ||
                 !player.gameObject.activeInHierarchy)
             {
-                EggDebug(
-                    "Player index " + p +
-                    " is null or inactive. Skipping."
-                );
-
                 continue;
             }
 
@@ -313,12 +211,6 @@ public class EggAbil : AbilitySO
 
             if (health != null && !health.IsAlive())
             {
-                EggDebug(
-                    "Player " + player.name +
-                    " is dead. Skipping.",
-                    player
-                );
-
                 continue;
             }
 
@@ -343,18 +235,6 @@ public class EggAbil : AbilitySO
             if (directionToPond.sqrMagnitude > 0.001f)
                 directionToPond.Normalize();
 
-            EggDebug(
-                "Checking player: " + player.name +
-                " | Player tile: " + playerTile +
-                " | Direction to lobster: " + directionToPlayer +
-                " | Direction to pond: " + directionToPond,
-                player
-            );
-
-            // ----------------------------------------------------
-            // CHECK EIGHT NEIGHBOURING TILES
-            // ----------------------------------------------------
-
             for (int d = 0; d < directions.Length; d++)
             {
                 Vector2Int offset = directions[d];
@@ -364,41 +244,21 @@ public class EggAbil : AbilitySO
 
                 if (!checkedTiles.Add(candidate))
                 {
-                    EggDebug(
-                        "Rejected " + candidate +
-                        ": already checked."
-                    );
-
                     continue;
                 }
 
                 if (!gridManager.IsInsideGrid(candidate))
                 {
-                    EggDebug(
-                        "Rejected " + candidate +
-                        ": outside grid."
-                    );
-
                     continue;
                 }
 
                 if (gridManager.IsWalkableObstacle(candidate))
                 {
-                    EggDebug(
-                        "Rejected " + candidate +
-                        ": walkable obstacle."
-                    );
-
                     continue;
                 }
 
                 if (gridManager.IsCellOccupied(candidate))
                 {
-                    EggDebug(
-                        "Rejected " + candidate +
-                        ": occupied."
-                    );
-
                     continue;
                 }
 
@@ -406,10 +266,6 @@ public class EggAbil : AbilitySO
                     new Vector2(offset.x, offset.y).normalized;
 
                 float score = 0f;
-
-                // ------------------------------------------------
-                // RETREATING
-                // ------------------------------------------------
 
                 if (isRetreating)
                 {
@@ -420,19 +276,7 @@ public class EggAbil : AbilitySO
 
                     score +=
                         directionScore * pondDirectionWeight;
-
-                    EggDebug(
-                        "RETREAT candidate: " + candidate +
-                        " | Direction score: " +
-                        directionScore.ToString("F2") +
-                        " | Base score: " +
-                        score.ToString("F2")
-                    );
                 }
-
-                // ------------------------------------------------
-                // NOT RETREATING
-                // ------------------------------------------------
 
                 else
                 {
@@ -453,19 +297,7 @@ public class EggAbil : AbilitySO
                     {
                         score -= frontPlayerPenalty;
                     }
-
-                    EggDebug(
-                        "NORMAL candidate: " + candidate +
-                        " | Forward dot: " +
-                        forwardDot.ToString("F2") +
-                        " | Score: " +
-                        score.ToString("F2")
-                    );
                 }
-
-                // ------------------------------------------------
-                // BARRICADE BONUS
-                // ------------------------------------------------
 
                 int nearbyEggObstacles =
                     CountAdjacentObstacles(
@@ -476,14 +308,6 @@ public class EggAbil : AbilitySO
                 score +=
                     nearbyEggObstacles * barricadeBonus;
 
-                EggDebug(
-                    "VALID candidate: " + candidate +
-                    " | Nearby obstacles: " +
-                    nearbyEggObstacles +
-                    " | Final score: " +
-                    score.ToString("F2")
-                );
-
                 candidates.Add(candidate);
                 scores.Add(score);
 
@@ -492,24 +316,8 @@ public class EggAbil : AbilitySO
             }
         }
 
-        // --------------------------------------------------------
-        // SELECT BEST TILE
-        // --------------------------------------------------------
-
-        EggDebug(
-            "TARGET SEARCH FINISHED | Valid candidates: " +
-            candidates.Count +
-            " | Best score: " + bestScore.ToString("F2"),
-            lobster
-        );
-
         if (candidates.Count == 0)
         {
-            EggDebug(
-                "FAILED: Every candidate tile was rejected.",
-                lobster
-            );
-
             return false;
         }
 
@@ -530,21 +338,8 @@ public class EggAbil : AbilitySO
 
         selectedTile = candidates[selectedIndex];
 
-        EggDebug(
-            "TARGET SELECTED: " + selectedTile +
-            " | Score: " +
-            scores[selectedIndex].ToString("F2") +
-            " | Equal-best options: " +
-            bestCandidates.Count,
-            lobster
-        );
-
         return true;
     }
-
-    // ============================================================
-    // COUNT ADJACENT OBSTACLES
-    // ============================================================
 
     private int CountAdjacentObstacles(
         GridManager gridManager,
@@ -569,10 +364,6 @@ public class EggAbil : AbilitySO
 
         return count;
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     // The attack is finished when the egg lands, not when the throw
     // animation ends.

@@ -7,10 +7,6 @@ using UnityEngine;
 )]
 public class ShotgunBehav : AbilitySO
 {
-    // ============================================================
-    // SHOTGUN DAMAGE FALLOFF
-    // ============================================================
-
     [Header("Shotgun Damage Falloff")]
 
     [Tooltip(
@@ -19,11 +15,6 @@ public class ShotgunBehav : AbilitySO
     )]
     [SerializeField, Range(0f, 1f)]
     private float minimumDamageMultiplier = 0.8f;
-
-
-    // ============================================================
-    // USE
-    // ============================================================
 
     public override bool Use(
         GameObject user,
@@ -48,10 +39,6 @@ public class ShotgunBehav : AbilitySO
             return false;
         }
 
-        // --------------------------------------------------------
-        // FIND ALL ENEMIES INSIDE SHOTGUN AFFECTED AREA
-        // --------------------------------------------------------
-
         List<GameObject> enemies =
             GetAffectedEnemies(
                 gridManager,
@@ -64,35 +51,19 @@ public class ShotgunBehav : AbilitySO
             return false;
         }
 
-        // --------------------------------------------------------
-        // BASE DAMAGE
-        // --------------------------------------------------------
-
         int baseDamage =
             GetEffectiveDamage(user);
-
-        // --------------------------------------------------------
-        // USER POSITION
-        // --------------------------------------------------------
 
         Vector2Int userTile =
             gridManager.WorldToGridPosition(
                 user.transform.position
             );
 
-        // --------------------------------------------------------
-        // MAX SHOTGUN RANGE
-        // --------------------------------------------------------
-
         int maxRange =
             Mathf.Max(
                 1,
                 GetEffectiveRange(user)
             );
-
-        // --------------------------------------------------------
-        // DAMAGE EACH ENEMY
-        // --------------------------------------------------------
 
         foreach (GameObject enemy in enemies)
         {
@@ -114,17 +85,12 @@ public class ShotgunBehav : AbilitySO
                 continue;
             }
 
-            // ----------------------------------------------------
-            // GET ENEMY GRID POSITION
-            // ----------------------------------------------------
-
             Vector2Int enemyTile =
                 gridManager.WorldToGridPosition(
                     enemy.transform.position
                 );
 
-            // ----------------------------------------------------
-            // CALCULATE DISTANCE
+            // Calculate distance
             //
             // Uses Manhattan/grid distance.
             //
@@ -132,7 +98,6 @@ public class ShotgunBehav : AbilitySO
             // 2 tiles away = 2
             // 3 tiles away = 3
             // etc.
-            // ----------------------------------------------------
 
             int distance =
                 Mathf.Abs(
@@ -143,8 +108,7 @@ public class ShotgunBehav : AbilitySO
                     enemyTile.y - userTile.y
                 );
 
-            // ----------------------------------------------------
-            // DAMAGE FALLOFF
+            // Damage falloff
             //
             // The falloff ALWAYS goes from:
             //
@@ -165,7 +129,6 @@ public class ShotgunBehav : AbilitySO
             // 85%
             // 80%
             //
-            // ----------------------------------------------------
 
             float t =
                 (float)(distance - 1)
@@ -185,19 +148,11 @@ public class ShotgunBehav : AbilitySO
                     t
                 );
 
-            // ----------------------------------------------------
-            // FINAL DAMAGE
-            // ----------------------------------------------------
-
             int finalDamage =
                 Mathf.RoundToInt(
                     baseDamage *
                     damageMultiplier
                 );
-
-            // ----------------------------------------------------
-            // APPLY DAMAGE
-            // ----------------------------------------------------
 
             healthManager.TakeDamage(
                 finalDamage,
@@ -209,11 +164,6 @@ public class ShotgunBehav : AbilitySO
 
         return true;
     }
-
-
-    // ============================================================
-    // GET AFFECTED ENEMIES
-    // ============================================================
 
     public List<GameObject> GetAffectedEnemies(
         GridManager gridManager,
@@ -232,8 +182,7 @@ public class ShotgunBehav : AbilitySO
             return enemies;
         }
 
-        // --------------------------------------------------------
-        // GET SHOTGUN AFFECTED TILES
+        // Get shotgun affected tiles
         //
         // AbilitySO.GetHitboxTiles() handles:
         //
@@ -241,7 +190,6 @@ public class ShotgunBehav : AbilitySO
         // - Shotgun width
         // - Range
         // - Minimum distance
-        // --------------------------------------------------------
 
         List<Vector2Int> affectedTiles =
             GetHitboxTiles(
@@ -255,10 +203,6 @@ public class ShotgunBehav : AbilitySO
             return enemies;
         }
 
-        // --------------------------------------------------------
-        // CHECK EVERY AFFECTED TILE
-        // --------------------------------------------------------
-
         foreach (Vector2Int tile in affectedTiles)
         {
             GameObject unit =
@@ -269,27 +213,15 @@ public class ShotgunBehav : AbilitySO
                 continue;
             }
 
-            // ----------------------------------------------------
-            // DON'T HIT THE SHOOTER
-            // ----------------------------------------------------
-
             if (unit == user)
             {
                 continue;
             }
 
-            // ----------------------------------------------------
-            // UNIT MUST BE ACTIVE
-            // ----------------------------------------------------
-
             if (!unit.activeInHierarchy)
             {
                 continue;
             }
-
-            // ----------------------------------------------------
-            // MUST BE AN ATTACK UNIT
-            // ----------------------------------------------------
 
             AttackUnit attackUnit =
                 unit.GetComponent<AttackUnit>();
@@ -299,27 +231,15 @@ public class ShotgunBehav : AbilitySO
                 continue;
             }
 
-            // ----------------------------------------------------
-            // DON'T HIT DEAD UNITS
-            // ----------------------------------------------------
-
             if (attackUnit.IsDead())
             {
                 continue;
             }
 
-            // ----------------------------------------------------
-            // CHECK TEAM
-            // ----------------------------------------------------
-
             if (!CanTargetObject(user, unit))
             {
                 continue;
             }
-
-            // ----------------------------------------------------
-            // AVOID DUPLICATES
-            // ----------------------------------------------------
 
             if (!enemies.Contains(unit))
             {
@@ -329,10 +249,6 @@ public class ShotgunBehav : AbilitySO
 
         return enemies;
     }
-
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
 
     public override bool IsDirectional => true;
 }

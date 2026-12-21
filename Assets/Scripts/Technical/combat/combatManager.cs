@@ -30,10 +30,6 @@ public class CombatManager : MonoBehaviour
             gridManager = FindAnyObjectByType<GridManager>();
     }
 
-    // =========================================================
-    // ENEMY ROUND
-    // =========================================================
-
     public IEnumerator RunEnemyRound()
     {
         enemyTurnBuffer.Clear();
@@ -77,10 +73,6 @@ public class CombatManager : MonoBehaviour
     {
         StartCoroutine(RunEnemyRound());
     }
-
-    // =========================================================
-    // ENEMY LOCKS
-    // =========================================================
 
     public void LockEnemyForCurrentRound(
         AttackUnit enemy
@@ -143,25 +135,15 @@ public class CombatManager : MonoBehaviour
         return lockedEnemies.Count;
     }
 
-    // =========================================================
-    // SETTINGS
-    // =========================================================
-
     public bool EnemiesMoveAfterRound
     {
         get => enemiesMoveAfterRound;
     }
 
-
-    // =========================================================
-    // ENEMY CHECK
-    // =========================================================
-
     public void CheckForEnemies()
     {
         if (GetEnemyCount() > 0)
             return;
-
     }
 
     public int GetEnemyCount()
@@ -178,12 +160,6 @@ public class CombatManager : MonoBehaviour
     {
         return CombatUtility.GetObjectsByTeam(Team.Ally);
     }
-
-
-
-    // =========================================================
-    // AVAILABLE CELLS
-    // =========================================================
 
     private List<Vector2Int> GetAvailableCells()
     {
@@ -240,10 +216,6 @@ public class CombatManager : MonoBehaviour
 
         return true;
     }
-
-    // =========================================================
-    // PUBLIC ACCESS
-    // =========================================================
 
     public GridManager GetGridManager()
     {

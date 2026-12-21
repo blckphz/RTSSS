@@ -1,5 +1,4 @@
-﻿
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -69,10 +68,6 @@ public class CardUI :
     private bool hovering;
     private bool validPlacement;
 
-    // =====================================================
-    // UNITY
-    // =====================================================
-
     private void Awake()
     {
         if (cardImage == null)
@@ -80,9 +75,6 @@ public class CardUI :
 
         if (cardImage == null)
             cardImage = GetComponentInChildren<Image>(true);
-
-        if (cardImage == null)
-            Debug.LogError("[CardUI] No Image component found.", this);
 
         originalScale = transform.localScale;
     }
@@ -110,10 +102,6 @@ public class CardUI :
         DestroyGhost();
     }
 
-    // =====================================================
-    // SETUP
-    // =====================================================
-
     public void Setup(CardManager manager, CharacterSO characterData)
     {
         cardManager = manager;
@@ -121,7 +109,6 @@ public class CardUI :
 
         if (character == null)
         {
-            Debug.LogError("[CardUI] Character data is null.", this);
             return;
         }
 
@@ -165,10 +152,6 @@ public class CardUI :
         UpdateHandPosition();
     }
 
-    // =====================================================
-    // HAND POSITION
-    // =====================================================
-
     public void UpdateHandPosition()
     {
         RectTransform rect = GetComponent<RectTransform>();
@@ -181,10 +164,6 @@ public class CardUI :
     {
         return originalAnchoredPosition;
     }
-
-    // =====================================================
-    // POINTER HOVER
-    // =====================================================
 
     public void OnPointerEnter(PointerEventData eventData)
     {
@@ -208,10 +187,6 @@ public class CardUI :
 
         transform.localScale = originalScale;
     }
-
-    // =====================================================
-    // BEGIN DRAG
-    // =====================================================
 
     public void OnBeginDrag(PointerEventData eventData)
     {
@@ -243,10 +218,6 @@ public class CardUI :
         UpdateGhost(eventData.position);
     }
 
-    // =====================================================
-    // DRAG
-    // =====================================================
-
     public void OnDrag(PointerEventData eventData)
     {
         if (!dragging)
@@ -256,10 +227,6 @@ public class CardUI :
 
         UpdateGhost(eventData.position);
     }
-
-    // =====================================================
-    // END DRAG
-    // =====================================================
 
     public void OnEndDrag(PointerEventData eventData)
     {
@@ -295,10 +262,6 @@ public class CardUI :
         dragPreviewAbility = null;
     }
 
-    // =====================================================
-    // CAN START DRAG
-    // =====================================================
-
     private bool CanStartDrag()
     {
         if (EscManager.isPaused)
@@ -326,10 +289,6 @@ public class CardUI :
         return true;
     }
 
-    // =====================================================
-    // SAVE CARD POSITION
-    // =====================================================
-
     private void SaveCardPosition()
     {
         RectTransform rect = GetComponent<RectTransform>();
@@ -339,10 +298,6 @@ public class CardUI :
 
         originalParent = transform.parent;
     }
-
-    // =====================================================
-    // FOLLOW MOUSE
-    // =====================================================
 
     private void FollowMouse(Vector2 screenPosition)
     {
@@ -375,10 +330,6 @@ public class CardUI :
         }
     }
 
-    // =====================================================
-    // FIND ALL ABILITIES FOR DRAG PREVIEW
-    // =====================================================
-
     private void FindDragPreviewAbilities()
     {
         ResetAbilityPreviewCycle();
@@ -403,10 +354,6 @@ public class CardUI :
         dragPreviewAbilityIndex = 0;
         dragPreviewAbility = dragPreviewAbilities[0];
     }
-
-    // =====================================================
-    // ABILITY PREVIEW CYCLE
-    // =====================================================
 
     private void UpdateAbilityPreviewCycle()
     {
@@ -443,10 +390,6 @@ public class CardUI :
         dragPreviewAbilities.Clear();
         dragPreviewAbility = null;
     }
-
-    // =====================================================
-    // UPDATE DRAG ABILITY PREVIEW
-    // =====================================================
 
     private void UpdateDragAbilityPreview()
     {
@@ -495,10 +438,6 @@ public class CardUI :
             highlightManager.ClearDragAbilityPreview();
     }
 
-    // =====================================================
-    // CREATE GHOST
-    // =====================================================
-
     private void CreateGhost()
     {
         GameObject prefabToUse =
@@ -506,7 +445,6 @@ public class CardUI :
 
         if (prefabToUse == null)
         {
-            Debug.LogError("[CardUI] No ghost prefab assigned.", this);
             return;
         }
 
@@ -520,10 +458,6 @@ public class CardUI :
 
         ghostObject.SetActive(true);
     }
-
-    // =====================================================
-    // APPLY CHARACTER ICON TO GHOST
-    // =====================================================
 
     private void ApplyCharacterIconToGhost()
     {
@@ -541,11 +475,6 @@ public class CardUI :
 
         if (spriteRenderer == null)
         {
-            Debug.LogError(
-                "[CardUI] Ghost prefab has no SpriteRenderer.",
-                ghostObject
-            );
-
             return;
         }
 
@@ -555,10 +484,6 @@ public class CardUI :
             spriteRenderer.color = Color.white;
         }
     }
-
-    // =====================================================
-    // DISABLE GHOST BEHAVIOUR
-    // =====================================================
 
     private void DisableGhostBehaviour()
     {
@@ -595,10 +520,6 @@ public class CardUI :
                 graphic.raycastTarget = false;
         }
     }
-
-    // =====================================================
-    // UPDATE GHOST
-    // =====================================================
 
     private void UpdateGhost(Vector2 screenPosition)
     {
@@ -669,10 +590,6 @@ public class CardUI :
         }
     }
 
-    // =====================================================
-    // INVALID PLACEMENT
-    // =====================================================
-
     private void SetInvalidPlacement()
     {
         validPlacement = false;
@@ -686,10 +603,6 @@ public class CardUI :
         }
     }
 
-    // =====================================================
-    // INITIALIZE UNIT PASSIVES
-    // =====================================================
-
     private void InitializeUnitPassives(GameObject unit)
     {
         if (unit == null || character == null)
@@ -700,11 +613,6 @@ public class CardUI :
 
         if (passiveManager == null)
         {
-            Debug.LogWarning(
-                $"[CardUI] PassiveManager missing on {unit.name}.",
-                unit
-            );
-
             return;
         }
 
@@ -712,10 +620,6 @@ public class CardUI :
             character.GetPassives()
         );
     }
-
-    // =====================================================
-    // PLACE CARD
-    // =====================================================
 
     private bool PlaceCard()
     {
@@ -786,11 +690,6 @@ public class CardUI :
 
         if (healthManager == null)
         {
-            Debug.LogError(
-                "[CardUI] Missing HealthManager on " + character.characterName,
-                placedObject
-            );
-
             Destroy(placedObject);
             ReturnCardToHand();
 
@@ -802,11 +701,6 @@ public class CardUI :
 
         if (attackUnit == null)
         {
-            Debug.LogError(
-                "[CardUI] Missing AttackUnit on " + character.characterName,
-                placedObject
-            );
-
             Destroy(placedObject);
             ReturnCardToHand();
 
@@ -824,12 +718,6 @@ public class CardUI :
                     unitData
                 );
             }
-            else
-            {
-                Debug.LogError(
-                    "[CardUI] UpdateManager.Instance is NULL."
-                );
-            }
         }
 
         bool placed = gridManager.PlaceUnit(
@@ -839,11 +727,6 @@ public class CardUI :
 
         if (!placed)
         {
-            Debug.LogWarning(
-                "[CardUI] Failed to place unit: " + character.characterName,
-                this
-            );
-
             Destroy(placedObject);
             ReturnCardToHand();
 
@@ -870,8 +753,6 @@ public class CardUI :
 
         if (nextRoundButton != null)
             nextRoundButton.EnableNextRoundButton();
-        else
-            Debug.LogWarning("[CardUI] NextRoundButtonManager not found.");
 
         OnUnitPlaced?.Invoke(placedObject);
 
@@ -884,10 +765,6 @@ public class CardUI :
     }
 
     public static event System.Action<GameObject> OnUnitPlaced;
-
-    // =====================================================
-    // RETURN CARD TO HAND
-    // =====================================================
 
     private void ReturnCardToHand()
     {
@@ -920,10 +797,6 @@ public class CardUI :
         }
     }
 
-    // =====================================================
-    // DESTROY GHOST
-    // =====================================================
-
     private void DestroyGhost()
     {
         ClearDragPreview();
@@ -936,10 +809,6 @@ public class CardUI :
         ghostObject = null;
         ghostAttackUnit = null;
     }
-
-    // =====================================================
-    // GETTERS
-    // =====================================================
 
     public CharacterSO GetCharacter()
     {

@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -48,13 +47,6 @@ public class HologramManager : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float minAlpha = 0.5f;
 
-    [Header("Debug")]
-    [SerializeField] private bool debugRetreatHologram;
-
-    // ============================================================
-    // STATE
-    // ============================================================
-
     private AttackUnit selectedEnemy;
     private UnitMoveBrain selectedMoveBrain;
     private SpriteRenderer cachedEnemySpriteRenderer;
@@ -66,10 +58,6 @@ public class HologramManager : MonoBehaviour
     private bool isBoardRotating;
 
     private bool hiddenForBomb;
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -125,212 +113,77 @@ public class HologramManager : MonoBehaviour
 
         if (retreating)
         {
-            if (!wasRetreating && debugRetreatHologram)
-            {
-                Debug.Log(
-                    "[Hologram] Unit started retreating.",
-                    selectedEnemy
-                );
-            }
-
             RefreshHologram();
         }
         else if (wasRetreating)
         {
-            if (debugRetreatHologram)
-            {
-                Debug.Log(
-                    "[Hologram] Unit stopped retreating.",
-                    selectedEnemy
-                );
-            }
-
             RefreshHologram();
         }
 
         wasRetreating = retreating;
     }
 
-    // ============================================================
-    // BOARD ROTATION
-    // ============================================================
-
-
     public void OnBoardRotationStarted()
     {
-        Debug.Log(
-            "[Hologram Debug] =====================================",
-            this
-        );
-
-        Debug.Log(
-            "[Hologram Debug] BOARD ROTATION STARTED",
-            this
-        );
-
         isBoardRotating = true;
 
         // Stop hologram animation effects.
         StopEffectsCoroutine();
 
-        Debug.Log(
-            "[Hologram Debug] Effects coroutine stopped.",
-            this
-        );
-
         // Mark hologram as hidden.
         isShowing = false;
 
         // Disable every hologram in the pool.
-        int disabledCount = 0;
 
         for (int i = 0; i < hologramPool.Count; i++)
         {
             if (hologramPool[i] != null)
             {
                 hologramPool[i].SetActive(false);
-                disabledCount++;
-
-                Debug.Log(
-                    "[Hologram Debug] Disabled hologram: " +
-                    hologramPool[i].name,
-                    hologramPool[i]
-                );
             }
         }
-
-        Debug.Log(
-            "[Hologram Debug] Total holograms disabled: " +
-            disabledCount,
-            this
-        );
 
         // Disable and clear path line.
         if (pathLineRenderer != null)
         {
             pathLineRenderer.positionCount = 0;
             pathLineRenderer.enabled = false;
-
-            Debug.Log(
-                "[Hologram Debug] Path LineRenderer DISABLED and CLEARED.",
-                pathLineRenderer
-            );
         }
-        else
-        {
-            Debug.LogWarning(
-                "[Hologram Debug] Path LineRenderer is NULL!",
-                this
-            );
-        }
-
-        Debug.Log(
-            "[Hologram Debug] Rotation protection active. " +
-            "Hologram and path line must remain hidden.",
-            this
-        );
-
-        Debug.Log(
-            "[Hologram Debug] =====================================",
-            this
-        );
     }
-
-
 
     public void OnBoardRotationFinished()
     {
-        Debug.Log(
-            "[Hologram Debug] BOARD ROTATION FINISHED.",
-            this
-        );
-
         isBoardRotating = false;
 
         if (!showHologram)
         {
-            Debug.Log(
-                "[Hologram Debug] Restoration skipped: Hologram visibility disabled.",
-                this
-            );
-
             return;
         }
 
         if (hiddenForBomb)
         {
-            Debug.Log(
-                "[Hologram Debug] Restoration skipped: Hidden for bomb.",
-                this
-            );
-
             return;
         }
 
         if (selectedEnemy == null || selectedMoveBrain == null)
         {
-            Debug.LogWarning(
-                "[Hologram Debug] Restoration skipped: No selected enemy or movement brain.",
-                this
-            );
-
             return;
         }
 
         if (selectedEnemy.IsDead())
         {
-            Debug.LogWarning(
-                "[Hologram Debug] Restoration skipped: Selected enemy is dead.",
-                this
-            );
-
             ClearSelection();
             return;
         }
 
-        Debug.Log(
-            "[Hologram Debug] Recalculating hologram destination...",
-            selectedEnemy
-        );
-
         // Recalculate destination using the rotated board.
         RefreshHologram();
-
-        Debug.Log(
-            "[Hologram Debug] Refresh complete. IsShowing: " +
-            isShowing,
-            this
-        );
 
         if (isShowing)
         {
             StartEffectsCoroutine();
-
-            Debug.Log(
-                "[Hologram Debug] Hologram restored successfully. " +
-                "Path line recalculated.",
-                this
-            );
         }
-        else
-        {
-            Debug.LogWarning(
-                "[Hologram Debug] Hologram was not restored. " +
-                "No valid predicted destination was found.",
-                this
-            );
-        }
-
-        Debug.Log(
-            "[Hologram Debug] =====================================",
-            this
-        );
     }
-
-
-    // ============================================================
-    // LINE RENDERER
-    // ============================================================
 
     private void FindLineRenderer()
     {
@@ -355,29 +208,12 @@ public class HologramManager : MonoBehaviour
             pathLineRenderer =
                 GetComponentInChildren<LineRenderer>();
         }
-
-        if (pathLineRenderer == null)
-        {
-            Debug.LogWarning(
-                "[Hologram] Path LineRenderer could not be found!",
-                this
-            );
-        }
     }
-
-    // ============================================================
-    // CREATE POOL
-    // ============================================================
 
     private void CreateHologramPool()
     {
         if (hologramPrefab == null)
         {
-            Debug.LogError(
-                "[Hologram] Hologram Prefab is unassigned!",
-                this
-            );
-
             return;
         }
 
@@ -397,14 +233,6 @@ public class HologramManager : MonoBehaviour
             SpriteRenderer spriteRenderer =
                 hologram.GetComponentInChildren<SpriteRenderer>();
 
-            if (spriteRenderer == null)
-            {
-                Debug.LogWarning(
-                    "[Hologram] No SpriteRenderer found!",
-                    hologram
-                );
-            }
-
             hologramPool.Add(hologram);
             hologramSpriteRenderers.Add(spriteRenderer);
         }
@@ -419,10 +247,6 @@ public class HologramManager : MonoBehaviour
                     hologramInstance.transform.localScale;
         }
     }
-
-    // ============================================================
-    // GET INSTANCE
-    // ============================================================
 
     private void EnsureHologramInstance()
     {
@@ -466,10 +290,6 @@ public class HologramManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // SELECTION
-    // ============================================================
-
     private void OnSelectionChanged(
         HoverInfoTrigger trigger,
         bool selected)
@@ -504,11 +324,6 @@ public class HologramManager : MonoBehaviour
 
         if (selectedMoveBrain == null)
         {
-            Debug.LogError(
-                "[Hologram] Selected unit has no UnitMoveBrain!",
-                selectedEnemy
-            );
-
             ClearSelection();
             return;
         }
@@ -518,11 +333,6 @@ public class HologramManager : MonoBehaviour
 
         if (cachedEnemySpriteRenderer == null)
         {
-            Debug.LogWarning(
-                "[Hologram] Selected unit has no SpriteRenderer!",
-                selectedEnemy
-            );
-
             ClearSelection();
             return;
         }
@@ -537,10 +347,6 @@ public class HologramManager : MonoBehaviour
         RefreshHologram();
         StartEffectsCoroutine();
     }
-
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
 
     // The tracked enemy walking means its predicted move is happening:
     // the hologram has done its job.
@@ -562,10 +368,6 @@ public class HologramManager : MonoBehaviour
 
         Refresh();
     }
-
-    // ============================================================
-    // REFRESH
-    // ============================================================
 
     public void RefreshHologram()
     {
@@ -599,24 +401,13 @@ public class HologramManager : MonoBehaviour
         BossLobsterBrain bossBrain =
             selectedEnemy.GetComponent<BossLobsterBrain>();
 
-        // SPECIAL RETREAT PREDICTION
+        // Special retreat prediction
         if (bossBrain != null && bossBrain.IsRetreating())
         {
             if (TryGetRetreatPrediction(
                 bossBrain,
                 out Vector2Int retreatTile))
             {
-                if (debugRetreatHologram)
-                {
-                    Debug.Log(
-                        $"[Hologram] Retreat prediction | " +
-                        $"Unit={selectedEnemy.name} | " +
-                        $"Tile={retreatTile} | " +
-                        $"MoveRange={selectedMoveBrain.GetMoveRange()}",
-                        selectedEnemy
-                    );
-                }
-
                 ShowHologramAt(gridManager, retreatTile);
             }
             else
@@ -627,7 +418,7 @@ public class HologramManager : MonoBehaviour
             return;
         }
 
-        // SHARED MOVEMENT PREDICTION FOR ALL TEAMS
+        // Shared movement prediction for all teams
         if (selectedMoveBrain.TryGetPredictedMoveTile(
             out Vector2Int predictedTile,
             true))
@@ -638,10 +429,6 @@ public class HologramManager : MonoBehaviour
 
         HideHologram();
     }
-
-    // ============================================================
-    // RETREAT PREDICTION
-    // ============================================================
 
     private bool TryGetRetreatPrediction(
         BossLobsterBrain bossBrain,
@@ -691,10 +478,6 @@ public class HologramManager : MonoBehaviour
         return true;
     }
 
-    // ============================================================
-    // SPRITE
-    // ============================================================
-
     private void UpdateHologramSprite()
     {
         if (cachedEnemySpriteRenderer == null)
@@ -720,10 +503,6 @@ public class HologramManager : MonoBehaviour
         hologramSpriteRenderer.sortingOrder =
             cachedEnemySpriteRenderer.sortingOrder;
     }
-
-    // ============================================================
-    // SHOW
-    // ============================================================
 
     private void ShowHologramAt(
         GridManager gridManager,
@@ -757,10 +536,6 @@ public class HologramManager : MonoBehaviour
         if (effectsCoroutine == null)
             StartEffectsCoroutine();
     }
-
-    // ============================================================
-    // PATH LINE
-    // ============================================================
 
     private void UpdatePathLine(Vector3 destination)
     {
@@ -798,10 +573,6 @@ public class HologramManager : MonoBehaviour
 
         pathLineRenderer.enabled = true;
     }
-
-    // ============================================================
-    // EFFECT COROUTINE
-    // ============================================================
 
     private void StartEffectsCoroutine()
     {
@@ -870,10 +641,6 @@ public class HologramManager : MonoBehaviour
         effectsCoroutine = null;
     }
 
-    // ============================================================
-    // ALPHA
-    // ============================================================
-
     private void SetHologramAlpha(float alpha)
     {
         if (hologramSpriteRenderer == null)
@@ -884,10 +651,6 @@ public class HologramManager : MonoBehaviour
 
         hologramSpriteRenderer.color = color;
     }
-
-    // ============================================================
-    // HIDE
-    // ============================================================
 
     private void HideHologram()
     {
@@ -919,10 +682,6 @@ public class HologramManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // CLEAR
-    // ============================================================
-
     private void ClearSelection()
     {
         selectedEnemy = null;
@@ -932,10 +691,6 @@ public class HologramManager : MonoBehaviour
 
         HideHologram();
     }
-
-    // ============================================================
-    // PUBLIC API
-    // ============================================================
 
     public void Hide()
     {

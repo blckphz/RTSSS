@@ -1,8 +1,8 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using TMPro;
 
 public class PerkUI : MonoBehaviour
 {
@@ -12,6 +12,13 @@ public class PerkUI : MonoBehaviour
 
     [Header("Perk Image Slots")]
     [SerializeField] private Image[] perkImages;
+
+    [Header("Stack Badges")]
+    [Tooltip("One per perk slot, in the same order. Shown when a ring was bought more than once.")]
+    [SerializeField] private GameObject[] countBadges;
+    [SerializeField] private TMP_Text[] countTexts;
+
+    private int displayedTotal = -1;
 
     private List<UpgradeSO> displayedPerks =
         new List<UpgradeSO>();
@@ -49,18 +56,14 @@ public class PerkUI : MonoBehaviour
         if (updateManager == null)
             return;
 
-        List<UpgradeSO> purchased =
-            updateManager.GetPurchasedUpgrades();
+        List<UpgradeSO> purchased = DistinctPerks();
 
-        if (!ArePerksTheSame(purchased))
+        if (!ArePerksTheSame(purchased) ||
+            updateManager.GetPurchasedUpgrades().Count != displayedTotal)
         {
             RefreshPerks();
         }
     }
-
-    // =========================================================
-    // SHOW PERK TOOLTIP
-    // =========================================================
 
     public void ShowPerkTooltip(int index)
     {
@@ -84,19 +87,11 @@ public class PerkUI : MonoBehaviour
             tooltip = FindFirstObjectByType<tooltipManager>();
     }
 
-    // =========================================================
-    // HIDE PERK TOOLTIP
-    // =========================================================
-
     public void HidePerkTooltip()
     {
         if (tooltip != null)
             tooltip.HideTooltip();
     }
-
-    // =========================================================
-    // REFRESH PERKS
-    // =========================================================
 
     public void RefreshPerks()
     {
@@ -106,10 +101,11 @@ public class PerkUI : MonoBehaviour
         if (updateManager == null)
             return;
 
-        List<UpgradeSO> purchased =
-            updateManager.GetPurchasedUpgrades();
+        // One icon per upgrade, even when a ring was bought several times.
+        List<UpgradeSO> purchased = DistinctPerks();
 
         displayedPerks = new List<UpgradeSO>(purchased);
+        displayedTotal = updateManager.GetPurchasedUpgrades().Count;
 
         for (int i = 0; i < perkImages.Length; i++)
         {
@@ -123,19 +119,38 @@ public class PerkUI : MonoBehaviour
                 perkImages[i].sprite = purchased[i].Icon;
                 perkImages[i].enabled = true;
                 perkImages[i].gameObject.SetActive(true);
+                SetCount(i, updateManager.GetPurchaseCount(purchased[i]));
             }
             else
             {
                 perkImages[i].sprite = null;
                 perkImages[i].enabled = false;
                 perkImages[i].gameObject.SetActive(false);
+                SetCount(i, 0);
             }
         }
     }
 
-    // =========================================================
-    // CHECK IF PERKS CHANGED
-    // =========================================================
+    // "x2", "x3"... on a slot; hidden for a single copy.
+    private void SetCount(int slot, int count)
+    {
+        if (countBadges != null && slot < countBadges.Length && countBadges[slot] != null)
+            countBadges[slot].SetActive(count > 1);
+
+        if (countTexts != null && slot < countTexts.Length && countTexts[slot] != null)
+            countTexts[slot].text = "x" + count;
+    }
+
+    private List<UpgradeSO> DistinctPerks()
+    {
+        var result = new List<UpgradeSO>();
+        foreach (UpgradeSO upgrade in updateManager.GetPurchasedUpgrades())
+        {
+            if (!result.Contains(upgrade))
+                result.Add(upgrade);
+        }
+        return result;
+    }
 
     private bool ArePerksTheSame(List<UpgradeSO> purchased)
     {
@@ -151,10 +166,6 @@ public class PerkUI : MonoBehaviour
         return true;
     }
 }
-
-// =============================================================
-// PERK HOVER HANDLER
-// =============================================================
 
 public class PerkHoverHandler : MonoBehaviour,
     IPointerEnterHandler,

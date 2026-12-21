@@ -64,10 +64,6 @@ public static class GameSettings
             Mathf.Clamp01(PlayerPrefs.GetFloat(ScreenShakeKey, 1f));
     }
 
-    // ============================================================
-    // VIDEO
-    // ============================================================
-
     // Applies the saved video settings when the game starts, but only
     // the ones the player has actually chosen.
     [RuntimeInitializeOnLoadMethod(
@@ -154,10 +150,6 @@ public static class GameSettings
         }
     }
 
-    // ============================================================
-    // VOLUME (0 - 1)
-    // ============================================================
-
     public static float MasterVolume
     {
         get
@@ -212,10 +204,6 @@ public static class GameSettings
         PlayerPrefs.SetFloat(key, value);
         Changed?.Invoke();
     }
-
-    // ============================================================
-    // TUTORIAL
-    // ============================================================
 
     // True when a new run should start with the tutorial.
     public static bool TutorialEnabled

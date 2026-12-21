@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -79,30 +78,25 @@ public class CharacterSO : ScriptableObject, ICharacterHolder
         return this;
     }
 
-    // REPLACE ABILITY
+    // Replace ability
     public void ReplaceAbility(int index, AbilitySO newAbility)
     {
         if (abilities == null)
         {
-            Debug.LogWarning("Abilities list is NULL!");
             return;
         }
 
         if (index < 0 || index >= abilities.Count)
         {
-            Debug.LogWarning("Invalid ability index!");
             return;
         }
 
         if (newAbility == null)
         {
-            Debug.LogWarning("New ability is NULL!");
             return;
         }
 
         abilities[index] = newAbility;
-
-        Debug.Log("Ability replaced at index: " + index);
     }
 
     public List<PassiveSO> GetPassives()

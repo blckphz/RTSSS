@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -12,8 +11,6 @@ using UnityEngine;
 [CreateAssetMenu(fileName = "FrontAttack", menuName = "Combat/Abilities/FrontAttack")]
 public class FrontAttack : AbilitySO
 {
-
-
     [Header("Attack Start Effect")]
     [SerializeField] private GameObject attackStartPrefab;
     [SerializeField] private Vector3 attackStartOffset;
@@ -31,21 +28,7 @@ public class FrontAttack : AbilitySO
     [SerializeField] private float downRotation = 180f;
     [SerializeField] private float leftRotation = 90f;
 
-    [Header("Debug")]
-    [Tooltip("Writes hitbox, target checks and damage to the Console.")]
-    [SerializeField] private bool enableAttackDebug = false;
-
     private const string AbilitySpawnPointName = "AbilitySpawnPoint";
-
-    private void DebugLog(string message)
-    {
-        if (enableAttackDebug)
-            Debug.Log($"[FrontAttack] {message}");
-    }
-
-    // ==================================================
-    // 1. UNIT HELPERS
-    // ==================================================
 
     private GameObject GetUnitRoot(GameObject obj)
     {
@@ -168,10 +151,6 @@ public class FrontAttack : AbilitySO
 
         return false;
     }
-
-    // ==================================================
-    // 2. AIMING AND RANGE
-    // ==================================================
 
     private Vector2Int GetAttackDirection(
         Vector2Int origin,
@@ -343,7 +322,6 @@ public class FrontAttack : AbilitySO
             !IsFriendlyTurretHealTarget(userRoot, targetRoot) &&
             !CanTargetObject(userRoot, targetRoot))
         {
-            DebugLog($"Rejected {targetRoot.name}: wrong team.");
             return false;
         }
 
@@ -352,7 +330,6 @@ public class FrontAttack : AbilitySO
 
         if (targetHealth == null || targetHealth.IsDead())
         {
-            DebugLog($"Rejected {targetRoot.name}: no health or dead.");
             return false;
         }
 
@@ -361,7 +338,6 @@ public class FrontAttack : AbilitySO
 
         if (targetTiles.Count == 0)
         {
-            DebugLog($"Rejected {targetRoot.name}: not on the grid.");
             return false;
         }
 
@@ -379,11 +355,6 @@ public class FrontAttack : AbilitySO
         if (closestDistance < minDistance ||
             closestDistance > range)
         {
-            DebugLog(
-                $"Rejected {targetRoot.name}: distance {closestDistance}, " +
-                $"allowed {minDistance}-{range}."
-            );
-
             return false;
         }
 
@@ -392,16 +363,11 @@ public class FrontAttack : AbilitySO
 
         if (!TilesIntersect(hitbox, targetTiles))
         {
-            DebugLog($"Rejected {targetRoot.name}: outside the hitbox.");
             return false;
         }
 
         return true;
     }
-
-    // ==================================================
-    // 3. THE HIT
-    // ==================================================
 
     // Called at the moment of impact.
     public override bool Use(GameObject user, GameObject target)
@@ -468,12 +434,6 @@ public class FrontAttack : AbilitySO
                 ConvertDirectionToWorldDirection(attackDirection)
             );
         }
-
-        DebugLog(
-            $"Swing finished. Units in hitbox: {candidates.Count}, " +
-            $"hit something: {hitSomething}, damage: {finalDamage}" +
-            (isCritical ? " (critical)" : "")
-        );
 
         return hitSomething;
     }
@@ -584,17 +544,12 @@ public class FrontAttack : AbilitySO
                 turret.TryStunAttacker(user);
         }
 
-        DebugLog($"Damaged {target.name} for {finalDamage}.");
-
         return true;
     }
 
-    // --------------------------------------------------
     // Friendly turret heal (engineer artifact)
-    //
     // With the melee turret heal upgrade, swinging at your own turret
     // repairs it instead of doing nothing.
-    // --------------------------------------------------
 
     private bool IsFriendlyTurretHealTarget(
         GameObject user,
@@ -655,13 +610,7 @@ public class FrontAttack : AbilitySO
             RunStats.Add(RunStats.TurretHealthRestored, restored);
             RunStats.Add(RunStats.TurretHeals);
         }
-
-        DebugLog($"Healed friendly turret {target.name} for {healAmount}.");
     }
-
-    // ==================================================
-    // 4. VISUALS
-    // ==================================================
 
     private float GetMeleeRotation(Vector2Int direction)
     {
@@ -854,10 +803,6 @@ public class FrontAttack : AbilitySO
         }
     }
 
-    // ============================================================
-    // ABILITY HOOKS
-    // ============================================================
-
     public override bool IsDirectional => true;
 
     // Clicking a friendly turret heals it (with the upgrade).
@@ -891,12 +836,8 @@ public class FrontAttack : AbilitySO
         return true;
     }
 
-    // ============================================================
-    // BEHAVIOURS
-    //
     // Repair: with the engineer's turret heal artifact, shows how
     // much one hit heals your turret, normally and on a crit.
-    // ============================================================
 
     public override void AddBehaviours(
         List<AbilityBehaviour> behaviours,

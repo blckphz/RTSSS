@@ -14,11 +14,6 @@ public class trapbehav : MonoBehaviour
     private bool initialized;
     private bool triggered;
 
-
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         SetupTriggerCollider();
@@ -31,7 +26,6 @@ public class trapbehav : MonoBehaviour
     {
         EncounterLeftovers.Unregister(gameObject);
     }
-
 
     private void SetupTriggerCollider()
     {
@@ -46,11 +40,6 @@ public class trapbehav : MonoBehaviour
 
         trigger.isTrigger = true;
     }
-
-
-    // ============================================================
-    // INITIALIZE
-    // ============================================================
 
     public void Initialize(
         GameObject owner,
@@ -81,11 +70,6 @@ public class trapbehav : MonoBehaviour
         SetupTriggerCollider();
     }
 
-
-    // ============================================================
-    // TRIGGER COLLIDER
-    // ============================================================
-
     private void OnTriggerEnter2D(
         Collider2D other
     )
@@ -106,11 +90,6 @@ public class trapbehav : MonoBehaviour
         TryTrigger(target);
     }
 
-
-    // ============================================================
-    // TRY TRIGGER
-    // ============================================================
-
     public bool TryTrigger(
         GameObject target
     )
@@ -130,30 +109,15 @@ public class trapbehav : MonoBehaviour
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // DON'T TRIGGER ON OWNER
-        // --------------------------------------------------------
-
         if (target == owner)
         {
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // TARGET MUST BE ACTIVE
-        // --------------------------------------------------------
-
         if (!target.activeInHierarchy)
         {
             return false;
         }
-
-
-        // --------------------------------------------------------
-        // TARGET MUST BE A UNIT
-        // --------------------------------------------------------
 
         AttackUnit targetUnit =
             target.GetComponent<AttackUnit>();
@@ -168,11 +132,6 @@ public class trapbehav : MonoBehaviour
         {
             return false;
         }
-
-
-        // --------------------------------------------------------
-        // TARGET MUST BE ALIVE
-        // --------------------------------------------------------
 
         HealthManager health =
             target.GetComponent<HealthManager>();
@@ -193,30 +152,15 @@ public class trapbehav : MonoBehaviour
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // TARGET TEAM
-        // --------------------------------------------------------
-
         if (!CanDamage(targetUnit.gameObject))
         {
             return false;
         }
 
-
-        // --------------------------------------------------------
-        // TRIGGER
-        // --------------------------------------------------------
-
         Trigger(targetUnit.gameObject);
 
         return true;
     }
-
-
-    // ============================================================
-    // CAN DAMAGE
-    // ============================================================
 
     private bool CanDamage(
         GameObject target
@@ -238,11 +182,6 @@ public class trapbehav : MonoBehaviour
             );
         }
 
-
-        // --------------------------------------------------------
-        // FALLBACK
-        // --------------------------------------------------------
-
         AttackUnit ownerUnit =
             owner.GetComponent<AttackUnit>();
 
@@ -262,11 +201,6 @@ public class trapbehav : MonoBehaviour
             targetUnit.GetTeam();
     }
 
-
-    // ============================================================
-    // TRIGGER
-    // ============================================================
-
     private void Trigger(
         GameObject target
     )
@@ -277,11 +211,6 @@ public class trapbehav : MonoBehaviour
         }
 
         triggered = true;
-
-
-        // --------------------------------------------------------
-        // STOP UNIT MOVEMENT
-        // --------------------------------------------------------
 
         UnitMoveBrain moveBrain =
             target.GetComponent<UnitMoveBrain>();
@@ -297,11 +226,6 @@ public class trapbehav : MonoBehaviour
             moveBrain.StopMovement();
         }
 
-
-        // --------------------------------------------------------
-        // DAMAGE
-        // --------------------------------------------------------
-
         HealthManager health =
             target.GetComponent<HealthManager>();
 
@@ -310,7 +234,6 @@ public class trapbehav : MonoBehaviour
             health =
                 target.GetComponentInParent<HealthManager>();
         }
-
 
         AbilitySO.DamageType damageType =
             ability != null
@@ -329,39 +252,26 @@ public class trapbehav : MonoBehaviour
             owner
         );
 
-
-        // --------------------------------------------------------
-        // DESTROY
-        // --------------------------------------------------------
-
         if (destroyAfterTrigger)
         {
             Destroy(gameObject);
         }
     }
 
-
-    // ============================================================
-    // GETTERS
-    // ============================================================
-
     public Vector2Int GetGridPosition()
     {
         return gridPosition;
     }
-
 
     public GameObject GetOwner()
     {
         return owner;
     }
 
-
     public AbilitySO GetAbility()
     {
         return ability;
     }
-
 
     public bool HasTriggered()
     {

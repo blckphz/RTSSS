@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -21,10 +20,6 @@ public class ArrowProjectile : MonoBehaviour
     [Header("Target Hitbox")]
     [SerializeField] private string attackHitboxName = "AttackHitbox";
 
-    // ============================================================
-    // UNIVERSAL ROTATION LOCK
-    // ============================================================
-
     private static int activeProjectileCount = 0;
 
     public static bool IsAnyProjectileAlive =>
@@ -32,10 +27,6 @@ public class ArrowProjectile : MonoBehaviour
 
     public static int ActiveProjectileCount =>
         activeProjectileCount;
-
-    // ============================================================
-    // VARIABLES
-    // ============================================================
 
     private GameObject owner;
     private AbilitySO ability;
@@ -57,10 +48,6 @@ public class ArrowProjectile : MonoBehaviour
 
     private readonly HashSet<GameObject> hitTargets =
         new HashSet<GameObject>();
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Update()
     {
@@ -95,17 +82,8 @@ public class ArrowProjectile : MonoBehaviour
             CombatAttackId.Unregister(attackId);
 
             initialized = false;
-
-            Debug.Log(
-                "[ArrowProjectile] Destroyed. Active projectiles: " +
-                activeProjectileCount
-            );
         }
     }
-
-    // ============================================================
-    // INITIALIZE
-    // ============================================================
 
     public void Initialize(
         GameObject owner,
@@ -124,11 +102,6 @@ public class ArrowProjectile : MonoBehaviour
         else
         {
             activeProjectileCount++;
-
-            Debug.Log(
-                "[ArrowProjectile] Spawned. Active projectiles: " +
-                activeProjectileCount
-            );
         }
 
         this.owner = owner;
@@ -158,10 +131,6 @@ public class ArrowProjectile : MonoBehaviour
         RefreshRotation();
     }
 
-    // ============================================================
-    // MOVEMENT
-    // ============================================================
-
     private void Move()
     {
         Vector3 movement =
@@ -169,10 +138,6 @@ public class ArrowProjectile : MonoBehaviour
 
         transform.position += movement;
     }
-
-    // ============================================================
-    // ROTATION
-    // ============================================================
 
     private void RotateWhileFlying()
     {
@@ -209,10 +174,6 @@ public class ArrowProjectile : MonoBehaviour
         else
             transform.rotation = rotation;
     }
-
-    // ============================================================
-    // CHECK TARGET COLLISIONS
-    // ============================================================
 
     private void CheckForTargets()
     {
@@ -282,10 +243,6 @@ public class ArrowProjectile : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // FIND ATTACK HITBOX
-    // ============================================================
-
     private Collider2D GetAttackHitbox(GameObject target)
     {
         if (target == null)
@@ -308,10 +265,6 @@ public class ArrowProjectile : MonoBehaviour
 
         return hitboxTransform.GetComponent<Collider2D>();
     }
-
-    // ============================================================
-    // DAMAGE VALIDATION
-    // ============================================================
 
     private bool CanDamage(GameObject target)
     {
@@ -337,10 +290,6 @@ public class ArrowProjectile : MonoBehaviour
 
         return ownerUnit.GetTeam() != targetUnit.GetTeam();
     }
-
-    // ============================================================
-    // DEAL DAMAGE
-    // ============================================================
 
     private void DealDamage(GameObject target)
     {
@@ -370,18 +319,6 @@ public class ArrowProjectile : MonoBehaviour
             attackType,
             owner,
             attackId
-        );
-    }
-
-    // ============================================================
-    // DEBUG
-    // ============================================================
-
-    private void OnDrawGizmosSelected()
-    {
-        Gizmos.DrawWireSphere(
-            transform.position,
-            collisionRadius
         );
     }
 }

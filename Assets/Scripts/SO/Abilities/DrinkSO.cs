@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [CreateAssetMenu(
@@ -20,14 +19,8 @@ public class DrinkSO : AbilitySO
     // You can only drink yourself; CanHit checks that, not range tiles.
     public override bool RequiresTargetInRangeTiles => false;
 
-    // =========================================================
-    // USE ON FRIENDLY UNIT
-    // =========================================================
-
     public override bool Use(GameObject user, GameObject target)
     {
-        Debug.Log("[DrinkSO] Self-drink Use() called!");
-
         if (user == null || target == null)
             return false;
 
@@ -39,17 +32,11 @@ public class DrinkSO : AbilitySO
 
         if (userUnit != targetUnit)
         {
-            Debug.LogWarning("[DrinkSO] You can only drink yourself!");
             return false;
         }
 
         if (userUnit.IsDead() || drinkEffect == null)
             return false;
-
-        Debug.Log(
-            $"[DrinkSO] Applying {drinkEffect.GetEffectName()} " +
-            $"to {userUnit.name} for {effectDuration} turns."
-        );
 
         StatusEffectManager.Apply(
             userUnit.gameObject,
@@ -58,14 +45,8 @@ public class DrinkSO : AbilitySO
             user
         );
 
-        Debug.Log("[DrinkSO] Self-drink successful!");
-
         return true;
     }
-
-    // =========================================================
-    // VALID EMPTY TILE
-    // =========================================================
 
     public override bool CanHit(
         GridManager gridManager,
@@ -94,28 +75,18 @@ public class DrinkSO : AbilitySO
         return true;
     }
 
-    // =========================================================
-    // SPAWN BOTTLE ON TILE
-    // =========================================================
-
     public override bool UseAtTile(
         GameObject user,
         GridManager gridManager,
         Vector2Int targetTile)
     {
-        Debug.Log($"[DrinkSO] UseAtTile() called at {targetTile}");
-
         if (user == null || gridManager == null || bottlePrefab == null)
         {
-            Debug.LogError(
-                "[DrinkSO] Missing user, GridManager, or bottle prefab!"
-            );
             return false;
         }
 
         if (!CanHitTile(gridManager, user, targetTile))
         {
-            Debug.LogWarning("[DrinkSO] Cannot place bottle on this tile.");
             return false;
         }
 
@@ -130,8 +101,6 @@ public class DrinkSO : AbilitySO
 
         // Cleared with the board when the level ends.
         EncounterLeftovers.Register(bottle);
-
-        Debug.Log($"[DrinkSO] Bottle spawned at {spawnPosition}");
 
         return true;
     }

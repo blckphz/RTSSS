@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -37,9 +36,6 @@ public class BoardViewController : MonoBehaviour
     [Header("Rotation Selection")]
     [SerializeField] private bool deselectUnitWhenRotating = true;
 
-    [Header("Selection Debug")]
-    [SerializeField] private bool selectionDebugLogs = true;
-
     private int currentRotation;
     private bool isRotating;
     private Coroutine rotationCoroutine;
@@ -53,42 +49,22 @@ public class BoardViewController : MonoBehaviour
     private GameObject selectedUnitBeforeRotation;
     private bool restoreUnitRangeAfterRotation;
 
-    // ============================================================
-    // MELEE ROTATION LOCK
-    // ============================================================
-
     private int activeMeleeCount = 0;
 
     public void RegisterMelee()
     {
         activeMeleeCount++;
-
-        Debug.Log(
-            "[BoardViewController] Melee spawned. Active melee: " +
-            activeMeleeCount,
-            this
-        );
     }
 
     public void UnregisterMelee()
     {
         activeMeleeCount = Mathf.Max(0, activeMeleeCount - 1);
-
-        Debug.Log(
-            "[BoardViewController] Melee destroyed. Active melee: " +
-            activeMeleeCount,
-            this
-        );
     }
 
     public bool IsMeleeActive()
     {
         return activeMeleeCount > 0;
     }
-
-    // ============================================================
-    // UNITY
-    // ============================================================
 
     private void Awake()
     {
@@ -102,10 +78,6 @@ public class BoardViewController : MonoBehaviour
 
         if (boardTransform == null)
         {
-            Debug.LogError(
-                "[BoardViewController] Board Transform is missing.",
-                this
-            );
             return;
         }
 
@@ -160,10 +132,6 @@ public class BoardViewController : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // ROTATION LOCK
-    // ============================================================
-
     private bool IsRotationBlocked()
     {
         if (EscManager.isPaused)
@@ -187,10 +155,6 @@ public class BoardViewController : MonoBehaviour
 
         return false;
     }
-
-    // ============================================================
-    // INPUT
-    // ============================================================
 
     private void OnRotateLeft(InputAction.CallbackContext context)
     {
@@ -219,10 +183,6 @@ public class BoardViewController : MonoBehaviour
 
         RotateRight();
     }
-
-    // ============================================================
-    // PUBLIC ROTATION
-    // ============================================================
 
     public void RotateLeft()
     {
@@ -262,10 +222,6 @@ public class BoardViewController : MonoBehaviour
             StartCoroutine(RotateBoardCoroutine(targetRotation));
     }
 
-    // ============================================================
-    // HOLOGRAM ROTATION
-    // ============================================================
-
     private void SetEnemyHologramRotationState(bool rotating)
     {
         HologramManager hologramManager =
@@ -273,37 +229,18 @@ public class BoardViewController : MonoBehaviour
 
         if (hologramManager == null)
         {
-            Debug.LogWarning(
-                "[Board Rotation] HologramManager NOT FOUND!",
-                this
-            );
-
             return;
         }
 
         if (rotating)
         {
-            Debug.Log(
-                "[Board Rotation] STARTED - Disabling hologram and path line.",
-                this
-            );
-
             hologramManager.OnBoardRotationStarted();
         }
         else
         {
-            Debug.Log(
-                "[Board Rotation] FINISHED - Restoring hologram and recalculating path.",
-                this
-            );
-
             hologramManager.OnBoardRotationFinished();
         }
     }
-
-    // ============================================================
-    // CAPTURE SELECTION
-    // ============================================================
 
     private void CaptureSelectionStateBeforeRotation()
     {
@@ -323,32 +260,8 @@ public class BoardViewController : MonoBehaviour
             !attackUnit.IsDead() &&
             selection.GetCharacterData() != null;
 
-        if (selectionDebugLogs)
-        {
-            Debug.Log(
-                "[Selection Debug] Selection before rotation: " +
-                selection.gameObject.name +
-                "\nHas AttackUnit: " + (attackUnit != null) +
-                "\nHas CharacterData: " +
-                (selection.GetCharacterData() != null) +
-                "\nIs Dead: " +
-                (attackUnit != null && attackUnit.IsDead()) +
-                "\nValid Character: " + isValidCharacter,
-                selection
-            );
-        }
-
         if (!isValidCharacter)
         {
-            if (selectionDebugLogs)
-            {
-                Debug.LogWarning(
-                    "[Selection Debug] Selection is NOT a valid character. " +
-                    "Restoration will be skipped.",
-                    selection
-                );
-            }
-
             return;
         }
 
@@ -373,10 +286,6 @@ public class BoardViewController : MonoBehaviour
         restoreAbilityHighlightAfterRotation = true;
     }
 
-    // ============================================================
-    // HIDE HIGHLIGHTS
-    // ============================================================
-
     private void HideHighlightVisualsBeforeRotation()
     {
         GridHighlightManager highlightManager =
@@ -387,10 +296,6 @@ public class BoardViewController : MonoBehaviour
 
         highlightManager.ClearVisualsForBoardRotation();
     }
-
-    // ============================================================
-    // ROTATION COROUTINE
-    // ============================================================
 
     private IEnumerator RotateBoardCoroutine(int targetRotation)
     {
@@ -499,10 +404,6 @@ public class BoardViewController : MonoBehaviour
         SetEnemyHologramRotationState(false);
     }
 
-    // ============================================================
-    // REFRESH HIGHLIGHTS
-    // ============================================================
-
     private IEnumerator RefreshHighlightsAfterRotation()
     {
         GridHighlightManager highlightManager =
@@ -519,22 +420,10 @@ public class BoardViewController : MonoBehaviour
         yield return new WaitForEndOfFrame();
     }
 
-    // ============================================================
-    // RESTORE SELECTED UNIT RANGE
-    // ============================================================
-
     private IEnumerator RestoreSelectedUnitRangeAfterRotation()
     {
         if (selectedUnitBeforeRotation == null)
         {
-            if (selectionDebugLogs)
-            {
-                Debug.LogWarning(
-                    "[Selection Debug] No saved character. " +
-                    "Movement range restoration skipped."
-                );
-            }
-
             yield break;
         }
 
@@ -546,27 +435,11 @@ public class BoardViewController : MonoBehaviour
             trigger.GetCharacterData() == null ||
             trigger.GetAttackUnit().IsDead())
         {
-            if (selectionDebugLogs)
-            {
-                Debug.LogWarning(
-                    "[Selection Debug] Saved object is no longer a " +
-                    "valid character. Restoration cancelled."
-                );
-            }
-
             yield break;
         }
 
         if (UIManager.CurrentSelection == null)
         {
-            if (selectionDebugLogs)
-            {
-                Debug.LogWarning(
-                    "[Selection Debug] Current selection is NULL after " +
-                    "rotation. Movement range restoration cancelled."
-                );
-            }
-
             yield break;
         }
 
@@ -575,16 +448,6 @@ public class BoardViewController : MonoBehaviour
 
         if (currentSelectedObject != selectedUnitBeforeRotation)
         {
-            if (selectionDebugLogs)
-            {
-                Debug.LogWarning(
-                    "[Selection Debug] Selection changed during rotation." +
-                    "\nSaved: " + selectedUnitBeforeRotation.name +
-                    "\nCurrent: " + currentSelectedObject.name +
-                    "\nMovement range restoration cancelled."
-                );
-            }
-
             yield break;
         }
 
@@ -594,30 +457,11 @@ public class BoardViewController : MonoBehaviour
         if (highlightBrain != null)
         {
             highlightBrain.RefreshActiveHighlights();
-
-            if (selectionDebugLogs)
-            {
-                Debug.Log(
-                    "[Selection Debug] SUCCESS: Movement range restored " +
-                    "for " + currentSelectedObject.name + "."
-                );
-            }
-        }
-        else if (selectionDebugLogs)
-        {
-            Debug.LogWarning(
-                "[Selection Debug] GridHighlightBrain not found. " +
-                "Movement range could not be restored."
-            );
         }
 
         yield return null;
         yield return new WaitForEndOfFrame();
     }
-
-    // ============================================================
-    // RESTORE ABILITY HIGHLIGHT
-    // ============================================================
 
     private void RestoreAbilityHighlightAfterRotation()
     {
@@ -676,10 +520,6 @@ public class BoardViewController : MonoBehaviour
         );
     }
 
-    // ============================================================
-    // EXTERNAL UNITS
-    // ============================================================
-
     private void RotateExternalUnits(float angle)
     {
         for (int i = externalUnits.Count - 1; i >= 0; i--)
@@ -707,10 +547,6 @@ public class BoardViewController : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // FIND UNITS
-    // ============================================================
-
     private void FindExternalUnits()
     {
         externalUnits.Clear();
@@ -736,10 +572,6 @@ public class BoardViewController : MonoBehaviour
             externalUnits.Add(unit);
         }
     }
-
-    // ============================================================
-    // INSTANT ROTATION
-    // ============================================================
 
     private void RotateEverythingInstant(int rotation)
     {
@@ -784,10 +616,6 @@ public class BoardViewController : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // GRID CENTER
-    // ============================================================
-
     private void CalculateGridCenter()
     {
         if (gridManager == null)
@@ -819,10 +647,6 @@ public class BoardViewController : MonoBehaviour
             boardTransform.TransformPoint(localCenter);
     }
 
-    // ============================================================
-    // NORMALIZE
-    // ============================================================
-
     private int NormalizeRotation(int rotation)
     {
         rotation %= 360;
@@ -832,10 +656,6 @@ public class BoardViewController : MonoBehaviour
 
         return rotation;
     }
-
-    // ============================================================
-    // ACCESSORS
-    // ============================================================
 
     public int GetCurrentRotation()
     {
@@ -860,31 +680,5 @@ public class BoardViewController : MonoBehaviour
     public bool IsRotationCurrentlyBlocked()
     {
         return IsRotationBlocked();
-    }
-
-    // ============================================================
-    // GIZMOS
-    // ============================================================
-
-    private void OnDrawGizmos()
-    {
-        if (boardTransform == null)
-            return;
-
-        CalculateGridCenter();
-
-        Gizmos.color = Color.yellow;
-
-        Gizmos.DrawSphere(rotationCenter, 0.2f);
-
-        Gizmos.DrawLine(
-            rotationCenter + Vector3.left * 0.5f,
-            rotationCenter + Vector3.right * 0.5f
-        );
-
-        Gizmos.DrawLine(
-            rotationCenter + Vector3.down * 0.5f,
-            rotationCenter + Vector3.up * 0.5f
-        );
     }
 }

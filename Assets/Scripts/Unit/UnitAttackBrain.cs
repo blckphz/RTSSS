@@ -1,4 +1,3 @@
-
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -12,10 +11,6 @@ public class UnitAttackBrain : MonoBehaviour
     [SerializeField]
     private AnimationController animationController;
 
-    // ============================================================
-    // UNITY
-    // ============================================================
-
     private void Awake()
     {
         if (attackUnit == null)
@@ -24,10 +19,6 @@ public class UnitAttackBrain : MonoBehaviour
         if (animationController == null)
             animationController = GetComponent<AnimationController>();
     }
-
-    // ============================================================
-    // PRIMARY ABILITY
-    // ============================================================
 
     public string GetPrimaryAbilityName()
     {
@@ -74,10 +65,6 @@ public class UnitAttackBrain : MonoBehaviour
         return attackUnit.GetMaximumAttackRange();
     }
 
-    // ============================================================
-    // TARGET ATTACK
-    // ============================================================
-
     public bool CanAttackTarget(GameObject target)
     {
         if (attackUnit == null ||
@@ -123,10 +110,6 @@ public class UnitAttackBrain : MonoBehaviour
     {
         return Attack(target);
     }
-
-    // ============================================================
-    // USE ABILITY AT TILE
-    // ============================================================
 
     public bool UseAbilityAtTile(
         AbilitySO ability,
@@ -201,10 +184,6 @@ public class UnitAttackBrain : MonoBehaviour
         return attackUnit.AttackAtTile(targetTile, ability);
     }
 
-    // ============================================================
-    // GET UNIT TILE
-    // ============================================================
-
     private Vector2Int GetUnitTile(
         GridManager gridManager,
         GameObject unit)
@@ -220,10 +199,6 @@ public class UnitAttackBrain : MonoBehaviour
         return gridManager.WorldToGridPosition(
             unit.transform.position);
     }
-
-    // ============================================================
-    // BEST ABILITY
-    // ============================================================
 
     public AbilitySO GetBestAbilityForTarget(GameObject target)
     {
@@ -288,10 +263,6 @@ public class UnitAttackBrain : MonoBehaviour
 
         return bestAbility;
     }
-
-    // ============================================================
-    // FIND TARGET
-    // ============================================================
 
     public GameObject FindTargetForAbility(AbilitySO ability)
     {
@@ -358,10 +329,6 @@ public class UnitAttackBrain : MonoBehaviour
         return bestTarget;
     }
 
-    // ============================================================
-    // USE ALL AVAILABLE
-    // ============================================================
-
     public int UseAllAvailableAbilities()
     {
         if (attackUnit == null ||
@@ -381,10 +348,6 @@ public class UnitAttackBrain : MonoBehaviour
 
         return success ? 1 : 0;
     }
-
-    // ============================================================
-    // COROUTINE
-    // ============================================================
 
     public IEnumerator UseAllAvailableAbilitiesCoroutine()
     {
@@ -427,10 +390,6 @@ public class UnitAttackBrain : MonoBehaviour
         SetAttackSequenceActive(false);
     }
 
-    // ============================================================
-    // SET ATTACK ANIMATION BOOL
-    // ============================================================
-
     private void SetAttackSequenceActive(bool active)
     {
         if (animationController == null)
@@ -438,10 +397,6 @@ public class UnitAttackBrain : MonoBehaviour
 
         animationController.SetAttackSequenceActive(active);
     }
-
-    // ============================================================
-    // FIND BEST AVAILABLE
-    // ============================================================
 
     private AbilitySO FindBestAvailableAbility(
         out GameObject bestTarget)
@@ -490,10 +445,6 @@ public class UnitAttackBrain : MonoBehaviour
         return bestAbility;
     }
 
-    // ============================================================
-    // AFTER MOVEMENT
-    // ============================================================
-
     public bool HasAbilityUsableAfterMovement()
     {
         if (attackUnit == null ||
@@ -527,10 +478,6 @@ public class UnitAttackBrain : MonoBehaviour
         return false;
     }
 
-    // ============================================================
-    // ANY TARGET
-    // ============================================================
-
     public bool TryAttackAnyTargetInAbilityRange()
     {
         return UseAllAvailableAbilities() > 0;
@@ -540,10 +487,6 @@ public class UnitAttackBrain : MonoBehaviour
     {
         return TryAttackAnyTargetInAbilityRange();
     }
-
-    // ============================================================
-    // TARGET RANGE
-    // ============================================================
 
     public bool HasAnyTargetInAbilityRange()
     {
@@ -574,10 +517,6 @@ public class UnitAttackBrain : MonoBehaviour
         return false;
     }
 
-    // ============================================================
-    // MAX RANGE
-    // ============================================================
-
     public int GetMaximumAttackRange()
     {
         if (attackUnit == null)
@@ -585,10 +524,6 @@ public class UnitAttackBrain : MonoBehaviour
 
         return attackUnit.GetMaximumAttackRange();
     }
-
-    // ============================================================
-    // ACCESSOR
-    // ============================================================
 
     public AttackUnit GetAttackUnit()
     {

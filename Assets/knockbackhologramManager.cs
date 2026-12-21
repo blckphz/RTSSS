@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -143,19 +142,10 @@ public class KnockbackHologramManager : MonoBehaviour
         }
     }
 
-    // ============================================================
-    // CREATE HOLOGRAM
-    // ============================================================
-
     private void CreateHologram()
     {
         if (hologramPrefab == null)
         {
-            Debug.LogError(
-                "[KnockbackHologramManager] Hologram prefab missing.",
-                this
-            );
-
             return;
         }
 
@@ -167,11 +157,6 @@ public class KnockbackHologramManager : MonoBehaviour
 
         if (hologramRenderer == null)
         {
-            Debug.LogError(
-                "[KnockbackHologramManager] Prefab has no SpriteRenderer.",
-                hologramInstance
-            );
-
             Destroy(hologramInstance);
             hologramInstance = null;
 
@@ -185,10 +170,6 @@ public class KnockbackHologramManager : MonoBehaviour
 
         hologramInstance.SetActive(false);
     }
-
-    // ============================================================
-    // CALCULATE LANDING TILE
-    // ============================================================
 
     private void CalculateLandingPosition(
         BombAttack bomb,
@@ -262,10 +243,6 @@ public class KnockbackHologramManager : MonoBehaviour
         Hide();
     }
 
-    // ============================================================
-    // SHOW HOLOGRAM
-    // ============================================================
-
     private void ShowLandingPosition(
         GameObject player,
         Vector2Int landingTile)
@@ -318,10 +295,6 @@ public class KnockbackHologramManager : MonoBehaviour
         UpdatePulse();
     }
 
-    // ============================================================
-    // PULSE
-    // ============================================================
-
     private void UpdatePulse()
     {
         if (!pulseHologram || hologramInstance == null)
@@ -334,10 +307,6 @@ public class KnockbackHologramManager : MonoBehaviour
             originalScale * pulse;
     }
 
-    // ============================================================
-    // ALPHA
-    // ============================================================
-
     private void SetAlpha()
     {
         if (hologramRenderer == null)
@@ -348,10 +317,6 @@ public class KnockbackHologramManager : MonoBehaviour
 
         hologramRenderer.color = color;
     }
-
-    // ============================================================
-    // HIDE
-    // ============================================================
 
     public void Hide()
     {
@@ -366,10 +331,6 @@ public class KnockbackHologramManager : MonoBehaviour
                 originalScale;
         }
     }
-
-    // ============================================================
-    // PUBLIC ACCESS
-    // ============================================================
 
     public bool IsShowing()
     {

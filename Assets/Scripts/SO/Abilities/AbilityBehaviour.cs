@@ -53,11 +53,7 @@ public class AbilityBehaviour
         return builder.ToString();
     }
 
-    // ============================================================
-    // SHARED KEYWORDS
-    //
     // Change the wording here and every ability follows.
-    // ============================================================
 
     public static AbilityBehaviour Bounce() => new AbilityBehaviour(
         "Bounce",

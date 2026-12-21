@@ -1,4 +1,3 @@
-
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -10,6 +9,8 @@ public class HealthManager : MonoBehaviour
 {
     public static event Action<HealthManager> OnHealthChanged;
     public static event Action<HealthManager> OnDie;
+    // A unit lost health (after armour and passives). The int is the damage taken.
+    public static event Action<HealthManager, int> OnDamaged;
 
     [Header("Team")]
     [SerializeField] private Team team;
@@ -44,6 +45,13 @@ public class HealthManager : MonoBehaviour
     [SerializeField] private bool enableDamageScreenShake = true;
     [SerializeField] private float damageScreenShakeMagnitude = 1f;
     [SerializeField] private float damageScreenShakeDuration = 0.15f;
+    [SerializeField, Min(1f)] private float killShakeMultiplier = 1.5f;
+
+    [Header("Hit Stop")]
+    [Tooltip("Slows the game for a moment when this unit is hit, so impacts feel heavy.")]
+    [SerializeField] private bool enableHitStop = true;
+    [SerializeField, Range(0f, 0.14f)] private float hitStopDuration = 0.045f;
+    [SerializeField, Range(0f, 0.14f)] private float killHitStopDuration = 0.1f;
 
     [Header("Damage Sound")]
     [SerializeField] private bool enableDamageSound = true;
@@ -84,15 +92,11 @@ public class HealthManager : MonoBehaviour
     private PlayerDataManager playerDataManager;
     private GridManager gridManager;
 
-    // PASSIVE SYSTEM
+    // Passive system
     private PassiveManager passiveManager;
 
     private readonly List<IIncomingDamageModifier> incomingDamageModifiers =
         new List<IIncomingDamageModifier>();
-
-    [Header("Debug")]
-    [Tooltip("Log every damage calculation for this unit.")]
-    [SerializeField] private bool logDamage;
 
     private RectTransform healthTextRect;
     private RectTransform healthBarRect;
@@ -106,10 +110,6 @@ public class HealthManager : MonoBehaviour
         combinedDamageManagers = new HashSet<HealthManager>();
 
     private int combinedDamage;
-
-    // =========================================================
-    // ATTACK-SPECIFIC PROTECTION
-    // =========================================================
 
     private long protectedAttackId;
 
@@ -127,10 +127,6 @@ public class HealthManager : MonoBehaviour
             protectedAttackId = 0;
         }
     }
-
-    // =========================================================
-    // UNITY
-    // =========================================================
 
     private void Awake()
     {
@@ -173,19 +169,11 @@ public class HealthManager : MonoBehaviour
             gridManager.UnregisterHealthManager(this);
     }
 
-    // =========================================================
-    // HEALTH BAR VISIBILITY
-    // =========================================================
-
     public void SetHealthBarVisible(bool visible)
     {
         if (healthBarContainer != null)
             healthBarContainer.SetActive(visible);
     }
-
-    // =========================================================
-    // UI SETUP
-    // =========================================================
 
     private void SetupHealthUI()
     {
@@ -229,10 +217,6 @@ public class HealthManager : MonoBehaviour
             healthText.text = health + " / " + maxHealth;
     }
 
-    // =========================================================
-    // MATERIAL
-    // =========================================================
-
     private void SetupMaterial()
     {
         if (spriteRenderer == null)
@@ -241,10 +225,6 @@ public class HealthManager : MonoBehaviour
         if (spriteRenderer != null && material == null)
             material = spriteRenderer.material;
     }
-
-    // =========================================================
-    // INITIALIZE
-    // =========================================================
 
     public void Initialize(CharacterSO character)
     {
@@ -302,10 +282,6 @@ public class HealthManager : MonoBehaviour
         NotifyHealthChanged();
     }
 
-    // =========================================================
-    // SET HEALTH
-    // =========================================================
-
     public void SetHealth(int newHealth)
     {
         health = Mathf.Max(0, newHealth);
@@ -313,10 +289,6 @@ public class HealthManager : MonoBehaviour
         SavePlayerHealth();
         NotifyHealthChanged();
     }
-
-    // =========================================================
-    // DAMAGE
-    // =========================================================
 
     // Original overload.
     // Existing scripts can continue calling this normally.
@@ -363,7 +335,7 @@ public class HealthManager : MonoBehaviour
 
         PassiveManager sourcePassives = PassiveManager.FindOn(source);
 
-        // ATTACKER OUTGOING PASSIVES
+        // Attacker outgoing passives
         if (sourcePassives != null)
         {
             damage = sourcePassives.ModifyOutgoingDamage(
@@ -374,7 +346,7 @@ public class HealthManager : MonoBehaviour
             );
         }
 
-        // DEFENDER INCOMING PASSIVES
+        // Defender incoming passives
         if (damage > 0)
         {
             if (passiveManager == null)
@@ -390,7 +362,7 @@ public class HealthManager : MonoBehaviour
             }
         }
 
-        // OTHER INCOMING DAMAGE MODIFIERS
+        // Other incoming damage modifiers
         if (damage > 0)
         {
             GetComponents(incomingDamageModifiers);
@@ -404,17 +376,6 @@ public class HealthManager : MonoBehaviour
                     damageType
                 );
             }
-        }
-
-        if (logDamage)
-        {
-            Debug.Log(
-                $"[DAMAGE] {name}: {originalDamage} -> {damage} " +
-                $"({damageType}, Attack: " +
-                $"{attackType?.ToString() ?? "Unknown"}, from " +
-                $"{(source != null ? source.name : "unknown")})",
-                this
-            );
         }
 
         if (damage <= 0)
@@ -438,7 +399,9 @@ public class HealthManager : MonoBehaviour
 
         SavePlayerHealth();
         PlayDamageSound();
-        PlayDamageScreenShake();
+        PlayDamageScreenShake(damage, health <= 0);
+        PlayHitStop(health <= 0);
+        OnDamaged?.Invoke(this, damage);
         NotifyHealthChanged();
         FlashDamage();
 
@@ -459,10 +422,6 @@ public class HealthManager : MonoBehaviour
             Die();
         }
     }
-
-    // =========================================================
-    // COMBINED DAMAGE
-    // =========================================================
 
     public static void BeginCombinedDamageBatch()
     {
@@ -516,10 +475,6 @@ public class HealthManager : MonoBehaviour
         combinedDamageManagers.Remove(this);
     }
 
-    // =========================================================
-    // DAMAGE NUMBERS
-    // =========================================================
-
     private void SpawnDamageNumber(int damage)
     {
         if (damageNumberPrefab == null)
@@ -554,10 +509,6 @@ public class HealthManager : MonoBehaviour
         number.Setup(amount);
     }
 
-    // =========================================================
-    // PLAYER HEALTH SAVE
-    // =========================================================
-
     private void SavePlayerHealth()
     {
         if (!isPlayerCharacter)
@@ -569,10 +520,6 @@ public class HealthManager : MonoBehaviour
         if (playerDataManager != null)
             playerDataManager.SetHealth(health);
     }
-
-    // =========================================================
-    // SOUNDS
-    // =========================================================
 
     private void PlayDamageSound()
     {
@@ -603,27 +550,30 @@ public class HealthManager : MonoBehaviour
             audioFXManager.PlayUnitHeal();
     }
 
-    // =========================================================
-    // SCREEN SHAKE
-    // =========================================================
-
-    private void PlayDamageScreenShake()
+    // Bigger hits shake harder; a kill shakes hardest and a bit longer.
+    private void PlayDamageScreenShake(int damage, bool killed)
     {
-        if (!enableDamageScreenShake)
+        if (!enableDamageScreenShake || ScreenShaker.Instance == null)
             return;
 
-        if (ScreenShaker.Instance != null)
+        float share = maxHealth > 0 ? Mathf.Clamp01((float)damage / maxHealth) : 0.5f;
+        float magnitude = damageScreenShakeMagnitude * Mathf.Lerp(0.6f, 1.4f, share);
+        float duration = damageScreenShakeDuration;
+
+        if (killed)
         {
-            ScreenShaker.Instance.Shake(
-                damageScreenShakeMagnitude,
-                damageScreenShakeDuration
-            );
+            magnitude *= killShakeMultiplier;
+            duration *= 1.6f;
         }
+
+        ScreenShaker.Instance.Shake(magnitude, duration);
     }
 
-    // =========================================================
-    // HEALTH CHANGE
-    // =========================================================
+    private void PlayHitStop(bool killed)
+    {
+        if (enableHitStop)
+            HitStop.Request(killed ? killHitStopDuration : hitStopDuration);
+    }
 
     private void NotifyHealthChanged()
     {
@@ -634,10 +584,6 @@ public class HealthManager : MonoBehaviour
 
         SavePlayerHealth();
     }
-
-    // =========================================================
-    // HEALTH UI FEEDBACK
-    // =========================================================
 
     private void PlayHealthUIFeedback()
     {
@@ -747,10 +693,6 @@ public class HealthManager : MonoBehaviour
             healthBarRect.localPosition = healthBarOriginalPosition;
     }
 
-    // =========================================================
-    // DAMAGE FLASH
-    // =========================================================
-
     public void FlashDamage()
     {
         SetupMaterial();
@@ -853,10 +795,6 @@ public class HealthManager : MonoBehaviour
         }
     }
 
-    // =========================================================
-    // HEAL
-    // =========================================================
-
     public void Heal(int amount)
     {
         if (amount <= 0 || IsDead())
@@ -900,10 +838,6 @@ public class HealthManager : MonoBehaviour
         SavePlayerHealth();
         NotifyHealthChanged();
     }
-
-    // =========================================================
-    // DEATH
-    // =========================================================
 
     private void Die()
     {
@@ -961,10 +895,6 @@ public class HealthManager : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    // =========================================================
-    // GETTERS
-    // =========================================================
-
     public int GetHealth()
     {
         return health;
@@ -995,18 +925,10 @@ public class HealthManager : MonoBehaviour
         return isPlayerCharacter;
     }
 
-    // =========================================================
-    // SETTERS
-    // =========================================================
-
     public void SetTeam(Team newTeam)
     {
         team = newTeam;
     }
-
-    // =========================================================
-    // TEMPORARY TEAM (BRAIN CONTROL)
-    // =========================================================
 
     private bool hasTemporaryTeam;
     private Team homeTeam;
@@ -1050,10 +972,6 @@ public class HealthManager : MonoBehaviour
         StopDamageFlash();
         NotifyHealthChanged();
     }
-
-    // =========================================================
-    // ADD MAX HEALTH
-    // =========================================================
 
     public void AddMaxHealth(int amount)
     {

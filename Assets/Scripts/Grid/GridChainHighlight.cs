@@ -18,7 +18,6 @@ public class GridChainHighlight : MonoBehaviour, IAbilityAimPreview
     [Header("Visual")]
     [SerializeField] private float thunderLineHeight = 0.8f;
     [SerializeField] private float thunderLineWidth = 0.72f;
-    [SerializeField] private bool enableDebugLogs;
 
     private readonly List<GameObject> chain = new List<GameObject>(8);
     private GameObject user;
@@ -142,9 +141,6 @@ public class GridChainHighlight : MonoBehaviour, IAbilityAimPreview
                 if (preview != null)
                     chain.AddRange(preview);
             }
-
-            if (enableDebugLogs)
-                Debug.Log($"[GridChainHighlight] {target.name} links {chain.Count}", this);
 
             lineRenderer.positionCount = chain.Count > 0 ? chain.Count + 1 : 0;
             lineRenderer.enabled = chain.Count > 0;

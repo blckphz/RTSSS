@@ -1,11 +1,6 @@
-
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-
-// ============================================================
-// VICTORY CONDITION
-// ============================================================
 
 public enum VictoryCondition
 {
@@ -22,19 +17,11 @@ public enum Difficulty
     Hard
 }
 
-// ============================================================
-// DAY / NIGHT
-// ============================================================
-
 public enum DayNight
 {
     Day,
     Night
 }
-
-// ============================================================
-// ENCOUNTER DEFINITION
-// ============================================================
 
 [CreateAssetMenu(
     fileName = "EncounterDefinition",
@@ -65,10 +52,6 @@ public class EncounterDefinition : ScriptableObject
 
     public AudioClip[] BackgroundFX;
 
-    // ========================================================
-    // GRID
-    // ========================================================
-
     [Header("Grid")]
     [Min(1)]
     public int width = 11;
@@ -85,10 +68,6 @@ public class EncounterDefinition : ScriptableObject
     [Min(1)]
     public int maxRadius = 5;
 
-    // ========================================================
-    // ENEMY SPAWN DISTRIBUTION
-    // ========================================================
-
     [Header("Enemy Spawn Distribution")]
     [Tooltip(
         "Controls enemy spawn preference based on distance " +
@@ -100,40 +79,20 @@ public class EncounterDefinition : ScriptableObject
     [Range(-3f, 3f)]
     public float centreWeight = 0.5f;
 
-    // ========================================================
-    // TIDE
-    // ========================================================
-
     [Header("Tide Settings")]
     [Tooltip("Enable tide movement and grid shrinking for this encounter.")]
     public bool useTide = false;
-
-    // ========================================================
-    // MISSION
-    // ========================================================
 
     [Header("Mission")]
     public VictoryCondition victoryCondition =
         VictoryCondition.DefeatAllEnemies;
 
-    // ========================================================
-    // SPECIFIC TARGET
-    // ========================================================
-
     [Header("Specific Target")]
     public string targetEnemyId;
-
-    // ========================================================
-    // SURVIVAL
-    // ========================================================
 
     [Header("Survival")]
     [Min(1)]
     public int roundsToSurvive = 5;
-
-    // ========================================================
-    // PROTECT OBJECT
-    // ========================================================
 
     [Header("Protect Object")]
     [Tooltip("Prefab of the object the player must protect.")]
@@ -142,44 +101,22 @@ public class EncounterDefinition : ScriptableObject
     [Tooltip("Display name of the protected object.")]
     public string protectedObjectName = "Protected Object";
 
-  
-
-    // ========================================================
-    // OBSTACLES
-    // ========================================================
-
     [Header("Obstacle Spawn")]
     public List<ObstacleSpawnData> obstacles =
         new List<ObstacleSpawnData>();
-
-    // ========================================================
-    // BUSHES
-    // ========================================================
 
     [Header("Bush Spawn")]
     public List<ObstacleSpawnData> bushes =
         new List<ObstacleSpawnData>();
 
-    // ========================================================
-    // ENEMIES
-    // ========================================================
-
     [Header("Enemy Spawn")]
     public List<EnemySpawnData> enemies =
         new List<EnemySpawnData>();
-
-    // ========================================================
-    // BOSSES
-    // ========================================================
 
     [Header("Boss Spawn")]
     public List<EnemySpawnData> bosses =
         new List<EnemySpawnData>();
 }
-
-// ============================================================
-// OBSTACLE SPAWN DATA
-// ============================================================
 
 [Serializable]
 public class ObstacleSpawnData
@@ -191,10 +128,6 @@ public class ObstacleSpawnData
     [Min(1)]
     public int amount = 1;
 }
-
-// ============================================================
-// ENEMY SPAWN DATA
-// ============================================================
 
 [Serializable]
 public class EnemySpawnData

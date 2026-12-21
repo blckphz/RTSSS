@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class musicManager : MonoBehaviour
@@ -16,7 +15,6 @@ public class musicManager : MonoBehaviour
 
         if (musicSource == null)
         {
-            Debug.LogError("[MusicManager] No AudioSource found.", this);
             return;
         }
 
@@ -26,24 +24,15 @@ public class musicManager : MonoBehaviour
         GameAudio.Register(musicSource, AudioChannel.Music);
     }
 
-    // ========================================================
-    // MAP MUSIC
-    // ========================================================
-
     public void PlayMapMusic()
     {
         if (mapMusic == null)
         {
-            Debug.LogWarning("[MusicManager] Map music is not assigned.", this);
             return;
         }
 
         PlayMusic(mapMusic);
     }
-
-    // ========================================================
-    // PLAY MUSIC
-    // ========================================================
 
     public void PlayMusic(AudioClip clip)
     {
@@ -59,10 +48,6 @@ public class musicManager : MonoBehaviour
         musicSource.Play();
     }
 
-    // ========================================================
-    // STOP MUSIC
-    // ========================================================
-
     public void StopMusic()
     {
         if (musicSource == null)
@@ -72,18 +57,10 @@ public class musicManager : MonoBehaviour
         musicSource.clip = null;
     }
 
-    // ========================================================
-    // RETURN TO MAP
-    // ========================================================
-
     public void ReturnToMapMusic()
     {
         PlayMapMusic();
     }
-
-    // ========================================================
-    // GETTERS
-    // ========================================================
 
     public bool IsPlaying()
     {
