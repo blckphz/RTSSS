@@ -781,6 +781,10 @@ MonoBehaviour:
   enableDamageScreenShake: 1
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
+  killShakeMultiplier: 1.5
+  enableHitStop: 1
+  hitStopDuration: 0.045
+  killHitStopDuration: 0.1
   enableDamageSound: 1
   damageSoundClip: {fileID: 0}
   damageSoundVolume: 1
@@ -793,7 +797,6 @@ MonoBehaviour:
   healNumberOffset: {x: 0, y: 1, z: 0}
   queueDamageFlashes: 1
   minimumFlashInterval: 0.03
-  logDamage: 0
 --- !u!114 &3235255313324165501
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -816,6 +819,7 @@ MonoBehaviour:
   useDirectionalEnemyAttackAnimation: 1
   attackAnimatorLayerName: attackLayer
   playerLocked: 0
+  ignoreByEnemies: 0
   dayNightType: 2
   dayDamageBonus: 0
   nightDamageBonus: 0
@@ -1052,8 +1056,8 @@ MonoBehaviour:
   enemyAttackDownState: enemyattackdown
   enemyAttackLeftState: enemyattackleft
   enemyAttackRightState: enemyattackright
-  skipWalkAnimation: 0
-  skipAttackAnimations: 0
+  skipWalkAnimation: 1
+  skipAttackAnimations: 1
 --- !u!114 &4797146382667870306
 MonoBehaviour:
   m_ObjectHideFlags: 0

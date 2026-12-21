@@ -6,6 +6,11 @@ using UnityEngine;
 )]
 public class TurretChargeUpgrade : UpgradeSO
 {
+    [Header("Turret Passive")]
+    [Tooltip("The passive the turret gets. It holds the charged bonuses and the melee stun.")]
+    [SerializeField]
+    private TeslaCoilPassive teslaPassive;
+
     public override void AppendTooltipStats(System.Text.StringBuilder builder)
     {
         AppendStat(builder, "Turret charges this run",
@@ -19,7 +24,7 @@ public class TurretChargeUpgrade : UpgradeSO
             return false;
         }
 
-        turret.UnlockChainLightning();
+        turret.UnlockChainLightning(teslaPassive);
 
         return true;
     }

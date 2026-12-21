@@ -80,6 +80,8 @@ public class PassiveManager : MonoBehaviour,
         AbilitySO.DamageType damageType,
         AbilitySO.AttackType? attackType)
     {
+        AttackUnit unit = GetOwner();
+
         for (int i = 0; i < passives.Count && damage > 0; i++)
         {
             PassiveSO passive = passives[i];
@@ -88,6 +90,7 @@ public class PassiveManager : MonoBehaviour,
                 continue;
 
             damage = passive.ModifyIncomingDamage(
+                unit,
                 damage,
                 damageType,
                 attackType

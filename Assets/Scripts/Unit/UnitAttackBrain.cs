@@ -445,6 +445,21 @@ public class UnitAttackBrain : MonoBehaviour
         return bestAbility;
     }
 
+    // Read only: the attack this unit would make right now from where it
+    // stands, without making it. Used by the enemy intent icons.
+    public AbilitySO PeekBestAttack(out GameObject target)
+    {
+        target = null;
+
+        if (attackUnit == null ||
+            attackUnit.IsDead() ||
+            !attackUnit.CanAttack())
+        {
+            return null;
+        }
+
+        return FindBestAvailableAbility(out target);
+    }
     public bool HasAbilityUsableAfterMovement()
     {
         if (attackUnit == null ||

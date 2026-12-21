@@ -96690,6 +96690,7 @@ MonoBehaviour:
   squadSelectionCanvas: {fileID: 0}
   continueButton: {fileID: 0}
   gameSceneName: GameScene
+  squadPicker: {fileID: 1642932751}
 --- !u!1 &676348205
 GameObject:
   m_ObjectHideFlags: 0
@@ -101797,10 +101798,11 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 00aa6aa5afefc604c9095486696d4547, type: 2}
   - {fileID: 11400000, guid: ccb6c8735d5b38b46b42a6f74028dfc5, type: 2}
   characterNameText: {fileID: 898364953}
-  petNameInputField: {fileID: 52489595}
+  petNameInputField: {fileID: 7489063613407392401}
   popTargetTransform: {fileID: 0}
   popScaleMultiplier: 1.15
   popDuration: 0.15
+  equipment: {fileID: 1785771901}
 --- !u!1 &1674535508
 GameObject:
   m_ObjectHideFlags: 0
@@ -118279,8 +118281,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5231e72b8b841b44aee4ba95f2162ac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  turretCharacter: {fileID: 11400000, guid: 64f350c3fa2acfe42b8b70824533b3fa, type: 2}
-  replacementAbility: {fileID: 11400000, guid: c86efb0a9699c3742a9db043ef57b1e2, type: 2}
+  picker: {fileID: 1642932751}
+  title: {fileID: 1785518111655046325}
+  stats: {fileID: 6264240605561152851}
+  skills: {fileID: 1218054893658059498}
+  portrait: {fileID: 4865143591041177857}
+  companion: {fileID: 5142354220689262914}
+  companionStats: {fileID: 519163056785876806}
+  switchButton: {fileID: 1121607908418678660}
+  switchLabel: {fileID: 7132077555346751004}
+  unlockNote: {fileID: 6616093484531934452}
+  abilityNumberColor: {r: 0.5411765, g: 0.2627451, b: 0.14117648, a: 1}
 --- !u!1 &1788662036
 GameObject:
   m_ObjectHideFlags: 0
@@ -119981,6 +119992,62 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &8612732346540729301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8612732346540729299}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+  m_Navigation:
+    m_Mode: 3
+    m_WrapAround: 0
+    m_SelectOnUp: {fileID: 0}
+    m_SelectOnDown: {fileID: 0}
+    m_SelectOnLeft: {fileID: 0}
+    m_SelectOnRight: {fileID: 0}
+  m_Transition: 1
+  m_Colors:
+    m_NormalColor: {r: 0.93, g: 0.89, b: 0.85, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.77, g: 0.68, b: 0.54, a: 1}
+    m_SelectedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_DisabledColor: {r: 0.65, g: 0.62, b: 0.6, a: 1}
+    m_ColorMultiplier: 1
+    m_FadeDuration: 0.09
+  m_SpriteState:
+    m_HighlightedSprite: {fileID: 0}
+    m_PressedSprite: {fileID: 0}
+    m_SelectedSprite: {fileID: 0}
+    m_DisabledSprite: {fileID: 0}
+  m_AnimationTriggers:
+    m_NormalTrigger: Normal
+    m_HighlightedTrigger: Highlighted
+    m_PressedTrigger: Pressed
+    m_SelectedTrigger: Selected
+    m_DisabledTrigger: Disabled
+  m_Interactable: 1
+  m_TargetGraphic: {fileID: 1048661108957361536}
+  m_OnClick:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1337023399}
+        m_TargetAssemblyTypeName: CamMainMenu, Assembly-CSharp
+        m_MethodName: GoBack
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1121607908418678660
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -120025,7 +120092,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1785771901}
         m_TargetAssemblyTypeName: CharEquipmentManager, Assembly-CSharp
         m_MethodName: ChangeFirstAbility
         m_Mode: 1
@@ -120567,7 +120634,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1642932751}
         m_TargetAssemblyTypeName: squadsetter, Assembly-CSharp
         m_MethodName: SetChar
         m_Mode: 1
@@ -120577,6 +120644,30 @@ MonoBehaviour:
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
+          m_BoolArgument: 1
+        m_CallState: 2
+      - m_Target: {fileID: 790271281}
+        m_TargetAssemblyTypeName: GameSession, Assembly-CSharp
+        m_MethodName: StartNewRun
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+      - m_Target: {fileID: 554483966}
+        m_TargetAssemblyTypeName: UnityEngine.Animator, UnityEngine
+        m_MethodName: Play
+        m_Mode: 5
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: Transition
           m_BoolArgument: 1
         m_CallState: 2
 --- !u!114 &3019269181852679808
@@ -120801,7 +120892,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1642932751}
         m_TargetAssemblyTypeName: squadsetter, Assembly-CSharp
         m_MethodName: onPrevButtonPressed
         m_Mode: 1
@@ -120903,7 +120994,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
+      - m_Target: {fileID: 1642932751}
         m_TargetAssemblyTypeName: squadsetter, Assembly-CSharp
         m_MethodName: onNextButtonPressed
         m_Mode: 1
@@ -122642,6 +122733,7 @@ GameObject:
   - component: {fileID: 4965726568327314876}
   - component: {fileID: 2114721404174810263}
   - component: {fileID: 1048661108957361536}
+  - component: {fileID: 8612732346540729301}
   m_Layer: 0
   m_Name: Back
   m_TagString: Untagged
@@ -122684,10 +122776,74 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 371303255986711469}
   m_CullTransparentMesh: 1
+--- !u!1 &7300100000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7300100000000000002}
+  - component: {fileID: 7300100000000000003}
+  m_Layer: 0
+  m_Name: AudioFX
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7300100000000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300100000000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7300100000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7300100000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d54ecc629a0c03c458b12af1f8576ab3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioFXManager
+  audioSource: {fileID: 0}
+  randomizePitch: 1
+  pitchVariation: 0.08
+  cursorEnterClip: {fileID: 8300000, guid: c9d6e8076f7c42ee949b6d480e8e3851, type: 3}
+  cursorEnterVolume: 0.5
+  autoUISounds: 1
+  uiHoverClip: {fileID: 8300000, guid: c9d6e8076f7c42ee949b6d480e8e3851, type: 3}
+  uiHoverVolume: 0.5
+  uiClickClip: {fileID: 8300000, guid: f61c144c02534b2f9b5485d46321ce34, type: 3}
+  uiClickVolume: 0.7
+  newGameClip: {fileID: 8300000, guid: fee8096967a84f4a86b2c781c1676c4e, type: 3}
+  newGameVolume: 0.9
+  characterNextClip: {fileID: 8300000, guid: 7e92bbd489d747b29534f691709db877, type: 3}
+  characterPreviousClip: {fileID: 8300000, guid: 1d73a558660f47dda2a9f7bb4a6588ba, type: 3}
+  characterSwitchVolume: 0.75
+  transitionWooshClip: {fileID: 8300000, guid: 14c127bd04cc4c2a949416bdcba087b4, type: 3}
+  transitionWooshVolume: 0.8
+  staticClip: {fileID: 8300000, guid: 6ec4da1a9d494b6f81cfee08b8a841be, type: 3}
+  staticVolume: 0.5
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 7300100000000000002}
   - {fileID: 1166975895}
   - {fileID: 771899635}
   - {fileID: 809421335}

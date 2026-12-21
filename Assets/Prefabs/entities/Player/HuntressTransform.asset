@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29cbec4c4bef4411b8038b4ffb841826, type: 3}
+  m_Name: HuntressTransform
+  m_EditorClassIdentifier: Assembly-CSharp::TransformEffect
+  effectName: transform lob
+  icon: {fileID: 0}
+  description: 
+  defaultDuration: 2
+  stackingMode: 0
+  maxStacks: 1
+  preventsActing: 0
+  preventsMoving: 0
+  hidesUnit: 0
+  incomingDamagePercent: 0
+  statModifiers: []
+  transformInto: {fileID: 11400000, guid: 167a59118c67cd44b9c74b9e75b2182e, type: 2}
+  keepMaxHealthUpgrades: 1
+  transformVfx: {fileID: 0}
+  transformVfxLifetime: 2

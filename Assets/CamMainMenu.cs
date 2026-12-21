@@ -161,6 +161,10 @@ public class CamMainMenu : MonoBehaviour
         if (mainCamera == null || target == null)
             return;
 
+        // New Game: war drum and horns.
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayNewGame();
+
         _isAtTarget = true;
         _activeDriftOffset = Vector3.zero;
 

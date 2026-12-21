@@ -11,6 +11,13 @@ public class transitionLinkManager : MonoBehaviour
             FindFirstObjectByType<transitionGameManager>();
     }
 
+    // Called by an event at the start of the transition animation.
+    public void PlayTransitionWoosh()
+    {
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayTransitionWoosh();
+    }
+
     // Called by the transition animation at its peak.
     public void TransitionPeak()
     {

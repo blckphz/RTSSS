@@ -462,23 +462,18 @@ public class EncounterManager : MonoBehaviour
         if (!encounterRunning || healthManager == null)
             return;
 
-        Team team = healthManager.GetHomeTeam();
+        // Units being created right now must not end the level.
+        if (currentState == EncounterState.CreatingGrid ||
+            currentState == EncounterState.SpawningUnits)
+            return;
 
-        if (team == Team.Player)
+        // Runs on every hit, so it only scans the board when it can
+        // matter: a hero that just went down. A living enemy can never
+        // complete the level, and enemy deaths go through HandleUnitKilled.
+        if (healthManager.GetHomeTeam() == Team.Player &&
+            !healthManager.IsAlive())
         {
             CheckPlayerDefeat();
-            return;
-        }
-
-        if (team != Team.Enemy ||
-            !healthManager.IsAlive() ||
-            UsesSurvival())
-            return;
-
-        if (CurrentVictoryCondition ==
-            VictoryCondition.DefeatAllEnemies)
-        {
-            CheckVictoryConditions();
         }
     }
 

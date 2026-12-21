@@ -73,15 +73,28 @@ public class GameStateManager : MonoBehaviour
 
         // StartingUpgradePending is only ever cleared here, so this
         // works whether LevelMapManager.Start ran before or after.
-        if (session == null || !session.StartingUpgradePending)
+        if (session != null && session.StartingUpgradePending)
+        {
+            ShowStartingUpgrades();
             return;
+        }
 
-        ShowStartingUpgrades();
+        // This scene opens on the map. Without this a loaded run stayed
+        // in MainMenu until the first fight.
+        if (currentState == GameState.MainMenu)
+            SetGameState(GameState.Map);
     }
 
     public void SetGameState(GameState newState)
     {
         if (currentState == newState)
+            return;
+
+        // Game over is final until the player goes back to the menu.
+        // Without this a later Defeat or Victory (a turret still fighting
+        // after the hero died) hid the game over screen.
+        if (currentState == GameState.GameOver &&
+            newState != GameState.MainMenu)
             return;
 
         currentState = newState;
@@ -170,9 +183,21 @@ public class GameStateManager : MonoBehaviour
 
     public void GameOver()
     {
+        if (currentState == GameState.GameOver)
+            return;
+
         // The hero is dead: this run cannot be continued.
         if (GameSaverScript.Instance != null)
             GameSaverScript.Instance.DeleteSave();
+
+        // End the fight too. Turrets and pets may still be alive, and the
+        // level must not go on (or be won) without the hero.
+        if (encounterManager == null)
+            encounterManager = FindFirstObjectByType<EncounterManager>();
+
+        if (encounterManager != null &&
+            encounterManager.IsEncounterRunning())
+            encounterManager.EncounterDefeat();
 
         SetGameState(GameState.GameOver);
     }

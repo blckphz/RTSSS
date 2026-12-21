@@ -79,6 +79,14 @@ public class AbilityBehaviour
         "Repair",
         "Hitting your turret heals it.");
 
+    public static AbilityBehaviour Limited() => new AbilityBehaviour(
+        "Limited",
+        "Only a few can be out at once.");
+
+    public static AbilityBehaviour Transform() => new AbilityBehaviour(
+        "Transform",
+        "Turns into another unit for a while: new abilities, health and passives.");
+
     public static AbilityBehaviour Daytime() => new AbilityBehaviour(
         "Daytime",
         "Daytime bonus.");

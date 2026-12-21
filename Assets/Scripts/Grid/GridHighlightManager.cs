@@ -687,6 +687,21 @@ public class GridHighlightManager : MonoBehaviour
             gridManager == null)
             return;
 
+        // Runs every frame while an enemy's directional range is shown.
+        // Only rebuild it when the unit moved, or a few times a second
+        // to catch range changes from statuses.
+        Vector2Int userTile =
+            gridManager.WorldToGridPosition(currentRangeUser.transform.position);
+
+        if (hasFullRangeUserTile &&
+            userTile == fullRangeUserTile &&
+            Time.unscaledTime < nextFullRangeRefresh)
+            return;
+
+        hasFullRangeUserTile = true;
+        fullRangeUserTile = userTile;
+        nextFullRangeRefresh = Time.unscaledTime + 0.25f;
+
         List<Vector2Int> rangeTiles =
             currentAbility.GetRangeTiles(gridManager, currentRangeUser);
 
@@ -729,7 +744,9 @@ public class GridHighlightManager : MonoBehaviour
         RefreshAllTargetHovers();
 
         tempCellList.Clear();
-        ResetShotgunDirection();
+
+        hasLastShotgunDirection = false;
+        lastShotgunDirection = Vector2Int.zero;
     }
 
     private Vector2Int GetCurrentMouseDirection()
@@ -802,10 +819,15 @@ public class GridHighlightManager : MonoBehaviour
         RefreshAllTargetHovers();
     }
 
+    private Vector2Int fullRangeUserTile;
+    private bool hasFullRangeUserTile;
+    private float nextFullRangeRefresh;
+
     private void ResetShotgunDirection()
     {
         hasLastShotgunDirection = false;
         lastShotgunDirection = Vector2Int.zero;
+        hasFullRangeUserTile = false;
     }
 
     public void ShowAbilityCell(Vector2Int position)
@@ -935,6 +957,12 @@ public class GridHighlightManager : MonoBehaviour
         if (!hasPreview)
         {
             tempPreviewTiles.Clear();
+
+            // Remember the tile anyway. Without this, abilities with no
+            // impact preview redid this whole check every frame while
+            // the mouse rested inside their range.
+            lastBombPreviewCenter = centerPosition;
+            hasBombPreviewCenter = true;
             return;
         }
 
@@ -1403,13 +1431,26 @@ public class GridHighlightManager : MonoBehaviour
         explosionCells.Add(position);
         visual.PlayExplosion();
 
-        StartCoroutine(RemoveExplosionCellAfterDelay(position));
+        // A tile hit again before its last flash ended keeps flashing:
+        // only the newest flash may clear it.
+        explosionFlashIds.TryGetValue(position, out int id);
+        explosionFlashIds[position] = ++id;
+
+        StartCoroutine(RemoveExplosionCellAfterDelay(position, id));
     }
 
-    private IEnumerator RemoveExplosionCellAfterDelay(Vector2Int position)
+    private readonly Dictionary<Vector2Int, int> explosionFlashIds =
+        new Dictionary<Vector2Int, int>();
+
+    private IEnumerator RemoveExplosionCellAfterDelay(Vector2Int position, int id)
     {
         yield return new WaitForSeconds(explosionPulseDuration * 2f);
 
+        if (explosionFlashIds.TryGetValue(position, out int latest) &&
+            latest != id)
+            yield break;
+
+        explosionFlashIds.Remove(position);
         explosionCells.Remove(position);
         RefreshTile(position);
     }
@@ -1426,6 +1467,7 @@ public class GridHighlightManager : MonoBehaviour
         ClearAllTargetPulse();
 
         explosionCells.Clear();
+        explosionFlashIds.Clear();
 
         suppressMovementHighlight = false;
 

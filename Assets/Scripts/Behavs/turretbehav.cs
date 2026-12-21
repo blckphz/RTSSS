@@ -10,12 +10,10 @@ public class turretbehav : MonoBehaviour,
     [SerializeField, Min(0)]
     private int chainLightningCharges = 0;
 
-    [Header("Chain Lightning Buffs")]
+    [Header("Tesla Coil Passive")]
+    [Tooltip("Set by the Tesla Coil artifact. Holds the charged bonuses and the melee stun.")]
     [SerializeField]
-    private int chargedDamageBonus = 10;
-
-    [SerializeField]
-    private int chargedMaxTargetsBonus = 1;
+    private TeslaCoilPassive teslaPassive;
 
     [Header("Charge Visual")]
     [SerializeField]
@@ -25,23 +23,24 @@ public class turretbehav : MonoBehaviour,
     [SerializeField]
     private bool chainLightningUnlocked = false;
 
-    [Header("Charged Melee Defense")]
-    [SerializeField, Range(0f, 100f)]
-    private float meleeStunChance = 25f;
-
-    [SerializeField, Min(1)]
-    private int meleeStunDuration = 1;
-
-    [SerializeField]
-    private StatusEffectSO meleeStunEffect;
-
     private void Start()
     {
+        EnsurePassiveListed();
         UpdateChargeParticles();
     }
 
     public bool UnlockChainLightning()
     {
+        return UnlockChainLightning(teslaPassive);
+    }
+
+    public bool UnlockChainLightning(TeslaCoilPassive passive)
+    {
+        if (passive != null)
+            teslaPassive = passive;
+
+        EnsurePassiveListed();
+
         if (chainLightningUnlocked)
             return false;
 
@@ -51,6 +50,31 @@ public class turretbehav : MonoBehaviour,
 
         return true;
     }
+
+    public TeslaCoilPassive GetTeslaPassive()
+    {
+        return teslaPassive;
+    }
+
+    // Shows the Tesla Coil in the turret's passives (perks). Safe to call
+    // again: the card that places the turret may reset its passives after
+    // the artifact was applied, so this also runs in Start and each round.
+    private void EnsurePassiveListed()
+    {
+        if (!chainLightningUnlocked || teslaPassive == null)
+            return;
+
+        PassiveManager passives = PassiveManager.FindOn(gameObject);
+
+        if (passives != null)
+            passives.AddPassive(teslaPassive);
+    }
+
+    private int ChargedDamageBonus =>
+        teslaPassive != null ? teslaPassive.GetChargedDamageBonus() : 0;
+
+    private int ChargedMaxTargetsBonus =>
+        teslaPassive != null ? teslaPassive.GetChargedMaxTargetsBonus() : 0;
 
     public bool IsChainLightningUnlocked()
     {
@@ -68,7 +92,7 @@ public class turretbehav : MonoBehaviour,
         if (!IsChainLightningCharged())
             return 0;
 
-        return chargedDamageBonus;
+        return ChargedDamageBonus;
     }
 
     public int GetChainLightningMaxTargetsBonus()
@@ -76,7 +100,7 @@ public class turretbehav : MonoBehaviour,
         if (!IsChainLightningCharged())
             return 0;
 
-        return chargedMaxTargetsBonus;
+        return ChargedMaxTargetsBonus;
     }
 
     public float GetStatBonus(string stat, AbilitySO ability)
@@ -85,10 +109,10 @@ public class turretbehav : MonoBehaviour,
             return 0f;
 
         if (stat == StatKeys.Damage)
-            return chargedDamageBonus;
+            return ChargedDamageBonus;
 
         if (stat == StatKeys.Pierce)
-            return chargedMaxTargetsBonus;
+            return ChargedMaxTargetsBonus;
 
         return 0f;
     }
@@ -99,7 +123,8 @@ public class turretbehav : MonoBehaviour,
         if (!IsChainLightningCharged())
             return;
 
-        if (attacker == null || meleeStunEffect == null)
+        if (attacker == null || teslaPassive == null ||
+            teslaPassive.GetMeleeStunEffect() == null)
             return;
 
         // Find the attacker's AttackUnit.
@@ -155,7 +180,7 @@ public class turretbehav : MonoBehaviour,
 
         // Roll the configured percentage chance.
         float chance = Mathf.Clamp(
-            meleeStunChance,
+            teslaPassive.GetMeleeStunChance(),
             0f,
             100f
         );
@@ -163,11 +188,11 @@ public class turretbehav : MonoBehaviour,
         if (Random.Range(0f, 100f) >= chance)
             return;
 
-        int duration = Mathf.Max(1, meleeStunDuration);
+        int duration = teslaPassive.GetMeleeStunDuration();
 
         bool applied = StatusEffectManager.Apply(
             attackerUnit.gameObject,
-            meleeStunEffect,
+            teslaPassive.GetMeleeStunEffect(),
             duration,
             gameObject
         );
@@ -246,6 +271,7 @@ public class turretbehav : MonoBehaviour,
     // IRoundStartListener: a charge is used up at the start of a round.
     public void OnRoundStart()
     {
+        EnsurePassiveListed();
         ConsumeChainLightningCharge();
     }
 

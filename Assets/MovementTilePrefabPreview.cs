@@ -45,6 +45,7 @@ public class MovementTilePrefabPreview : MonoBehaviour
 
     private Camera previewCamera;
     private GameObject lastSelectedObject;
+    private CharacterSO lastCharacter;
 
     private Vector3 previewBaseScale;
     private Coroutine effectsCoroutine;
@@ -89,10 +90,27 @@ public class MovementTilePrefabPreview : MonoBehaviour
             }
         }
 
-        if (lastSelectedObject != selectedObject)
+        // Also when the unit transforms into another form.
+        if (lastSelectedObject != selectedObject ||
+            lastCharacter != selectedUnit.GetCharacterData())
         {
             lastSelectedObject = selectedObject;
+            lastCharacter = selectedUnit.GetCharacterData();
             UpdatePreviewSprite(selectedUnit);
+        }
+
+        // While the unit walks to the tile you clicked, the preview
+        // stays on that tile until it arrives.
+        UnitMoveBrain walkingBrain =
+            selectedObject.GetComponent<UnitMoveBrain>();
+
+        if (walkingBrain != null &&
+            walkingBrain.IsMoving() &&
+            walkingBrain.TryGetRemainingMovePath(walkPath) &&
+            walkPath.Count > 0)
+        {
+            ShowPreviewAt(walkPath[walkPath.Count - 1]);
+            return;
         }
 
         if (highlightManager.GetCurrentRangeUser() != selectedObject)
@@ -271,6 +289,14 @@ public class MovementTilePrefabPreview : MonoBehaviour
             return;
         }
 
+        ShowPreviewAt(hoveredCell);
+    }
+
+    private readonly System.Collections.Generic.List<Vector2Int> walkPath =
+        new System.Collections.Generic.List<Vector2Int>(16);
+
+    private void ShowPreviewAt(Vector2Int hoveredCell)
+    {
         if (hasLastHoveredCell &&
             hoveredCell == lastHoveredCell &&
             previewInstance.activeSelf)

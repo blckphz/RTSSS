@@ -59,6 +59,12 @@ public class HealthManager : MonoBehaviour
     [SerializeField, Range(0f, 1f)]
     private float damageSoundVolume = 1f;
 
+    [Header("Death Sound")]
+    [SerializeField] private bool enableDeathSound = true;
+    [SerializeField] private AudioClip deathSoundClip;
+    [SerializeField, Range(0f, 1f)]
+    private float deathSoundVolume = 1f;
+
     [Header("Heal Sound")]
     [SerializeField] private bool enableHealSound = true;
 
@@ -148,9 +154,17 @@ public class HealthManager : MonoBehaviour
         // set up by whoever places them (their health is saved per run).
         CharacterSO character = FindOwnCharacter();
 
+        // Quietly: the unit is still being created, so nothing else
+        // (victory checks, health bars) may react to it yet.
         if (character != null && !character.isPlayerCharacter)
+        {
+            suppressHealthEvents = true;
             Initialize(character);
+            suppressHealthEvents = false;
+        }
     }
+
+    private bool suppressHealthEvents;
 
     private CharacterSO FindOwnCharacter()
     {
@@ -537,8 +551,29 @@ public class HealthManager : MonoBehaviour
         if (playerDataManager == null)
             playerDataManager = PlayerDataManager.Instance;
 
-        if (playerDataManager != null)
-            playerDataManager.SetHealth(health);
+        if (playerDataManager == null)
+            return;
+
+        // While transformed the numbers are the form's: save them as
+        // the hero's, at the same percentage.
+        UnitTransformState form = GetComponent<UnitTransformState>();
+
+        playerDataManager.SetHealth(
+            form != null && form.IsTransformed()
+                ? form.ToHeroHealth(health, maxHealth)
+                : health);
+    }
+
+    private void PlayDeathSound()
+    {
+        if (!enableDeathSound || deathSoundClip == null)
+            return;
+
+        if (audioFXManager == null)
+            audioFXManager = AudioFXManager.Instance;
+
+        if (audioFXManager != null)
+            audioFXManager.PlayUnitDamage(deathSoundClip, deathSoundVolume);
     }
 
     private void PlayDamageSound()
@@ -597,6 +632,9 @@ public class HealthManager : MonoBehaviour
 
     private void NotifyHealthChanged()
     {
+        if (suppressHealthEvents)
+            return;
+
         UpdateHealthUI();
         PlayHealthUIFeedback();
 
@@ -862,6 +900,8 @@ public class HealthManager : MonoBehaviour
     private void Die()
     {
         SavePlayerHealth();
+
+        PlayDeathSound();
 
         if (isPlayerCharacter)
         {

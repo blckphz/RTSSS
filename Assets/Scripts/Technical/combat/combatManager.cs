@@ -30,6 +30,8 @@ public class CombatManager : MonoBehaviour
             gridManager = FindAnyObjectByType<GridManager>();
     }
 
+    private EncounterManager encounterManager;
+
     public IEnumerator RunEnemyRound()
     {
         enemyTurnBuffer.Clear();
@@ -51,6 +53,14 @@ public class CombatManager : MonoBehaviour
         for (int i = 0; i < enemyTurnBuffer.Count; i++)
         {
             AttackUnit enemy = enemyTurnBuffer[i];
+
+            // The fight can end in the middle of the enemy turn (the hero
+            // died, or the last enemy fell): the rest must not act.
+            if (encounterManager == null)
+                encounterManager = FindFirstObjectByType<EncounterManager>();
+
+            if (encounterManager != null && encounterManager.IsFinished())
+                yield break;
 
             if (!CombatUtility.IsAlive(enemy))
                 continue;

@@ -1149,26 +1149,30 @@ public class UpgradeChoiceUI : MonoBehaviour
             ? throwDirection.normalized
             : Vector2.down;
 
+        // All three cards leave the same hand: one point off-screen,
+        // centred horizontally, opposite the throw direction.
+        Vector2 handTarget = new Vector2(Screen.width * 0.5f, targetScreenPosition.y);
+
         float distanceX = direction.x > 0f
-            ? (targetScreenPosition.x + halfWidth + offscreenPadding) /
+            ? (handTarget.x + halfWidth + offscreenPadding) /
               direction.x
             : direction.x < 0f
                 ? (Screen.width + halfWidth + offscreenPadding -
-                   targetScreenPosition.x) / -direction.x
+                   handTarget.x) / -direction.x
                 : float.PositiveInfinity;
 
         float distanceY = direction.y > 0f
-            ? (targetScreenPosition.y + halfHeight + offscreenPadding) /
+            ? (handTarget.y + halfHeight + offscreenPadding) /
               direction.y
             : direction.y < 0f
                 ? (Screen.height + halfHeight + offscreenPadding -
-                   targetScreenPosition.y) / -direction.y
+                   handTarget.y) / -direction.y
                 : float.PositiveInfinity;
 
         float distance = Mathf.Min(distanceX, distanceY);
 
         Vector2 startScreenPosition =
-            targetScreenPosition - direction * distance;
+            handTarget - direction * distance;
 
         bool converted =
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -1187,25 +1191,29 @@ public class UpgradeChoiceUI : MonoBehaviour
             targetPosition.z
         );
 
-        Quaternion startRotation =
-            targetRotation *
-            Quaternion.Euler(0f, 0f, -throwRotation);
+        // Spin: the left card turns left (counter-clockwise), the right
+        // card turns right, the middle one only a little.
+        float spinSign = index == 0 ? 1f : index == CHOICE_COUNT - 1 ? -1f : 0.3f;
+        float startAngle = -spinSign * throwRotation;
+
+        // Height above the table, shown as extra size (Throw Overshoot
+        // 1.22 = starts 22% bigger, as if held up in the hand).
+        float lift = Mathf.Max(0f, throwOvershoot - 1f);
+        float landingHop = Mathf.Max(0f, landingBounce) * 0.06f;
 
         card.localPosition = startPosition;
-        card.localRotation = startRotation;
-        card.localScale = Vector3.zero;
+        card.localRotation = targetRotation * Quaternion.Euler(0f, 0f, startAngle);
+        card.localScale = targetScale * (1f + lift);
 
         float elapsed = 0f;
         float duration = Mathf.Max(0.01f, throwDuration);
 
-        // Same throw as before, with curves that all land exactly on the
-        // final values, so nothing snaps at the end:
-        //   travel - quartic ease out (fast throw, soft arrival)
-        //   spin   - eases out with a tiny settle past the landing angle
-        //   size   - grows in with a small pop (Throw Overshoot) and a
-        //            gentle swell in flight (Landing Bounce) that fades out
-        float popStrength = Mathf.Clamp01((throwOvershoot - 1f) / 0.24f) * 3f;
-        float startAngle = -throwRotation;
+        // A real throw on a table:
+        //   in the air (first 55%): flies fast, spins fast, drops onto
+        //   the table (size shrinks back to normal);
+        //   on the table (rest): a tiny hop on contact, then it slides
+        //   the last bit and friction stops the slide and the spin.
+        const float airTime = 0.55f;
 
         while (elapsed < duration)
         {
@@ -1213,40 +1221,48 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             float t = Mathf.Clamp01(elapsed / duration);
 
-            float movement = 1f - Mathf.Pow(1f - t, 4f);
+            float travel;
+            float spin;
+            float height;
+
+            if (t < airTime)
+            {
+                float u = t / airTime;
+
+                travel = 0.85f * u * (1.25f - 0.25f * u);
+                spin = 0.8f * u * (1.2f - 0.2f * u);
+                height = lift * (1f - u * u);
+            }
+            else
+            {
+                float v = (t - airTime) / (1f - airTime);
+                float friction = 1f - Mathf.Pow(1f - v, 3f);
+
+                travel = 0.85f + 0.15f * friction;
+                spin = 0.8f + 0.2f * friction;
+                height = landingHop * Mathf.Sin(Mathf.PI * Mathf.Clamp01(v / 0.35f));
+            }
 
             card.localPosition = Vector3.LerpUnclamped(
                 startPosition,
                 targetPosition,
-                movement
+                travel
             );
-
-            float spin = EaseOutBack(t, 1.2f);
 
             card.localRotation = targetRotation *
                 Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(startAngle, 0f, spin));
 
-            float swell = Mathf.Sin(t * Mathf.PI);
-            float scale = EaseOutBack(t, popStrength) +
-                          swell * swell * landingBounce * 0.3f;
-
-            card.localScale = targetScale * Mathf.Max(0f, scale);
+            card.localScale = targetScale * (1f + height);
 
             yield return null;
         }
+
         card.localPosition = targetPosition;
         card.localRotation = targetRotation;
         card.localScale = targetScale;
-
         cardThrowCoroutines[index] = null;
     }
 
-    // 0 to 1, overshooting a little before settling (0 = no overshoot).
-    private static float EaseOutBack(float t, float overshoot)
-    {
-        float u = t - 1f;
-        return 1f + (overshoot + 1f) * u * u * u + overshoot * u * u;
-    }
     private void StopCardThrowAnimations()
     {
         for (int i = 0; i < CHOICE_COUNT; i++)

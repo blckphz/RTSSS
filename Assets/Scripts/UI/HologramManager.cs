@@ -1,7 +1,16 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Walking holograms.
+//
+// Every enemy shows a ghost of itself on the tile it will walk to next,
+// with a line from the enemy to that tile. Nothing has to be selected:
+// selecting or deselecting units does not change them.
+//
+// An enemy that will not move this turn shows no ghost: it is already in
+// attack range of its target, it has no target or path, or it has no
+// movement. While an enemy walks, its ghost stays on the tile it is
+// walking to.
 [DisallowMultipleComponent]
 public class HologramManager : MonoBehaviour
 {
@@ -12,26 +21,25 @@ public class HologramManager : MonoBehaviour
         new Vector3(0f, 0.05f, 0f);
 
     [Header("Hologram Pool")]
+    [Tooltip("Ghosts made up front. More are made when there are more enemies.")]
     [SerializeField, Min(1)] private int poolSize = 1;
 
-    private readonly List<GameObject> hologramPool =
-        new List<GameObject>();
-
-    private readonly List<SpriteRenderer> hologramSpriteRenderers =
-        new List<SpriteRenderer>();
-
-    private GameObject hologramInstance;
-    private SpriteRenderer hologramSpriteRenderer;
-    private Vector3 hologramBaseScale = Vector3.one;
-
     [Header("Path Line Renderer")]
+    [Tooltip("Its LineRenderer is the look every enemy's path line copies.")]
     [SerializeField] private GameObject lineRendererManagerObject;
     [SerializeField] private Vector3 lineOffset = Vector3.zero;
 
-    private LineRenderer pathLineRenderer;
-
     [Header("Settings")]
     [SerializeField] private bool showHologram = true;
+
+    [Tooltip("On: only during your setup phase. Off: also during the enemy turn.")]
+    [SerializeField] private bool onlyDuringPlayerTurn = false;
+
+    [Tooltip("Hide the ghosts while an ability is selected.")]
+    [SerializeField] private bool hideWhenAbilitySelected = true;
+
+    [Tooltip("Seconds between checks of where every enemy will walk.")]
+    [SerializeField, Min(0.05f)] private float refreshInterval = 0.2f;
 
     [Header("Hologram Pulse")]
     [SerializeField] private bool pulseHologram = true;
@@ -47,23 +55,65 @@ public class HologramManager : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float minAlpha = 0.5f;
 
-    private AttackUnit selectedEnemy;
-    private UnitMoveBrain selectedMoveBrain;
-    private SpriteRenderer cachedEnemySpriteRenderer;
+    private class Ghost
+    {
+        public AttackUnit enemy;
+        public UnitMoveBrain moveBrain;
+        public SpriteRenderer enemySprite;
 
-    private Coroutine effectsCoroutine;
+        public GameObject root;
+        public SpriteRenderer sprite;
+        public LineRenderer line;
+        public Vector3 baseScale;
 
-    private bool isShowing;
-    private bool wasRetreating;
+        public bool showing;
+        public Vector3 destination;
+    }
+
+    private readonly List<Ghost> allGhosts = new List<Ghost>();
+    private readonly List<Ghost> freeGhosts = new List<Ghost>();
+
+    private readonly Dictionary<AttackUnit, Ghost> ghosts =
+        new Dictionary<AttackUnit, Ghost>();
+
+    private readonly HashSet<AttackUnit> seen = new HashSet<AttackUnit>();
+    private readonly List<AttackUnit> staleKeys = new List<AttackUnit>();
+    private readonly List<Vector2Int> retreatPath = new List<Vector2Int>();
+
+    private LineRenderer templateLine;
+
+    private EncounterManager encounterManager;
+    private RoundManager roundManager;
+    private CanvasInfoManager canvasInfoManager;
+
+    // Units walking right now that are not AI-controlled (yours).
+    private readonly HashSet<UnitMoveBrain> walkingNonEnemies =
+        new HashSet<UnitMoveBrain>();
+
+    // The last enemy that was clicked. Kept for GetSelectedEnemy.
+    private AttackUnit lastClickedEnemy;
+
+    private float refreshTimer;
     private bool isBoardRotating;
-
     private bool hiddenForBomb;
 
     private void Awake()
     {
         FindLineRenderer();
-        CreateHologramPool();
-        HideHologram();
+
+        if (templateLine != null)
+        {
+            templateLine.positionCount = 0;
+            templateLine.enabled = false;
+        }
+
+        for (int i = 0; i < Mathf.Max(1, poolSize); i++)
+        {
+            Ghost ghost = CreateGhost();
+
+            if (ghost != null)
+                freeGhosts.Add(ghost);
+        }
     }
 
     private void OnEnable()
@@ -71,6 +121,8 @@ public class HologramManager : MonoBehaviour
         HoverInfoTrigger.SelectionChanged += OnSelectionChanged;
         UnitMoveBrain.OnMovementStarted += OnAnyUnitMovementStarted;
         UnitMoveBrain.OnMovementFinished += OnAnyUnitMovementFinished;
+
+        refreshTimer = 0f;
     }
 
     private void OnDisable()
@@ -79,366 +131,213 @@ public class HologramManager : MonoBehaviour
         UnitMoveBrain.OnMovementStarted -= OnAnyUnitMovementStarted;
         UnitMoveBrain.OnMovementFinished -= OnAnyUnitMovementFinished;
 
-        StopEffectsCoroutine();
-        ClearSelection();
+        HideAll();
     }
 
     private void Update()
     {
-        // The tracked unit was destroyed (killed, level cleared).
-        if (isShowing &&
-            (selectedEnemy == null || selectedMoveBrain == null))
+        if (!CanShow())
         {
-            ClearSelection();
+            HideAll();
             return;
         }
 
-        if (isBoardRotating || !showHologram || hiddenForBomb)
-            return;
+        refreshTimer -= Time.unscaledDeltaTime;
 
-        if (selectedEnemy == null || selectedMoveBrain == null)
-            return;
-
-        if (selectedEnemy.IsDead())
+        // While one of your units walks, the ghosts keep showing what
+        // they showed before the walk; they update when it stops.
+        if (refreshTimer <= 0f && !IsNonEnemyWalking())
         {
-            ClearSelection();
-            return;
-        }
-
-        BossLobsterBrain bossBrain =
-            selectedEnemy.GetComponent<BossLobsterBrain>();
-
-        bool retreating =
-            bossBrain != null && bossBrain.IsRetreating();
-
-        if (retreating)
-        {
-            RefreshHologram();
-        }
-        else if (wasRetreating)
-        {
+            refreshTimer = refreshInterval;
             RefreshHologram();
         }
 
-        wasRetreating = retreating;
+        Animate();
     }
 
-    public void OnBoardRotationStarted()
+    // ------------------------------------------------------------
+    // When to show
+    // ------------------------------------------------------------
+
+    private bool CanShow()
     {
-        isBoardRotating = true;
+        if (!showHologram || isBoardRotating || hiddenForBomb)
+            return false;
 
-        // Stop hologram animation effects.
-        StopEffectsCoroutine();
-
-        // Mark hologram as hidden.
-        isShowing = false;
-
-        // Disable every hologram in the pool.
-
-        for (int i = 0; i < hologramPool.Count; i++)
+        // Aiming an ability: the ghosts would be in the way.
+        if (hideWhenAbilitySelected)
         {
-            if (hologramPool[i] != null)
-            {
-                hologramPool[i].SetActive(false);
-            }
+            if (canvasInfoManager == null)
+                canvasInfoManager = FindFirstObjectByType<CanvasInfoManager>();
+
+            if (canvasInfoManager != null &&
+                canvasInfoManager.HasSelectedAbility())
+                return false;
         }
 
-        // Disable and clear path line.
-        if (pathLineRenderer != null)
-        {
-            pathLineRenderer.positionCount = 0;
-            pathLineRenderer.enabled = false;
-        }
+        if (encounterManager == null)
+            encounterManager = FindFirstObjectByType<EncounterManager>();
+
+        if (encounterManager != null &&
+            !encounterManager.IsEncounterRunning())
+            return false;
+
+        if (!onlyDuringPlayerTurn)
+            return true;
+
+        if (roundManager == null)
+            roundManager = FindFirstObjectByType<RoundManager>();
+
+        return roundManager != null &&
+               !roundManager.IsRoundRunning() &&
+               roundManager.IsSetupPhase();
     }
 
-    public void OnBoardRotationFinished()
-    {
-        isBoardRotating = false;
-
-        if (!showHologram)
-        {
-            return;
-        }
-
-        if (hiddenForBomb)
-        {
-            return;
-        }
-
-        if (selectedEnemy == null || selectedMoveBrain == null)
-        {
-            return;
-        }
-
-        if (selectedEnemy.IsDead())
-        {
-            ClearSelection();
-            return;
-        }
-
-        // Recalculate destination using the rotated board.
-        RefreshHologram();
-
-        if (isShowing)
-        {
-            StartEffectsCoroutine();
-        }
-    }
-
-    private void FindLineRenderer()
-    {
-        if (pathLineRenderer != null)
-            return;
-
-        if (lineRendererManagerObject != null)
-        {
-            pathLineRenderer =
-                lineRendererManagerObject.GetComponent<LineRenderer>();
-
-            if (pathLineRenderer == null)
-            {
-                pathLineRenderer =
-                    lineRendererManagerObject
-                        .GetComponentInChildren<LineRenderer>();
-            }
-        }
-
-        if (pathLineRenderer == null)
-        {
-            pathLineRenderer =
-                GetComponentInChildren<LineRenderer>();
-        }
-    }
-
-    private void CreateHologramPool()
-    {
-        if (hologramPrefab == null)
-        {
-            return;
-        }
-
-        poolSize = Mathf.Max(1, poolSize);
-
-        hologramPool.Clear();
-        hologramSpriteRenderers.Clear();
-
-        for (int i = 0; i < poolSize; i++)
-        {
-            GameObject hologram =
-                Instantiate(hologramPrefab, transform);
-
-            hologram.name = $"Unit Movement Hologram {i}";
-            hologram.SetActive(false);
-
-            SpriteRenderer spriteRenderer =
-                hologram.GetComponentInChildren<SpriteRenderer>();
-
-            hologramPool.Add(hologram);
-            hologramSpriteRenderers.Add(spriteRenderer);
-        }
-
-        if (hologramPool.Count > 0)
-        {
-            hologramInstance = hologramPool[0];
-            hologramSpriteRenderer = hologramSpriteRenderers[0];
-
-            if (hologramInstance != null)
-                hologramBaseScale =
-                    hologramInstance.transform.localScale;
-        }
-    }
-
-    private void EnsureHologramInstance()
-    {
-        if (hologramInstance != null &&
-            hologramSpriteRenderer != null)
-            return;
-
-        if (hologramPool.Count == 0)
-            CreateHologramPool();
-
-        if (hologramPool.Count == 0)
-            return;
-
-        for (int i = 0; i < hologramPool.Count; i++)
-        {
-            GameObject hologram = hologramPool[i];
-
-            if (hologram == null)
-                continue;
-
-            if (!hologram.activeSelf)
-            {
-                hologramInstance = hologram;
-                hologramSpriteRenderer =
-                    hologramSpriteRenderers[i];
-
-                hologramBaseScale =
-                    hologramInstance.transform.localScale;
-
-                return;
-            }
-        }
-
-        hologramInstance = hologramPool[0];
-        hologramSpriteRenderer = hologramSpriteRenderers[0];
-
-        if (hologramInstance != null)
-        {
-            hologramBaseScale =
-                hologramInstance.transform.localScale;
-        }
-    }
+    // ------------------------------------------------------------
+    // Events
+    // ------------------------------------------------------------
 
     private void OnSelectionChanged(
         HoverInfoTrigger trigger,
         bool selected)
     {
-        if (trigger == null || isBoardRotating)
+        if (!selected || trigger == null)
             return;
 
         AttackUnit unit = trigger.GetAttackUnit();
 
-        // Deselecting keeps the hologram: the last enemy you inspected
-        // keeps showing where it will move while you move your units.
-        if (!selected)
-            return;
-
         if (unit == null || unit.IsDead())
             return;
 
-        // Selecting one of your own units (to move it) keeps the
-        // current enemy hologram instead of hiding it. Only units with
-        // a movement prediction (AI-controlled) replace it.
-        UnitMoveBrain newMoveBrain = unit.GetComponent<UnitMoveBrain>();
+        UnitMoveBrain moveBrain = unit.GetComponent<UnitMoveBrain>();
 
-        if (newMoveBrain == null || !newMoveBrain.CanUseAIMovement())
-            return;
-
-        hiddenForBomb = false;
-
-        selectedEnemy = unit;
-
-        selectedMoveBrain =
-            selectedEnemy.GetComponent<UnitMoveBrain>();
-
-        if (selectedMoveBrain == null)
-        {
-            ClearSelection();
-            return;
-        }
-
-        cachedEnemySpriteRenderer =
-            selectedEnemy.GetComponentInChildren<SpriteRenderer>();
-
-        if (cachedEnemySpriteRenderer == null)
-        {
-            ClearSelection();
-            return;
-        }
-
-        BossLobsterBrain bossBrain =
-            selectedEnemy.GetComponent<BossLobsterBrain>();
-
-        wasRetreating =
-            bossBrain != null && bossBrain.IsRetreating();
-
-        UpdateHologramSprite();
-        RefreshHologram();
-        StartEffectsCoroutine();
+        if (moveBrain != null && moveBrain.CanUseAIMovement())
+            lastClickedEnemy = unit;
     }
 
-    // While the tracked enemy walks, its ghost would sit on the tile it is
-    // walking to, so hide it for the walk only. The enemy stays tracked.
+    // An enemy started walking: its ghost moves to the tile it is
+    // actually walking to and stays visible for the whole walk.
     private void OnAnyUnitMovementStarted(UnitMoveBrain movingUnit)
     {
-        if (movingUnit != null && movingUnit == selectedMoveBrain)
-            HideHologram();
+        if (movingUnit != null && !movingUnit.CanUseAIMovement())
+            walkingNonEnemies.Add(movingUnit);
+
+        refreshTimer = 0f;
     }
 
-    // Any unit finished moving, so the tracked enemy's next move may have
-    // changed: show the new prediction. This includes the enemy itself,
-    // so the ghost comes back showing where it goes next.
+    // Any unit that finished moving can change where enemies go next.
     private void OnAnyUnitMovementFinished(UnitMoveBrain movingUnit)
     {
-        if (selectedEnemy == null || selectedMoveBrain == null)
-            return;
+        walkingNonEnemies.Remove(movingUnit);
 
-        Refresh();
+        refreshTimer = 0f;
     }
+
+    private bool IsNonEnemyWalking()
+    {
+        walkingNonEnemies.RemoveWhere(unit => unit == null || !unit.IsMoving());
+
+        return walkingNonEnemies.Count > 0;
+    }
+
+    // ------------------------------------------------------------
+    // Prediction
+    // ------------------------------------------------------------
 
     public void RefreshHologram()
     {
-        if (isBoardRotating || hiddenForBomb || !showHologram)
+        if (!CanShow())
         {
-            HideHologram();
+            HideAll();
             return;
         }
 
-        if (selectedEnemy == null || selectedMoveBrain == null)
+        seen.Clear();
+
+        List<AttackUnit> enemies = CombatUtility.GetUnitsByTeam(Team.Enemy);
+
+        if (enemies != null)
         {
-            HideHologram();
-            return;
-        }
-
-        if (selectedEnemy.IsDead())
-        {
-            ClearSelection();
-            return;
-        }
-
-        GridManager gridManager =
-            selectedMoveBrain.GetGridManager();
-
-        if (gridManager == null)
-        {
-            HideHologram();
-            return;
-        }
-
-        BossLobsterBrain bossBrain =
-            selectedEnemy.GetComponent<BossLobsterBrain>();
-
-        // Special retreat prediction
-        if (bossBrain != null && bossBrain.IsRetreating())
-        {
-            if (TryGetRetreatPrediction(
-                bossBrain,
-                out Vector2Int retreatTile))
+            for (int i = 0; i < enemies.Count; i++)
             {
-                ShowHologramAt(gridManager, retreatTile);
-            }
-            else
-            {
-                HideHologram();
-            }
+                AttackUnit enemy = enemies[i];
 
-            return;
+                if (enemy == null || enemy.IsDead())
+                    continue;
+
+                UnitMoveBrain moveBrain = enemy.GetComponent<UnitMoveBrain>();
+
+                if (moveBrain == null || !moveBrain.CanUseAIMovement())
+                    continue;
+
+                seen.Add(enemy);
+
+                Ghost ghost = GetGhost(enemy, moveBrain);
+
+                if (ghost == null)
+                    continue;
+
+                if (TryPredict(enemy, moveBrain, out Vector2Int tile))
+                    ShowGhost(ghost, tile);
+                else
+                    HideGhost(ghost);
+            }
         }
 
-        // Shared movement prediction for all teams
-        if (selectedMoveBrain.TryGetPredictedMoveTile(
-            out Vector2Int predictedTile,
-            true))
+        // Enemies that died or left the board give their ghost back.
+        staleKeys.Clear();
+
+        foreach (KeyValuePair<AttackUnit, Ghost> entry in ghosts)
         {
-            ShowHologramAt(gridManager, predictedTile);
-            return;
+            if (entry.Key == null || !seen.Contains(entry.Key))
+                staleKeys.Add(entry.Key);
         }
 
-        HideHologram();
+        for (int i = 0; i < staleKeys.Count; i++)
+            ReleaseGhost(staleKeys[i]);
+    }
+
+    private bool TryPredict(
+        AttackUnit enemy,
+        UnitMoveBrain moveBrain,
+        out Vector2Int tile)
+    {
+        tile = Vector2Int.zero;
+
+        // While walking, the ghost stays on the end of the walk.
+        if (moveBrain.IsMoving())
+        {
+            if (!moveBrain.TryGetRemainingMovePath(retreatPath) ||
+                retreatPath.Count == 0)
+                return false;
+
+            tile = retreatPath[retreatPath.Count - 1];
+            return true;
+        }
+
+        BossLobsterBrain bossBrain = enemy.GetComponent<BossLobsterBrain>();
+
+        bool predicted =
+            bossBrain != null && bossBrain.IsRetreating()
+                ? TryGetRetreatPrediction(bossBrain, moveBrain, out tile)
+                : moveBrain.TryGetPredictedMoveTile(out tile, true);
+
+        if (!predicted)
+            return false;
+
+        // Staying on its own tile is not a walk.
+        return !moveBrain.TryGetCurrentTile(out Vector2Int current) ||
+               current != tile;
     }
 
     private bool TryGetRetreatPrediction(
         BossLobsterBrain bossBrain,
+        UnitMoveBrain moveBrain,
         out Vector2Int predictedTile)
     {
         predictedTile = Vector2Int.zero;
 
-        if (bossBrain == null || selectedMoveBrain == null)
-            return false;
-
-        if (!selectedMoveBrain.TryGetCurrentTile(
-            out Vector2Int currentTile))
+        if (!moveBrain.TryGetCurrentTile(out Vector2Int currentTile))
             return false;
 
         Vector2Int spawnTile = bossBrain.GetSpawnTile();
@@ -449,272 +348,311 @@ public class HologramManager : MonoBehaviour
             return true;
         }
 
-        int movementRange = selectedMoveBrain.GetMoveRange();
+        int movementRange = moveBrain.GetMoveRange();
 
         if (movementRange <= 0)
             return false;
 
-        List<Vector2Int> retreatPath =
-            new List<Vector2Int>();
+        retreatPath.Clear();
 
-        bool pathFound =
-            selectedMoveBrain.GetPreviewPath(
-                spawnTile,
-                retreatPath
-            );
-
-        if (!pathFound || retreatPath.Count < 2)
+        if (!moveBrain.GetPreviewPath(spawnTile, retreatPath) ||
+            retreatPath.Count < 2)
             return false;
 
-        int destinationIndex = Mathf.Min(
-            movementRange,
-            retreatPath.Count - 1
-        );
-
-        predictedTile = retreatPath[destinationIndex];
+        predictedTile = retreatPath[
+            Mathf.Min(movementRange, retreatPath.Count - 1)];
 
         return true;
     }
 
-    private void UpdateHologramSprite()
+    // ------------------------------------------------------------
+    // Ghosts
+    // ------------------------------------------------------------
+
+    private Ghost GetGhost(AttackUnit enemy, UnitMoveBrain moveBrain)
     {
-        if (cachedEnemySpriteRenderer == null)
-            return;
+        if (ghosts.TryGetValue(enemy, out Ghost ghost))
+            return ghost;
 
-        EnsureHologramInstance();
+        if (freeGhosts.Count > 0)
+        {
+            ghost = freeGhosts[freeGhosts.Count - 1];
+            freeGhosts.RemoveAt(freeGhosts.Count - 1);
+        }
+        else
+        {
+            ghost = CreateGhost();
+        }
 
-        if (hologramSpriteRenderer == null)
-            return;
+        if (ghost == null)
+            return null;
 
-        hologramSpriteRenderer.sprite =
-            cachedEnemySpriteRenderer.sprite;
+        ghost.enemy = enemy;
+        ghost.moveBrain = moveBrain;
+        ghost.enemySprite = enemy.GetComponentInChildren<SpriteRenderer>();
 
-        hologramSpriteRenderer.flipX =
-            cachedEnemySpriteRenderer.flipX;
+        ghosts[enemy] = ghost;
 
-        hologramSpriteRenderer.flipY =
-            cachedEnemySpriteRenderer.flipY;
-
-        hologramSpriteRenderer.sortingLayerID =
-            cachedEnemySpriteRenderer.sortingLayerID;
-
-        hologramSpriteRenderer.sortingOrder =
-            cachedEnemySpriteRenderer.sortingOrder;
+        return ghost;
     }
 
-    private void ShowHologramAt(
-        GridManager gridManager,
-        Vector2Int tile)
+    private Ghost CreateGhost()
     {
-        if (isBoardRotating || hiddenForBomb || !showHologram)
-            return;
+        if (hologramPrefab == null)
+            return null;
+
+        GameObject root = Instantiate(hologramPrefab, transform);
+        root.name = $"Unit Movement Hologram {allGhosts.Count}";
+        root.SetActive(false);
+
+        Ghost ghost = new Ghost
+        {
+            root = root,
+            sprite = root.GetComponentInChildren<SpriteRenderer>(),
+            baseScale = root.transform.localScale,
+            line = CreateLine(allGhosts.Count)
+        };
+
+        allGhosts.Add(ghost);
+
+        return ghost;
+    }
+
+    // A copy of the template line's look, one per ghost.
+    private LineRenderer CreateLine(int index)
+    {
+        if (templateLine == null)
+            return null;
+
+        GameObject lineObject = new GameObject($"Hologram Path Line {index}");
+        lineObject.transform.SetParent(transform, false);
+
+        LineRenderer line = lineObject.AddComponent<LineRenderer>();
+
+        line.sharedMaterials = templateLine.sharedMaterials;
+        line.useWorldSpace = true;
+        line.widthCurve = templateLine.widthCurve;
+        line.widthMultiplier = templateLine.widthMultiplier;
+        line.colorGradient = templateLine.colorGradient;
+        line.numCapVertices = templateLine.numCapVertices;
+        line.numCornerVertices = templateLine.numCornerVertices;
+        line.alignment = templateLine.alignment;
+        line.textureMode = templateLine.textureMode;
+        line.sortingLayerID = templateLine.sortingLayerID;
+        line.sortingOrder = templateLine.sortingOrder;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+
+        line.positionCount = 0;
+        line.enabled = false;
+
+        return line;
+    }
+
+    private void ShowGhost(Ghost ghost, Vector2Int tile)
+    {
+        GridManager gridManager = ghost.moveBrain.GetGridManager();
 
         if (gridManager == null)
-            return;
-
-        EnsureHologramInstance();
-
-        if (hologramInstance == null ||
-            hologramSpriteRenderer == null)
-            return;
-
-        Vector3 worldPosition =
-            gridManager.GridToWorldPosition(tile);
-
-        hologramInstance.transform.position =
-            worldPosition + hologramOffset;
-
-        if (!hologramInstance.activeSelf)
-            hologramInstance.SetActive(true);
-
-        isShowing = true;
-
-        UpdatePathLine(worldPosition);
-
-        if (effectsCoroutine == null)
-            StartEffectsCoroutine();
-    }
-
-    private void UpdatePathLine(Vector3 destination)
-    {
-        if (isBoardRotating || hiddenForBomb || !showHologram)
         {
-            if (pathLineRenderer != null)
-            {
-                pathLineRenderer.positionCount = 0;
-                pathLineRenderer.enabled = false;
-            }
-
+            HideGhost(ghost);
             return;
         }
 
-        if (selectedEnemy == null)
-            return;
+        ghost.destination = gridManager.GridToWorldPosition(tile);
+        ghost.root.transform.position = ghost.destination + hologramOffset;
 
-        if (pathLineRenderer == null)
-            FindLineRenderer();
-
-        if (pathLineRenderer == null)
-            return;
-
-        pathLineRenderer.positionCount = 2;
-
-        pathLineRenderer.SetPosition(
-            0,
-            selectedEnemy.transform.position + lineOffset
-        );
-
-        pathLineRenderer.SetPosition(
-            1,
-            destination + lineOffset
-        );
-
-        pathLineRenderer.enabled = true;
-    }
-
-    private void StartEffectsCoroutine()
-    {
-        StopEffectsCoroutine();
-
-        if (isBoardRotating || hiddenForBomb || !showHologram)
-            return;
-
-        if (!pulseHologram && transparencySpeed <= 0f)
-            return;
-
-        if (!isShowing)
-            return;
-
-        effectsCoroutine =
-            StartCoroutine(HologramEffectsRoutine());
-    }
-
-    private void StopEffectsCoroutine()
-    {
-        if (effectsCoroutine == null)
-            return;
-
-        StopCoroutine(effectsCoroutine);
-        effectsCoroutine = null;
-    }
-
-    private IEnumerator HologramEffectsRoutine()
-    {
-        while (
-            isShowing &&
-            !isBoardRotating &&
-            !hiddenForBomb &&
-            showHologram &&
-            hologramInstance != null
-        )
+        if (!ghost.root.activeSelf)
         {
-            if (!hologramInstance.activeSelf)
-                break;
-
-            float time = Time.time;
-
-            if (pulseHologram)
-            {
-                float pulse =
-                    1f + Mathf.Sin(time * pulseSpeed) * pulseAmount;
-
-                hologramInstance.transform.localScale =
-                    hologramBaseScale * pulse;
-            }
-
-            if (transparencySpeed > 0f)
-            {
-                float pingPong =
-                    Mathf.PingPong(time * transparencySpeed, 1f);
-
-                float alpha =
-                    Mathf.Lerp(maxAlpha, minAlpha, pingPong);
-
-                SetHologramAlpha(alpha);
-            }
-
-            yield return null;
+            CopySprite(ghost);
+            ghost.root.SetActive(true);
         }
 
-        effectsCoroutine = null;
+        if (ghost.line != null)
+        {
+            ghost.line.positionCount = 2;
+            ghost.line.enabled = true;
+        }
+
+        ghost.showing = true;
+
+        UpdateLine(ghost);
     }
 
-    private void SetHologramAlpha(float alpha)
+    private void HideGhost(Ghost ghost)
     {
-        if (hologramSpriteRenderer == null)
+        if (ghost == null)
             return;
 
-        Color color = hologramSpriteRenderer.color;
+        ghost.showing = false;
+
+        if (ghost.root != null)
+        {
+            ghost.root.SetActive(false);
+            ghost.root.transform.localScale = ghost.baseScale;
+        }
+
+        SetAlpha(ghost, maxAlpha);
+
+        if (ghost.line != null)
+        {
+            ghost.line.positionCount = 0;
+            ghost.line.enabled = false;
+        }
+    }
+
+    private void ReleaseGhost(AttackUnit key)
+    {
+        if (!ghosts.TryGetValue(key, out Ghost ghost))
+            return;
+
+        HideGhost(ghost);
+
+        ghost.enemy = null;
+        ghost.moveBrain = null;
+        ghost.enemySprite = null;
+
+        ghosts.Remove(key);
+        freeGhosts.Add(ghost);
+    }
+
+    private void HideAll()
+    {
+        for (int i = 0; i < allGhosts.Count; i++)
+        {
+            if (allGhosts[i].showing ||
+                (allGhosts[i].root != null && allGhosts[i].root.activeSelf))
+                HideGhost(allGhosts[i]);
+        }
+    }
+
+    // ------------------------------------------------------------
+    // Look
+    // ------------------------------------------------------------
+
+    private void Animate()
+    {
+        float time = Time.time;
+
+        float scale = pulseHologram
+            ? 1f + Mathf.Sin(time * pulseSpeed) * pulseAmount
+            : 1f;
+
+        float alpha = transparencySpeed > 0f
+            ? Mathf.Lerp(maxAlpha, minAlpha,
+                Mathf.PingPong(time * transparencySpeed, 1f))
+            : maxAlpha;
+
+        for (int i = 0; i < allGhosts.Count; i++)
+        {
+            Ghost ghost = allGhosts[i];
+
+            if (!ghost.showing)
+                continue;
+
+            if (ghost.enemy == null || ghost.enemy.IsDead())
+            {
+                HideGhost(ghost);
+                continue;
+            }
+
+            CopySprite(ghost);
+
+            ghost.root.transform.localScale = ghost.baseScale * scale;
+            SetAlpha(ghost, alpha);
+
+            UpdateLine(ghost);
+        }
+    }
+
+    // The ghost follows the enemy's current animation frame.
+    private void CopySprite(Ghost ghost)
+    {
+        if (ghost.sprite == null || ghost.enemySprite == null)
+            return;
+
+        ghost.sprite.sprite = ghost.enemySprite.sprite;
+        ghost.sprite.flipX = ghost.enemySprite.flipX;
+        ghost.sprite.flipY = ghost.enemySprite.flipY;
+        ghost.sprite.sortingLayerID = ghost.enemySprite.sortingLayerID;
+        ghost.sprite.sortingOrder = ghost.enemySprite.sortingOrder;
+    }
+
+    private void SetAlpha(Ghost ghost, float alpha)
+    {
+        if (ghost.sprite == null)
+            return;
+
+        Color color = ghost.sprite.color;
         color.a = Mathf.Clamp01(alpha);
-
-        hologramSpriteRenderer.color = color;
+        ghost.sprite.color = color;
     }
 
-    private void HideHologram()
+    private void UpdateLine(Ghost ghost)
     {
-        isShowing = false;
+        if (ghost.line == null || ghost.enemy == null)
+            return;
 
-        StopEffectsCoroutine();
-
-        for (int i = 0; i < hologramPool.Count; i++)
-        {
-            GameObject hologram = hologramPool[i];
-
-            if (hologram != null)
-                hologram.SetActive(false);
-        }
-
-        if (hologramInstance != null)
-        {
-            hologramInstance.transform.localScale =
-                hologramBaseScale;
-        }
-
-        if (hologramSpriteRenderer != null)
-            SetHologramAlpha(maxAlpha);
-
-        if (pathLineRenderer != null)
-        {
-            pathLineRenderer.positionCount = 0;
-            pathLineRenderer.enabled = false;
-        }
+        ghost.line.SetPosition(0, ghost.enemy.transform.position + lineOffset);
+        ghost.line.SetPosition(1, ghost.destination + lineOffset);
     }
 
-    private void ClearSelection()
+    private void FindLineRenderer()
     {
-        selectedEnemy = null;
-        selectedMoveBrain = null;
-        cachedEnemySpriteRenderer = null;
-        wasRetreating = false;
+        if (templateLine != null)
+            return;
 
-        HideHologram();
+        if (lineRendererManagerObject != null)
+        {
+            templateLine =
+                lineRendererManagerObject.GetComponent<LineRenderer>();
+
+            if (templateLine == null)
+            {
+                templateLine =
+                    lineRendererManagerObject
+                        .GetComponentInChildren<LineRenderer>();
+            }
+        }
+
+        if (templateLine == null)
+            templateLine = GetComponentInChildren<LineRenderer>();
+    }
+
+    // ------------------------------------------------------------
+    // Public
+    // ------------------------------------------------------------
+
+    public void OnBoardRotationStarted()
+    {
+        isBoardRotating = true;
+        HideAll();
+    }
+
+    public void OnBoardRotationFinished()
+    {
+        isBoardRotating = false;
+
+        // Recalculate on the rotated board.
+        refreshTimer = 0f;
     }
 
     public void Hide()
     {
-        ClearSelection();
+        lastClickedEnemy = null;
+        HideAll();
     }
 
     public void HideForBomb()
     {
         hiddenForBomb = true;
-        HideHologram();
+        HideAll();
     }
 
     public void ShowAfterBomb()
     {
         hiddenForBomb = false;
-
-        if (isBoardRotating || !showHologram)
-            return;
-
-        if (selectedEnemy == null || selectedMoveBrain == null)
-            return;
-
-        RefreshHologram();
-
-        if (isShowing)
-            StartEffectsCoroutine();
+        refreshTimer = 0f;
     }
 
     public bool IsHiddenForBomb()
@@ -724,46 +662,39 @@ public class HologramManager : MonoBehaviour
 
     public AttackUnit GetSelectedEnemy()
     {
-        return selectedEnemy;
+        return lastClickedEnemy;
     }
 
     public UnitMoveBrain GetSelectedMoveBrain()
     {
-        return selectedMoveBrain;
+        return lastClickedEnemy != null
+            ? lastClickedEnemy.GetComponent<UnitMoveBrain>()
+            : null;
     }
 
     public bool IsShowingHologram()
     {
-        return isShowing;
+        for (int i = 0; i < allGhosts.Count; i++)
+        {
+            if (allGhosts[i].showing)
+                return true;
+        }
+
+        return false;
     }
 
     public void SetHologramVisible(bool visible)
     {
         showHologram = visible;
 
-        if (isBoardRotating || !visible || hiddenForBomb)
-        {
-            HideHologram();
-            return;
-        }
-
-        if (selectedEnemy != null)
-        {
-            RefreshHologram();
-
-            if (isShowing)
-                StartEffectsCoroutine();
-        }
+        if (!visible)
+            HideAll();
+        else
+            refreshTimer = 0f;
     }
 
     public void Refresh()
     {
-        if (isBoardRotating || hiddenForBomb || !showHologram)
-            return;
-
         RefreshHologram();
-
-        if (isShowing)
-            StartEffectsCoroutine();
     }
 }

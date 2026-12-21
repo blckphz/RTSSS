@@ -573,9 +573,14 @@ public class GridHighlightBrain : MonoBehaviour
         if (user == null)
             return false;
 
-        UnitTilePin pin = user.GetComponent<UnitTilePin>();
+        // Runs every frame for the highlighted unit: reuse the cached pin.
+        UnitTilePin pin =
+            user == cachedUser && cachedUserTilePin != null
+                ? cachedUserTilePin
+                : user.GetComponent<UnitTilePin>();
 
-        if (pin == null)
+        // A pin without a tile yet would report (0,0).
+        if (pin == null || !pin.HasTile())
             return false;
 
         tile = pin.GetGridPosition();
@@ -686,6 +691,21 @@ public class GridHighlightBrain : MonoBehaviour
 
         if (ability == null)
             return;
+
+        // The range came from whatever was shown before.
+        AttackUnit attackUnit =
+            user != null ? user.GetComponent<AttackUnit>() : null;
+
+        cachedRange = attackUnit != null
+            ? attackUnit.GetEffectiveRange(ability)
+            : ability.GetRange();
+
+        if (user != null &&
+            TryGetUserLogicalTile(user, out Vector2Int userTile))
+        {
+            cachedCenterPos = userTile;
+            cachedUserTile = userTile;
+        }
 
         RefreshGridBounds();
         RefreshAbilityRangeFromCache();

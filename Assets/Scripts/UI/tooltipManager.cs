@@ -1021,8 +1021,51 @@ public class tooltipManager : MonoBehaviour
         ShowSecondTooltip($"<b>{artifactName}</b>");
     }
 
+    // Set by ShowTooltipLowerLeft only: the tooltip opens down and to the
+    // left of the mouse (for things in the top right corner). Every other
+    // tooltip resets it.
+    private bool tooltip1LowerLeft;
+    private Vector2 tooltip1Pivot;
+    private bool tooltip1PivotSaved;
+
+    private void SetTooltip1LowerLeft(bool lowerLeft)
+    {
+        if (tooltipRect == null)
+            return;
+
+        if (!tooltip1PivotSaved)
+        {
+            tooltip1Pivot = tooltipRect.pivot;
+            tooltip1PivotSaved = true;
+        }
+
+        tooltip1LowerLeft = lowerLeft;
+        tooltipRect.pivot = lowerLeft
+            ? new Vector2(1f, tooltip1Pivot.y)
+            : tooltip1Pivot;
+    }
+
+    public void ShowTooltipLowerLeft(string text)
+    {
+        if (tooltipText == null)
+            return;
+
+        ResetTooltip1ListState();
+        SetTooltip1MovementFrozen(false);
+        HideSecondTooltip();
+        ShowTooltipObject();
+        SetTooltip1LowerLeft(true);
+
+        tooltipText.text = text ?? "";
+
+        PrepareTooltip();
+    }
+
     private void ShowTooltipObject()
     {
+        if (tooltip1LowerLeft)
+            SetTooltip1LowerLeft(false);
+
         if (tooltipObject != null)
             tooltipObject.SetActive(true);
 
@@ -1198,6 +1241,9 @@ public class tooltipManager : MonoBehaviour
 
         isShowing = false;
 
+        if (tooltip1LowerLeft)
+            SetTooltip1LowerLeft(false);
+
         ResetTooltip1ListState();
 
         SetTooltip1MovementFrozen(false);
@@ -1273,9 +1319,13 @@ public class tooltipManager : MonoBehaviour
             ? 0f
             : currentDynamicYOffset;
 
+        Vector2 offset = tooltip1LowerLeft
+            ? new Vector2(-Mathf.Abs(mouseOffset.x), mouseOffset.y)
+            : mouseOffset;
+
         FollowMouseInternal(
             tooltipRect,
-            mouseOffset,
+            offset,
             yOffset);
     }
 

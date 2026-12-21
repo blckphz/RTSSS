@@ -121,11 +121,68 @@ public class roundindicatorJuice : MonoBehaviour, IPointerEnterHandler, IPointer
     public void OnPointerEnter(PointerEventData eventData)
     {
         isHovered = true;
+        ShowModeTooltip();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
         isHovered = false;
+
+        if (tooltipShown && tooltip != null)
+            tooltip.HideTooltip();
+
+        tooltipShown = false;
+    }
+
+    [Header("Mode Tooltip")]
+    [Tooltip("Hovering the round indicator shows the level's mode and how many rounds are left. It opens down and to the left.")]
+    [SerializeField] private bool showModeTooltip = true;
+
+    private tooltipManager tooltip;
+    private bool tooltipShown;
+
+    private void ShowModeTooltip()
+    {
+        if (!showModeTooltip)
+            return;
+
+        if (tooltip == null)
+            tooltip = FindFirstObjectByType<tooltipManager>();
+
+        EncounterManager encounter = FindFirstObjectByType<EncounterManager>();
+        RoundManager rounds = FindFirstObjectByType<RoundManager>();
+
+        if (tooltip == null || encounter == null || encounter.CurrentEncounter == null)
+            return;
+
+        tooltip.ShowTooltipLowerLeft(BuildModeText(encounter, rounds));
+        tooltipShown = true;
+    }
+
+    private static string BuildModeText(EncounterManager encounter, RoundManager rounds)
+    {
+        EncounterDefinition level = encounter.CurrentEncounter;
+        int round = rounds != null ? Mathf.Max(1, rounds.GetCurrentRound()) : 1;
+
+        switch (level.victoryCondition)
+        {
+            case VictoryCondition.SurviveRounds:
+            case VictoryCondition.ProtectObject:
+            {
+                int total = encounter.RoundsToSurvive;
+                string mode = level.victoryCondition == VictoryCondition.ProtectObject
+                    ? "Protect"
+                    : "Survival";
+
+                return mode + " " + Mathf.Min(round, total) + "/" + total;
+            }
+
+            case VictoryCondition.DefeatSpecificEnemy:
+                return "Hunt";
+
+            default:
+                return "Clear the field";
+        }
     }
 
     private void CacheBaseVertices()

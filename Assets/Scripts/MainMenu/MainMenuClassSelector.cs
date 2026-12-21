@@ -20,6 +20,9 @@ public class MainMenuClassSelector : MonoBehaviour
 
     [SerializeField] private string gameSceneName = "GameScene";
 
+    [Tooltip("Optional. Gives the companion's name and the picked loadout to the new run.")]
+    [SerializeField] private squadsetter squadPicker;
+
     private bool continuing;
 
     private void Start()
@@ -105,7 +108,13 @@ public class MainMenuClassSelector : MonoBehaviour
             return;
         }
 
-        GameSession.Instance.SetSelectedSquad(selectedSquad);
+        if (squadPicker == null)
+            squadPicker = FindFirstObjectByType<squadsetter>();
+
+        GameSession.Instance.SetSelectedSquad(
+            selectedSquad,
+            squadPicker != null ? squadPicker.PetName : null,
+            squadPicker != null && squadPicker.AlternateLoadout);
 
         // The new run writes its own save once the starting upgrade
         // is picked. Until then an old save must not be continuable.

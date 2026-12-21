@@ -89,6 +89,16 @@ public class GridHighlightVisuals : MonoBehaviour
     private void Awake()
     {
         Initialize(gameObject);
+
+        // Every floor tile has one of these. An idle tile has nothing to
+        // animate, so it skips Update until it shows something.
+        UpdateEnabled();
+    }
+
+    private void UpdateEnabled()
+    {
+        enabled = currentState != VisualState.Default ||
+                  explosionCoroutine != null;
     }
 
     private void OnDisable()
@@ -162,9 +172,6 @@ public class GridHighlightVisuals : MonoBehaviour
 
     private void Update()
     {
-        if (!initialized)
-            Initialize(gameObject);
-
         if (!initialized || currentState == VisualState.Default)
             return;
 
@@ -245,6 +252,7 @@ public class GridHighlightVisuals : MonoBehaviour
         StopExplosionAnimation();
 
         currentState = VisualState.BombPreview;
+        enabled = true;
 
         currentBombColor = color;
         currentBombMinAlpha = Mathf.Clamp01(minAlpha);
@@ -342,6 +350,7 @@ public class GridHighlightVisuals : MonoBehaviour
         StopExplosionAnimation();
 
         currentState = state;
+        enabled = true;
         ApplyColor(color, alpha);
     }
 
@@ -366,6 +375,7 @@ public class GridHighlightVisuals : MonoBehaviour
         currentState = VisualState.Default;
 
         ResetScale();
+        UpdateEnabled();
 
         if (spriteRenderer == null && !searchAttempted)
             FindRenderer();
@@ -387,6 +397,8 @@ public class GridHighlightVisuals : MonoBehaviour
 
         StopExplosionAnimation();
 
+        enabled = true;
+
         explosionCoroutine =
             StartCoroutine(ExplosionRoutine());
     }
@@ -399,7 +411,9 @@ public class GridHighlightVisuals : MonoBehaviour
         spriteRenderer.enabled = true;
 
         Color startingColor = spriteRenderer.color;
-        Vector3 startingScale = tileTransform.localScale;
+        // The resting scale, not the current one: a flash that starts
+        // while another is mid-pulse would otherwise leave the tile bigger.
+        Vector3 startingScale = originalScale;
 
         float elapsed = 0f;
 
@@ -441,6 +455,7 @@ public class GridHighlightVisuals : MonoBehaviour
         spriteRenderer.color = startingColor;
 
         explosionCoroutine = null;
+        UpdateEnabled();
     }
 
     private void StopExplosionAnimation()

@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23c65a024add4aedbba239bc204854ea, type: 3}
+  m_Name: TeslaCoilPassive
+  m_EditorClassIdentifier: Assembly-CSharp::TeslaCoilPassive
+  passiveName: Tesla Coil
+  passiveIcon: {fileID: 21300000, guid: 03805dbdaf4adda43945ec196090c020, type: 3}
+  description: Chain Lightning charges the turret. While charged it hits harder and shocks melee attackers.
+  chargedDamageBonus: 5
+  chargedMaxTargetsBonus: 1
+  meleeStunChance: 25
+  meleeStunDuration: 1
+  meleeStunEffect: {fileID: 11400000, guid: 844e730ef4db963469d1d0d03c40d069, type: 2}

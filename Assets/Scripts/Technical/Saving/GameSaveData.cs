@@ -17,6 +17,11 @@ public class GameSaveData
 
     public string selectedSquadId;
 
+    // The companion's name and the unlocked loadout. Older saves
+    // have none: default name, normal loadout.
+    public string petName;
+    public bool alternateLoadout;
+
     // Hero health at the moment of the save.
     // UnknownHealth means "start the hero at full health".
     public int playerHealth = UnknownHealth;

@@ -284,6 +284,17 @@ public class UnitMoveBrain : MonoBehaviour
         OnMovementActionsChanged?.Invoke(this);
     }
 
+    // The move range changed mid-turn (a transform): keep the steps
+    // already walked and give the rest from the new range.
+    public void OnMoveRangeChanged(int previousMoveRange)
+    {
+        int walked = Mathf.Max(0, previousMoveRange - stepsRemaining);
+
+        stepsRemaining = Mathf.Max(0, GetMoveRange() - walked);
+
+        OnMovementActionsChanged?.Invoke(this);
+    }
+
     public bool HasConsumedMovement()
     {
         return stepsRemaining < GetMoveRange();

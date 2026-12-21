@@ -52,6 +52,22 @@ public abstract class PassiveSO : ScriptableObject
         return damage;
     }
 
+    // Same as above, but also tells the passive which unit it is on.
+    // Override this one when the passive depends on the unit (for
+    // example where it stands). By default it ignores the owner.
+    public virtual int ModifyIncomingDamage(
+        AttackUnit owner,
+        int damage,
+        AbilitySO.DamageType damageType,
+        AbilitySO.AttackType? attackType)
+    {
+        return ModifyIncomingDamage(
+            damage,
+            damageType,
+            attackType
+        );
+    }
+
     public virtual int ModifyOutgoingDamage(
         AttackUnit owner,
         HealthManager target,

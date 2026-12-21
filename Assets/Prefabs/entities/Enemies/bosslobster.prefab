@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 181488290778755698}
   - component: {fileID: 33233096686326158}
   - component: {fileID: 6177750929629816050}
+  - component: {fileID: 7421093385551207741}
   m_Layer: 0
   m_Name: bosslobster
   m_TagString: Enemy
@@ -560,8 +561,6 @@ MonoBehaviour:
   retreatHealthThreshold: 0.25
   retreating: 0
   retreatArrivalDistance: 0
-  waterDamageReductionPercent: 30
-  waterHealingPercentPerRound: 5
   isOnLand: 0
 --- !u!1 &4035946682169948788
 GameObject:
@@ -1206,3 +1205,17 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &7421093385551207741
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4030345030637247355}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44086fcdd80e50b4c816e06011bc264b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PassiveManager
+  passives:
+  - {fileID: 11400000, guid: 1c1801757fb2482bb0878c839ee587f7, type: 2}

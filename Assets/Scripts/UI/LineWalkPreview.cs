@@ -405,7 +405,12 @@ public class LineWalkPreview : MonoBehaviour
             return;
         }
 
-        int moveRange = moveBrain.GetMoveRange();
+        // What is left this turn, not the full range: after a short
+        // walk the line must not reach tiles the unit can no longer get to.
+        int moveRange = Mathf.Min(
+            moveBrain.GetMoveRange(),
+            moveBrain.GetStepsRemaining()
+        );
 
         if (moveRange <= 0)
         {

@@ -16,10 +16,18 @@ public class NextRoundTextManager : MonoBehaviour
     [Header("Text")]
     [SerializeField] private string enemyTurnText = "ENEMY TURN";
     [SerializeField] private string playerTurnText = "PLAYER TURN";
+    [SerializeField] private string victoryText = "VICTORY";
 
     [Header("Text Colors")]
     [SerializeField] private Color playerTurnColor = Color.white;
     [SerializeField] private Color enemyTurnColor = Color.red;
+    [SerializeField] private Color victoryColor = new Color(1f, 0.84f, 0.35f);
+
+    [Header("Victory")]
+    [Tooltip("How long VICTORY stays on screen before it fades out.")]
+    [SerializeField, Min(0f)] private float victoryVisibleDuration = 1.1f;
+    [SerializeField] private AudioClip victoryClip;
+    [SerializeField, Range(0f, 1f)] private float victoryVolume = 0.9f;
 
     [Header("Round Start Audio")]
     [SerializeField] private AudioSource roundAudioSource;
@@ -213,6 +221,23 @@ public class NextRoundTextManager : MonoBehaviour
         );
     }
 
+    // The level is won: the turn banner says VICTORY instead of a
+    // separate victory screen. Any enemy-turn bars slide away.
+    public void ShowVictory()
+    {
+        if (victoryClip != null && roundAudioSource != null)
+            roundAudioSource.PlayOneShot(victoryClip, victoryVolume);
+
+        bool barsShown =
+            (topBar != null && topBar.localPosition != originalTopBarPosition) ||
+            (bottomBar != null && bottomBar.localPosition != originalBottomBarPosition);
+
+        ShowTurnBanner(victoryText, false, victoryColor, victoryVisibleDuration);
+
+        if (barsShown)
+            HideCinematicBarsAndReturnCamera();
+    }
+
     private void PlayEnemyRoundStartSound()
     {
         if (enemyRoundStartClip == null || roundAudioSource == null)
@@ -238,7 +263,8 @@ public class NextRoundTextManager : MonoBehaviour
     private void ShowTurnBanner(
         string textToDisplay,
         bool showCinematicBars,
-        Color bannerColor
+        Color bannerColor,
+        float holdDuration = -1f
     )
     {
         IsAnimating = true;
@@ -268,14 +294,16 @@ public class NextRoundTextManager : MonoBehaviour
         animationCoroutine = StartCoroutine(
             TurnBannerAnimation(
                 textToDisplay,
-                bannerColor
+                bannerColor,
+                holdDuration < 0f ? visibleDuration : holdDuration
             )
         );
     }
 
     private IEnumerator TurnBannerAnimation(
         string textToDisplay,
-        Color bannerColor
+        Color bannerColor,
+        float holdDuration
     )
     {
         if (turnText != null)
@@ -447,10 +475,10 @@ public class NextRoundTextManager : MonoBehaviour
         backgroundPulseActive =
             enableBackgroundJuice && enableBackgroundPulse;
 
-        if (visibleDuration > 0f)
+        if (holdDuration > 0f)
         {
             yield return new WaitForSecondsRealtime(
-                visibleDuration
+                holdDuration
             );
         }
 

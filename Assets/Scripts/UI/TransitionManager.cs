@@ -67,6 +67,13 @@ public class TransitionManager : MonoBehaviour
         }
     }
 
+    // Called by an event at the start of the transition animation.
+    public void PlayTransitionWoosh()
+    {
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayTransitionWoosh();
+    }
+
     public void MoveScene()
     {
         string currentScene = SceneManager.GetActiveScene().name;

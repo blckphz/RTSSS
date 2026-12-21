@@ -27,3 +27,5 @@ MonoBehaviour:
   rangeShape: 0
   bearTrapPrefab: {fileID: 536419472457690279, guid: 8cdcb0086d616a84d8857fcb045fb3e0, type: 3}
   destroyAfterTrigger: 0
+  maxActiveTraps: 3
+  replaceOldestWhenFull: 1

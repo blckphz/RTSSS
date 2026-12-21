@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class AudioFXManager : MonoBehaviour
 {
@@ -101,6 +103,17 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField, Range(0f, 1f)]
     private float levelEnterVolume = 1f;
 
+    [Header("Transitions")]
+    [Tooltip("Plays every time a screen transition starts (map, combat, menu).")]
+    [SerializeField] private AudioClip transitionWooshClip;
+    [SerializeField, Range(0f, 1f)]
+    private float transitionWooshVolume = 0.8f;
+
+    [Header("Static")]
+    [SerializeField] private AudioClip staticClip;
+    [SerializeField, Range(0f, 1f)]
+    private float staticVolume = 0.5f;
+
     [Header("Turn Banner")]
     [SerializeField] private AudioClip turnBannerClip;
     [SerializeField, Range(0f, 1f)]
@@ -119,11 +132,47 @@ public class AudioFXManager : MonoBehaviour
     [SerializeField, Range(0f, 0.5f)]
     private float typewriterPitchVariation = 0.12f;
 
+    [Header("UI Elements")]
+    [Tooltip("Every button and toggle in the scene gets these hover and click sounds.")]
+    [SerializeField] private bool autoUISounds = true;
+    [SerializeField] private AudioClip uiHoverClip;
+    [SerializeField, Range(0f, 1f)]
+    private float uiHoverVolume = 0.5f;
+    [SerializeField] private AudioClip uiClickClip;
+    [SerializeField, Range(0f, 1f)]
+    private float uiClickVolume = 0.7f;
+
+    [Header("Enemy Hover / Select")]
+    [Tooltip("Empty = the Unit Hover sound.")]
+    [SerializeField] private AudioClip enemyHoverClip;
+    [SerializeField, Range(0f, 1f)]
+    private float enemyHoverVolume = 0.7f;
+    [Tooltip("Empty = the Unit Click sound.")]
+    [SerializeField] private AudioClip enemySelectClip;
+    [SerializeField, Range(0f, 1f)]
+    private float enemySelectVolume = 0.8f;
+
+    [Header("Main Menu")]
+    [SerializeField] private AudioClip newGameClip;
+    [SerializeField, Range(0f, 1f)]
+    private float newGameVolume = 0.9f;
+    [SerializeField] private AudioClip characterNextClip;
+    [SerializeField] private AudioClip characterPreviousClip;
+    [SerializeField, Range(0f, 1f)]
+    private float characterSwitchVolume = 0.75f;
+
+    // A button with its own sound plays it instead of the generic click.
+    private int ownSoundFrame = -1;
+
     private void Awake()
     {
-        if (Instance != null && Instance != this)
+        // The main menu and the game scene each have one. While a scene
+        // loads, the old one can still exist: the new scene's takes over.
+        // A second one in the same scene removes only itself.
+        if (Instance != null && Instance != this &&
+            Instance.gameObject.scene == gameObject.scene)
         {
-            Destroy(gameObject);
+            Destroy(this);
             return;
         }
 
@@ -138,6 +187,89 @@ public class AudioFXManager : MonoBehaviour
         audioSource.playOnAwake = false;
 
         GameAudio.Register(audioSource, AudioChannel.Sfx);
+    }
+
+    private void Start()
+    {
+        if (autoUISounds)
+            AddUISounds();
+    }
+
+    // Gives every button and toggle in the scene (inactive ones too)
+    // the hover and click sounds, once.
+    public void AddUISounds()
+    {
+        Selectable[] selectables = FindObjectsByType<Selectable>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (Selectable selectable in selectables)
+        {
+            if (selectable == null ||
+                selectable is InputField ||
+                selectable is TMPro.TMP_InputField ||
+                selectable is Scrollbar)
+                continue;
+
+            if (selectable.GetComponent<UISelectableSound>() == null)
+                selectable.gameObject.AddComponent<UISelectableSound>();
+        }
+    }
+
+    public void PlayUiHover()
+    {
+        PlayWithRandomPitch(uiHoverClip != null ? uiHoverClip : cursorEnterClip,
+            uiHoverVolume, true, 0.05f);
+    }
+
+    public void PlayUiClick()
+    {
+        if (ownSoundFrame == Time.frameCount)
+            return;
+
+        PlayWithRandomPitch(uiClickClip, uiClickVolume, true, 0.05f);
+    }
+
+    public void PlayEnemyHover()
+    {
+        if (enemyHoverClip == null)
+        {
+            PlayUnitHover();
+            return;
+        }
+
+        PlayWithRandomPitch(enemyHoverClip, enemyHoverVolume, true, 0.06f);
+    }
+
+    public void PlayEnemySelect()
+    {
+        if (enemySelectClip == null)
+        {
+            PlayUnitClick();
+            return;
+        }
+
+        PlayWithRandomPitch(enemySelectClip, enemySelectVolume, true, 0.04f);
+    }
+
+    public void PlayNewGame()
+    {
+        ownSoundFrame = Time.frameCount;
+        PlayWithRandomPitch(newGameClip, newGameVolume, false, 0f);
+    }
+
+    public void PlayCharacterNext()
+    {
+        ownSoundFrame = Time.frameCount;
+        PlayWithRandomPitch(characterNextClip, characterSwitchVolume, true, 0.04f);
+    }
+
+    public void PlayCharacterPrevious()
+    {
+        ownSoundFrame = Time.frameCount;
+        PlayWithRandomPitch(
+            characterPreviousClip != null ? characterPreviousClip : characterNextClip,
+            characterSwitchVolume, true, 0.04f);
     }
 
     private void OnDestroy()
@@ -167,17 +299,63 @@ public class AudioFXManager : MonoBehaviour
 
         if (!randomize || variation <= 0f)
         {
-            audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+            // The same sound overlapping itself gets quieter instead of
+            // louder (see GameAudio.GetOverlapVolume).
+            volume = GameAudio.GetOverlapVolume(clip, volume, audioSource.pitch);
+
+            if (volume > 0f)
+                audioSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+
             return;
         }
 
         // A one-shot follows its source's pitch for as long as it plays,
         // so each varied sound gets its own voice. Setting the pitch on the
         // shared source and resetting it right after undid the variation.
+        float pitch = audioSource.pitch * UnityEngine.Random.Range(1f - variation, 1f + variation);
+
+        volume = GameAudio.GetOverlapVolume(clip, volume, pitch);
+
+        if (volume <= 0f)
+            return;
+
         AudioSource voice = NextVoice();
         voice.volume = audioSource.volume;
-        voice.pitch = audioSource.pitch * UnityEngine.Random.Range(1f - variation, 1f + variation);
+        voice.pitch = pitch;
         voice.PlayOneShot(clip, Mathf.Clamp01(volume));
+    }
+
+    // A transition can load another scene halfway through, which would
+    // cut off a sound played from this scene's source. The woosh plays
+    // from one source that survives scene loads.
+    private static AudioSource persistentVoice;
+
+    public void PlayTransitionWoosh()
+    {
+        if (transitionWooshClip == null)
+            return;
+
+        if (persistentVoice == null)
+        {
+            GameObject voiceObject = new GameObject("Transition SFX Voice");
+            DontDestroyOnLoad(voiceObject);
+
+            persistentVoice = voiceObject.AddComponent<AudioSource>();
+            persistentVoice.playOnAwake = false;
+            persistentVoice.spatialBlend = 0f;
+
+            if (audioSource != null)
+                persistentVoice.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+
+            GameAudio.Register(persistentVoice, AudioChannel.Sfx);
+        }
+
+        persistentVoice.PlayOneShot(transitionWooshClip, Mathf.Clamp01(transitionWooshVolume));
+    }
+
+    public void PlayStatic()
+    {
+        PlayWithRandomPitch(staticClip, staticVolume, false, 0f);
     }
 
     private const int VoiceCount = 6;

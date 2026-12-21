@@ -131,12 +131,19 @@ public static class GameAudio
 
         // Like AudioSource.PlayClipAtPoint, with a slight random pitch so
         // repeated hits and explosions don't sound identical.
+        float pitch = Random.Range(1f - WorldPitchVariation, 1f + WorldPitchVariation);
+
+        volume = GetOverlapVolume(clip, volume, pitch);
+
+        if (volume <= 0f)
+            return;
+
         GameObject go = new GameObject("One shot audio");
         go.transform.position = position;
         AudioSource source = go.AddComponent<AudioSource>();
         source.clip = clip;
         source.spatialBlend = 1f;
-        source.pitch = Random.Range(1f - WorldPitchVariation, 1f + WorldPitchVariation);
+        source.pitch = pitch;
         source.volume = Mathf.Clamp01(volume) * GameSettings.SfxVolume;
         source.Play();
         // Destroy counts scaled time; never count less than real time, so a hit-stop
@@ -145,6 +152,77 @@ public static class GameAudio
     }
 
     private const float WorldPitchVariation = 0.06f;
+
+    // ------------------------------------------------------------
+    // Same sound overlapping
+    // ------------------------------------------------------------
+    //
+    // When the same clip plays several times at once (five units hit by
+    // one explosion, a chain of hits), the copies add up and get very
+    // loud. Every copy still plays, but each extra copy that overlaps
+    // ones still playing is quieter, and copies started at the very
+    // same moment are merged into one.
+
+    // Copies started this close together count as one sound.
+    private const float SameMomentWindow = 0.04f;
+
+    // Each copy already playing makes a new one this much quieter.
+    private const float OverlapVolumeFactor = 0.55f;
+
+    // More copies than this at once are skipped.
+    private const int MaxOverlappingCopies = 5;
+
+    private struct PlayingCopy
+    {
+        public float start;
+        public float end;
+    }
+
+    private static readonly Dictionary<AudioClip, List<PlayingCopy>> playing =
+        new Dictionary<AudioClip, List<PlayingCopy>>();
+
+    // The volume to play this copy at, or 0 to skip it. Call it right
+    // before playing; it counts the copy as playing.
+    public static float GetOverlapVolume(AudioClip clip, float volume, float pitch = 1f)
+    {
+        if (clip == null)
+            return 0f;
+
+        float now = Time.realtimeSinceStartup;
+
+        if (!playing.TryGetValue(clip, out List<PlayingCopy> copies))
+        {
+            copies = new List<PlayingCopy>(4);
+            playing[clip] = copies;
+        }
+
+        int overlapping = 0;
+
+        for (int i = copies.Count - 1; i >= 0; i--)
+        {
+            if (copies[i].end <= now)
+            {
+                copies.RemoveAt(i);
+                continue;
+            }
+
+            if (now - copies[i].start < SameMomentWindow)
+                return 0f;
+
+            overlapping++;
+        }
+
+        if (overlapping >= MaxOverlappingCopies)
+            return 0f;
+
+        copies.Add(new PlayingCopy
+        {
+            start = now,
+            end = now + clip.length / Mathf.Max(0.1f, Mathf.Abs(pitch))
+        });
+
+        return volume * Mathf.Pow(OverlapVolumeFactor, overlapping);
+    }
 
     public static float GetChannelVolume(AudioChannel channel)
     {

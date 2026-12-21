@@ -27,7 +27,41 @@ public class squadsetter : MonoBehaviour
     [SerializeField] private float popScaleMultiplier = 1.15f;
     [SerializeField] private float popDuration = 0.15f;
 
+    [Header("Field Notes")]
+    [SerializeField] private CharEquipmentManager equipment;
+
     private int currentSquadIndex = 0;
+
+    // Per squad: the names typed for its companion (normal, alternate)
+    // and whether the alternate loadout is picked. Kept in this menu
+    // only: the CharacterSO assets are shared by every run.
+    private string[,] petNames;
+    private bool[] alternative;
+
+    public bool AlternateLoadout => alternative != null && alternative[currentSquadIndex];
+    private int PetSlot => AlternateLoadout && selectedSquad != null && selectedSquad.alternateCompanion != null ? 1 : 0;
+
+    public string PetName => petNameInputField != null
+        ? petNameInputField.text
+        : null;
+
+    // The field notes' switch button: normal or unlocked loadout.
+    public void ToggleLoadout()
+    {
+        if (selectedSquad == null || !selectedSquad.IsUnlocked)
+            return;
+
+        RememberPetName();
+        alternative[currentSquadIndex] = !AlternateLoadout;
+        RefreshGrid();
+        TriggerPopEffect();
+    }
+
+    private void RememberPetName()
+    {
+        if (petNameInputField != null && petNames != null)
+            petNames[currentSquadIndex, PetSlot] = petNameInputField.text;
+    }
 
     private SpriteRenderer playerSpriteRenderer;
     private SpriteRenderer petspriterenderer;
@@ -58,12 +92,18 @@ public class squadsetter : MonoBehaviour
 
         if (petNameInputField != null)
         {
-            petNameInputField.onValueChanged.AddListener(ChangePetName);
+            petNameInputField.characterLimit = GameSession.PetNameLimit;
+            petNameInputField.richText = false;
         }
+
+        if (equipment == null)
+            equipment = FindFirstObjectByType<CharEquipmentManager>();
 
         if (availablesquads != null &&
             availablesquads.Length > 0)
         {
+            petNames = new string[availablesquads.Length, 2];
+            alternative = new bool[availablesquads.Length];
             currentSquadIndex = 0;
             RefreshGrid();
         }
@@ -115,22 +155,6 @@ public class squadsetter : MonoBehaviour
         GameSession.Instance.SetSelectedSquad(selectedSquad);
     }
 
-    private void ChangePetName(string newName)
-    {
-        if (selectedSquad == null)
-            return;
-
-        if (selectedSquad.squadMembers == null ||
-            selectedSquad.squadMembers.Length < 2)
-            return;
-
-        CharacterSO pet = selectedSquad.squadMembers[1];
-
-        if (pet == null)
-            return;
-
-        pet.characterName = newName;
-    }
 
     public void onNextButtonPressed()
     {
@@ -140,6 +164,7 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
+        RememberPetName();
         currentSquadIndex =
             (currentSquadIndex + 1) %
             availablesquads.Length;
@@ -147,6 +172,9 @@ public class squadsetter : MonoBehaviour
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.5f, 0.1f);
+
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCharacterNext();
 
         TriggerPopEffect();
     }
@@ -159,6 +187,7 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
+        RememberPetName();
         currentSquadIndex =
             (currentSquadIndex - 1 +
             availablesquads.Length) %
@@ -167,6 +196,9 @@ public class squadsetter : MonoBehaviour
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.3f, 0.1f);
+
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCharacterPrevious();
 
         TriggerPopEffect();
     }
@@ -197,7 +229,7 @@ public class squadsetter : MonoBehaviour
             selectedSquad.squadMembers[0];
 
         CharacterSO firstCharacterPet =
-            selectedSquad.squadMembers[1];
+            selectedSquad.Companion(AlternateLoadout);
 
         if (firstCharacter == null)
         {
@@ -233,10 +265,17 @@ public class squadsetter : MonoBehaviour
         // Pet name input.
         if (petNameInputField != null)
         {
+            string typed = petNames != null
+                ? petNames[currentSquadIndex, PetSlot]
+                : null;
+
             petNameInputField.SetTextWithoutNotify(
-                firstCharacterPet.characterName
+                typed ?? firstCharacterPet.characterName
             );
         }
+
+        if (equipment != null)
+            equipment.Show(selectedSquad, AlternateLoadout);
     }
 
     private void TriggerPopEffect()
@@ -303,11 +342,5 @@ public class squadsetter : MonoBehaviour
         popCoroutine = null;
     }
 
-    private void OnDestroy()
-    {
-        if (petNameInputField != null)
-        {
-            petNameInputField.onValueChanged.RemoveListener(ChangePetName);
-        }
-    }
+
 }

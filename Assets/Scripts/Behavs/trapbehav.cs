@@ -25,6 +25,56 @@ public class trapbehav : MonoBehaviour
     private void OnDestroy()
     {
         EncounterLeftovers.Unregister(gameObject);
+        allTraps.Remove(this);
+    }
+
+    // Every placed trap, oldest first. Used for the trap limit.
+    private static readonly System.Collections.Generic.List<trapbehav> allTraps =
+        new System.Collections.Generic.List<trapbehav>();
+
+    // A trap that already caught something no longer counts.
+    private bool IsArmedTrapOf(GameObject user)
+    {
+        return this != null &&
+               initialized &&
+               !triggered &&
+               owner == user;
+    }
+
+    public static int CountArmedTraps(GameObject user)
+    {
+        int count = 0;
+
+        for (int i = allTraps.Count - 1; i >= 0; i--)
+        {
+            if (allTraps[i] == null)
+            {
+                allTraps.RemoveAt(i);
+                continue;
+            }
+
+            if (allTraps[i].IsArmedTrapOf(user))
+                count++;
+        }
+
+        return count;
+    }
+
+    public static bool RemoveOldestArmedTrap(GameObject user)
+    {
+        for (int i = 0; i < allTraps.Count; i++)
+        {
+            trapbehav trap = allTraps[i];
+
+            if (trap == null || !trap.IsArmedTrapOf(user))
+                continue;
+
+            allTraps.RemoveAt(i);
+            Destroy(trap.gameObject);
+            return true;
+        }
+
+        return false;
     }
 
     private void SetupTriggerCollider()
@@ -66,6 +116,9 @@ public class trapbehav : MonoBehaviour
 
         initialized = true;
         triggered = false;
+
+        allTraps.Remove(this);
+        allTraps.Add(this);
 
         SetupTriggerCollider();
     }

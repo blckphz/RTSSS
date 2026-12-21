@@ -222,6 +222,29 @@ public class AttackUnit : MonoBehaviour
         RegisterWithUpdateManager();
     }
 
+    // For a temporary form (UnitTransformState): uses another
+    // CharacterSO and ability list without touching unit data, health
+    // or upgrades. Returns the old ability list, cooldowns included, so
+    // it can be put back the same way.
+    public List<AbilityData> SwapForm(
+        CharacterSO form,
+        List<AbilityData> formAbilities)
+    {
+        List<AbilityData> previous = new List<AbilityData>(abilities);
+
+        if (form == null)
+            return previous;
+
+        characterData = form;
+
+        abilities.Clear();
+
+        if (formAbilities != null)
+            abilities.AddRange(formAbilities);
+
+        return previous;
+    }
+
     // Applies a CharacterSO to the whole unit (abilities, unit data,
     // max health and team), for units created at runtime from a
     // prefab plus a character.
@@ -1223,6 +1246,9 @@ public class AttackUnit : MonoBehaviour
     // controlled. See HealthManager.GetHomeTeam.
     public Team GetHomeTeam()
     {
+        if (healthManager == null)
+            healthManager = GetComponent<HealthManager>();
+
         return healthManager == null
             ? Team.Ally
             : healthManager.GetHomeTeam();

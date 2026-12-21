@@ -27,6 +27,7 @@ MonoBehaviour:
   enemyFootprintSize: 3
   abilities:
   - {fileID: 11400000, guid: 65df33496ba4da24d8f146e3fe131e3e, type: 2}
-  passives: []
+  passives:
+  - {fileID: 11400000, guid: 1c1801757fb2482bb0878c839ee587f7, type: 2}
   RangedAttacker: 0
   upgrades: []

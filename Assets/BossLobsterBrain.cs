@@ -4,9 +4,7 @@ using UnityEngine;
 
 [DisallowMultipleComponent]
 public class BossLobsterBrain : MonoBehaviour,
-    ICustomEnemyTurn,
-    IRoundEndListener,
-    IIncomingDamageModifier
+    ICustomEnemyTurn
 {
     [Header("References")]
     [SerializeField] private UnitMoveBrain moveBrain;
@@ -23,13 +21,6 @@ public class BossLobsterBrain : MonoBehaviour,
 
     [SerializeField, Min(0)]
     private int retreatArrivalDistance = 0;
-
-    [Header("Water Bonuses")]
-    [SerializeField, Range(0f, 100f)]
-    private float waterDamageReductionPercent = 30f;
-
-    [SerializeField, Range(0f, 100f)]
-    private float waterHealingPercentPerRound = 5f;
 
     private Vector2Int spawnTile;
     private bool spawnTileCached;
@@ -171,6 +162,8 @@ public class BossLobsterBrain : MonoBehaviour,
             waterManager.IsGridPositionOnLand(currentTile);
     }
 
+    // Only used for the "On Water" status in the unit panel. The water
+    // damage reduction and healing are now the Water Affinity passive.
     public bool IsOnWater()
     {
         RefreshWaterStatus();
@@ -181,58 +174,6 @@ public class BossLobsterBrain : MonoBehaviour,
     public void SetOnWater(bool value)
     {
         RefreshWaterStatus();
-    }
-
-    // IIncomingDamageModifier: called by HealthManager for every hit.
-    public int ModifyIncomingDamage(
-        int damage,
-        AbilitySO.DamageType damageType)
-    {
-        return ModifyIncomingDamage(damage);
-    }
-
-    public int ModifyIncomingDamage(int damage)
-    {
-        if (damage <= 0)
-            return damage;
-
-        RefreshWaterStatus();
-
-        if (isOnLand)
-            return damage;
-
-        float reduction = Mathf.Clamp01(
-            waterDamageReductionPercent / 100f
-        );
-
-        int reducedDamage = Mathf.RoundToInt(
-            damage * (1f - reduction)
-        );
-
-        return Mathf.Max(0, reducedDamage);
-    }
-
-    public void HealFromWater()
-    {
-        RefreshWaterStatus();
-
-        if (isOnLand)
-            return;
-
-        CacheReferences();
-
-        if (healthManager == null || !healthManager.IsAlive())
-            return;
-
-        int healingAmount = Mathf.RoundToInt(
-            healthManager.GetMaxHealth() *
-            (waterHealingPercentPerRound / 100f)
-        );
-
-        if (healingAmount <= 0)
-            return;
-
-        healthManager.Heal(healingAmount);
     }
 
     public bool IsRetreating()
@@ -259,13 +200,6 @@ public class BossLobsterBrain : MonoBehaviour,
         }
 
         retreatRoutineRunning = false;
-    }
-
-    // IRoundEndListener: called by RoundManager at the end of a round.
-    public void OnRoundEnd()
-    {
-        RefreshWaterStatus();
-        HealFromWater();
     }
 
     // ICustomEnemyTurn: while retreating, the boss runs its own turn

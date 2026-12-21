@@ -293,6 +293,12 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             OnHoverExit();
     }
 
+    private bool IsEnemyUnit()
+    {
+        HealthManager health = GetComponentInParent<HealthManager>();
+        return health != null && health.GetHomeTeam() == Team.Enemy;
+    }
+
     private void OnHoverEnter()
     {
         UpdateHealthBarTarget();
@@ -301,7 +307,12 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             audioFXManager = AudioFXManager.Instance;
 
         if (audioFXManager != null)
-            audioFXManager.PlayUnitHover();
+        {
+            if (IsEnemyUnit())
+                audioFXManager.PlayEnemyHover();
+            else
+                audioFXManager.PlayUnitHover();
+        }
 
         if (enableHoverScreenShake &&
             ScreenShaker.Instance != null)
@@ -436,9 +447,16 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             audioFXManager = AudioFXManager.Instance;
         }
 
+        if (becomingSelected && audioFXManager != null)
+        {
+            if (IsEnemyUnit())
+                audioFXManager.PlayEnemySelect();
+            else
+                audioFXManager.PlayUnitClick();
+        }
+
         if (becomingSelected)
         {
-            audioFXManager?.PlayUnitClick();
 
             if (enableScreenShake &&
                 ScreenShaker.Instance != null)

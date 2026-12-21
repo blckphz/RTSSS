@@ -778,7 +778,7 @@ public class LevelMapManager : MonoBehaviour
         return squad != null ? squad.squadId : "";
     }
 
-    private void RestoreSelectedSquad(string squadId)
+    private void RestoreSelectedSquad(string squadId, string petName = null, bool alternate = false)
     {
         if (string.IsNullOrEmpty(squadId) ||
             availableSquads == null ||
@@ -791,7 +791,7 @@ public class LevelMapManager : MonoBehaviour
         {
             if (squad != null && squad.squadId == squadId)
             {
-                GameSession.Instance.RestoreSelectedSquad(squad);
+                GameSession.Instance.RestoreSelectedSquad(squad, petName, alternate);
                 return;
             }
         }
@@ -817,6 +817,12 @@ public class LevelMapManager : MonoBehaviour
         GameSaveData saveData = new GameSaveData();
 
         saveData.selectedSquadId = GetSelectedSquadId();
+
+        if (GameSession.Instance != null)
+        {
+            saveData.petName = GameSession.Instance.PetName;
+            saveData.alternateLoadout = GameSession.Instance.AlternateLoadout;
+        }
         saveData.worldId = currentWorld.worldId;
 
         Dictionary<LevelNode, int> nodeIndices =
@@ -931,7 +937,7 @@ public class LevelMapManager : MonoBehaviour
         if (data.nodes == null || data.nodes.Count == 0)
             return false;
 
-        RestoreSelectedSquad(data.selectedSquadId);
+        RestoreSelectedSquad(data.selectedSquadId, data.petName, data.alternateLoadout);
 
         ClearMap();
 
@@ -1378,6 +1384,15 @@ public class LevelMapManager : MonoBehaviour
 
         runCompletePending = isFinalNode;
 
+        // Beating the game unlocks the class's other loadout for good.
+        if (isFinalNode && GameSession.Instance != null)
+        {
+            SquadSO squad = GameSession.Instance.SelectedSquad;
+
+            if (squad != null && squad.UnlockAfterFinalBoss())
+                newUnlock = squad.RewardName;
+        }
+
         if (isFinalNode && GameSaverScript.Instance != null)
             GameSaverScript.Instance.DeleteSave();
 
@@ -1452,6 +1467,8 @@ public class LevelMapManager : MonoBehaviour
         SaveMap();
     }
 
+    private string newUnlock;
+
     private void CompleteRun()
     {
         if (GameSaverScript.Instance != null)
@@ -1463,9 +1480,16 @@ public class LevelMapManager : MonoBehaviour
         if (gameStateManager != null)
             gameStateManager.RunCompleted();
 
+        string message = "You cleared the final encounter.";
+
+        if (!string.IsNullOrEmpty(newUnlock))
+            message += "\nUnlocked: " + newUnlock + ".";
+
+        newUnlock = null;
+
         RunCompleteUI.Show(
             "Run complete",
-            "You cleared the final encounter.",
+            message,
             "Main menu",
             RunFlow.ReturnToMainMenu
         );
