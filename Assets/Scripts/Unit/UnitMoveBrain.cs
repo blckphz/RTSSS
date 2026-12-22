@@ -395,6 +395,8 @@ public class UnitMoveBrain : MonoBehaviour
             SetMovingState(false);
     }
 
+    private GridManager cachedGridManager;
+
     public GridManager GetGridManager()
     {
         if (UnitMoveBrainManager.Instance != null)
@@ -406,7 +408,12 @@ public class UnitMoveBrain : MonoBehaviour
                 return managerGrid;
         }
 
-        return FindFirstObjectByType<GridManager>();
+        // Searched once, not on every call (this runs every frame for
+        // previews).
+        if (cachedGridManager == null)
+            cachedGridManager = FindFirstObjectByType<GridManager>();
+
+        return cachedGridManager;
     }
 
     public CharacterSO GetCharacterData()
@@ -445,6 +452,15 @@ public class UnitMoveBrain : MonoBehaviour
             return gridManager.IsInsideGrid(tile);
         }
 
+        // The unit's own logical tile (right for big units too); the
+        // sprite position only as a last resort.
+        if (attackUnit != null && attackUnit.HasLogicalGridPosition())
+        {
+            tile = attackUnit.GetLogicalGridPosition();
+
+            return gridManager.IsInsideGrid(tile);
+        }
+
         tile = gridManager.WorldToGridPosition(transform.position);
 
         return gridManager.IsInsideGrid(tile);
@@ -471,40 +487,67 @@ public class UnitMoveBrain : MonoBehaviour
         if (!CanUseAIMovement() || isMoving || isBeingKnockedBack)
             return false;
 
+        int movementBudget = ignoreMovementSteps
+            ? GetMoveRange()
+            : stepsRemaining;
+
+        // A unit with its own walk (the lobster retreating) previews that.
+        ICustomMovePreview customPreview = GetComponent<ICustomMovePreview>();
+
+        if (customPreview != null && customPreview.OverridesMovePreview())
+            return customPreview.TryGetPredictedMoveTile(movementBudget, out predictedTile);
+
+        return TryChooseAIMoveTile(movementBudget, out predictedTile);
+    }
+
+    // The enemy's AI choice of where to walk this turn. Used both for
+    // the real move and for the preview, so they always agree.
+    private GameObject aiTargetObject;
+
+    private bool TryChooseAIMoveTile(int movementBudget, out Vector2Int bestPosition)
+    {
+        bestPosition = GetCurrentTile();
+        aiTargetObject = null;
+
         UnitMoveBrainManager manager = UnitMoveBrainManager.Instance;
         GridManager gridManager = GetGridManager();
 
         if (manager == null || gridManager == null)
             return false;
 
+        bool diagonal = CanWalkDiagonally();
+
         AttackUnit target = manager.FindBestTarget(
             attackUnit,
             preferCloserEnemies,
             preferLowHealthEnemies,
             attackRange,
-            CanWalkDiagonally()
+            diagonal
         );
 
         if (target == null)
             return false;
 
-        Vector2Int currentPosition = GetCurrentTile();
+        aiTargetObject = target.gameObject;
 
-        Vector2Int targetPosition =
-            gridManager.WorldToGridPosition(target.transform.position);
+        Vector2Int currentPosition = bestPosition;
+        Vector2Int targetPosition = target.GetLogicalGridPosition();
 
-        int currentDistance = manager.GetMovementDistance(
+        // Edge to edge: a 3x3 boss next to the hero is in reach (before,
+        // centre to centre said 2 tiles, so it never stopped walking).
+        int currentDistance = manager.GetFootprintDistance(
             currentPosition,
+            gameObject,
             targetPosition,
-            CanWalkDiagonally()
+            aiTargetObject,
+            diagonal
         );
 
-        if (currentDistance <= attackRange)
-            return false;
+        PrepareBarrelPlan(gridManager);
 
-        int movementBudget = ignoreMovementSteps
-            ? GetMoveRange()
-            : stepsRemaining;
+        if (currentDistance <= attackRange &&
+            !ShouldRepositionForBarrels(gridManager, currentPosition))
+            return false;
 
         if (movementBudget <= 0)
             return false;
@@ -514,12 +557,11 @@ public class UnitMoveBrain : MonoBehaviour
         manager.GetReachableCellDistances(
             currentPosition,
             movementBudget,
-            CanWalkDiagonally(),
+            diagonal,
             reachableDistances,
             gameObject
         );
 
-        Vector2Int bestPosition = currentPosition;
         float bestScore = float.MaxValue;
 
         foreach (KeyValuePair<Vector2Int, int> entry in reachableDistances)
@@ -538,11 +580,7 @@ public class UnitMoveBrain : MonoBehaviour
             }
         }
 
-        if (bestPosition == currentPosition)
-            return false;
-
-        predictedTile = bestPosition;
-        return true;
+        return bestPosition != currentPosition;
     }
 
     private float CalculateAIMovementScore(
@@ -551,9 +589,33 @@ public class UnitMoveBrain : MonoBehaviour
         Vector2Int targetPosition,
         int stepsToCandidate)
     {
-        int distanceToTarget = manager.GetMovementDistance(
+        // Smart enemies (an ability with "AI Shoots Explosive Barrels"):
+        // never end the move inside a barrel's blast, and prefer a tile
+        // to shoot a barrel from when that blast would hit the player.
+        if (avoidBarrelBlasts)
+        {
+            GridManager grid = GetGridManager();
+
+            if (BarrelTactics.IsTileInAnyBlast(grid, candidate, GetBodySize()))
+                return 500000f - stepsToCandidate;
+
+            if (barrelPlanAbility != null &&
+                BarrelTactics.IsFiringSpot(
+                    barrelPlanAbility,
+                    attackUnit,
+                    grid,
+                    candidate,
+                    worthyBarrels))
+            {
+                return -200000f - stepsToCandidate;
+            }
+        }
+
+        int distanceToTarget = manager.GetFootprintDistance(
             candidate,
+            gameObject,
             targetPosition,
+            aiTargetObject,
             CanWalkDiagonally()
         );
 
@@ -565,6 +627,70 @@ public class UnitMoveBrain : MonoBehaviour
         }
 
         return distanceToTarget * 1000f - stepsToCandidate;
+    }
+
+    // ------------------------------------------------------------
+    // Barrel plan (smart enemies)
+    // ------------------------------------------------------------
+
+    private readonly List<ExplosiveBarrel> worthyBarrels = new List<ExplosiveBarrel>();
+    private AbilitySO barrelPlanAbility;
+    private bool avoidBarrelBlasts;
+
+    private void PrepareBarrelPlan(GridManager grid)
+    {
+        worthyBarrels.Clear();
+        barrelPlanAbility = null;
+        avoidBarrelBlasts = false;
+
+        if (attackUnit == null ||
+            grid == null ||
+            attackUnit.GetTeam() != Team.Enemy ||
+            ExplosiveBarrel.Armed.Count == 0)
+        {
+            return;
+        }
+
+        // Ready now or next round (it moves this turn, shoots next).
+        AbilitySO ability = BarrelTactics.GetBarrelAbility(attackUnit, false);
+
+        if (ability == null)
+            return;
+
+        avoidBarrelBlasts = true;
+
+        BarrelTactics.GetWorthyBarrels(attackUnit, grid, worthyBarrels);
+
+        if (worthyBarrels.Count > 0)
+            barrelPlanAbility = ability;
+    }
+
+    // Even when the target is already in reach: step out of a blast, or
+    // walk to a tile a worthwhile barrel can be shot from.
+    private bool ShouldRepositionForBarrels(GridManager grid, Vector2Int current)
+    {
+        if (!avoidBarrelBlasts)
+            return false;
+
+        if (BarrelTactics.IsTileInAnyBlast(grid, current, GetBodySize()))
+            return true;
+
+        return barrelPlanAbility != null &&
+               !BarrelTactics.IsFiringSpot(
+                   barrelPlanAbility,
+                   attackUnit,
+                   grid,
+                   current,
+                   worthyBarrels);
+    }
+
+    private int GetBodySize()
+    {
+        CharacterSO character = GetCharacterData();
+
+        return character != null
+            ? Mathf.Max(1, character.GetFootprintSize())
+            : 1;
     }
 
     public bool TryMoveTo(Vector2Int destination)
@@ -634,71 +760,13 @@ public class UnitMoveBrain : MonoBehaviour
             yield break;
 
         UnitMoveBrainManager manager = UnitMoveBrainManager.Instance;
-        GridManager gridManager = GetGridManager();
 
-        if (manager == null || gridManager == null)
-            yield break;
-
-        AttackUnit target = manager.FindBestTarget(
-            attackUnit,
-            preferCloserEnemies,
-            preferLowHealthEnemies,
-            attackRange,
-            CanWalkDiagonally()
-        );
-
-        if (target == null)
+        if (manager == null || GetGridManager() == null)
             yield break;
 
         Vector2Int currentPosition = GetCurrentTile();
 
-        Vector2Int targetPosition =
-            gridManager.WorldToGridPosition(target.transform.position);
-
-        int currentDistance = manager.GetMovementDistance(
-            currentPosition,
-            targetPosition,
-            CanWalkDiagonally()
-        );
-
-        if (currentDistance <= attackRange)
-            yield break;
-
-        int movementBudget = stepsRemaining;
-
-        if (movementBudget <= 0)
-            yield break;
-
-        reachableDistances.Clear();
-
-        manager.GetReachableCellDistances(
-            currentPosition,
-            movementBudget,
-            CanWalkDiagonally(),
-            reachableDistances,
-            gameObject
-        );
-
-        Vector2Int bestPosition = currentPosition;
-        float bestScore = float.MaxValue;
-
-        foreach (KeyValuePair<Vector2Int, int> entry in reachableDistances)
-        {
-            float score = CalculateAIMovementScore(
-                manager,
-                entry.Key,
-                targetPosition,
-                entry.Value
-            );
-
-            if (score < bestScore)
-            {
-                bestScore = score;
-                bestPosition = entry.Key;
-            }
-        }
-
-        if (bestPosition == currentPosition)
+        if (!TryChooseAIMoveTile(stepsRemaining, out Vector2Int bestPosition))
             yield break;
 
         bestPath.Clear();
@@ -1137,8 +1205,15 @@ public class UnitMoveBrain : MonoBehaviour
             knockbackPath
         );
 
-        if (knockbackPath.Count == 0)
+        // Only the tiles it can really reach (before, the planned
+        // distance was reported even when a wall stopped it at once).
+        int reachable = CountKnockbackTiles(gridManager, knockbackPath);
+
+        if (reachable <= 0)
             return;
+
+        if (reachable < knockbackPath.Count)
+            knockbackPath.RemoveRange(reachable, knockbackPath.Count - reachable);
 
         StopMovement();
 
@@ -1358,8 +1433,8 @@ public class UnitMoveBrain : MonoBehaviour
         Vector2 direction =
             GetQuantizedKnockbackDirection(rawDirection);
 
-        List<Vector2Int> predictionPath =
-            new List<Vector2Int>(64);
+        // Reused list: this runs for previews while aiming.
+        List<Vector2Int> predictionPath = knockbackPredictionPath;
 
         BuildKnockbackPath(
             currentTile,
@@ -1368,9 +1443,24 @@ public class UnitMoveBrain : MonoBehaviour
             predictionPath
         );
 
-        for (int i = 0; i < predictionPath.Count; i++)
+        int reachable = CountKnockbackTiles(gridManager, predictionPath);
+
+        if (reachable > 0)
+            landingTile = predictionPath[reachable - 1];
+
+        return landingTile != currentTile;
+    }
+
+    private readonly List<Vector2Int> knockbackPredictionPath = new List<Vector2Int>(64);
+
+    // How many tiles of the knockback path can be entered, in order.
+    private int CountKnockbackTiles(GridManager gridManager, List<Vector2Int> path)
+    {
+        int count = 0;
+
+        for (int i = 0; i < path.Count; i++)
         {
-            Vector2Int nextTile = predictionPath[i];
+            Vector2Int nextTile = path[i];
 
             if (!gridManager.IsInsideGrid(nextTile))
                 break;
@@ -1378,9 +1468,9 @@ public class UnitMoveBrain : MonoBehaviour
             if (!gridManager.CanMoveToCell(gameObject, nextTile))
                 break;
 
-            landingTile = nextTile;
+            count++;
         }
 
-        return landingTile != currentTile;
+        return count;
     }
 }

@@ -23,6 +23,11 @@ public class turretbehav : MonoBehaviour,
     [SerializeField]
     private bool chainLightningUnlocked = false;
 
+    // The extra shot a charged turret gets. Given once when it becomes
+    // charged and taken back when the charge runs out (before, every
+    // charge-up added one more shot per turn forever).
+    private bool extraUseGranted;
+
     private void Start()
     {
         EnsurePassiveListed();
@@ -215,15 +220,39 @@ public class turretbehav : MonoBehaviour,
 
         RunStats.Add(RunStats.TurretCharges, amount);
 
-        if (wasUncharged)
+        if (wasUncharged && !extraUseGranted)
         {
-            AddUseToFirstAbility();
+            extraUseGranted = AddUseToFirstAbility();
         }
 
         UpdateChargeParticles();
     }
 
-    private void AddUseToFirstAbility()
+    private bool AddUseToFirstAbility()
+    {
+        AbilityData firstAbility = GetFirstAbility();
+
+        if (firstAbility == null)
+            return false;
+
+        firstAbility.AddUse();
+        return true;
+    }
+
+    private void RemoveExtraUse()
+    {
+        if (!extraUseGranted)
+            return;
+
+        extraUseGranted = false;
+
+        AbilityData firstAbility = GetFirstAbility();
+
+        if (firstAbility != null)
+            firstAbility.RemoveExtraUse();
+    }
+
+    private AbilityData GetFirstAbility()
     {
         AttackUnit attackUnit =
             GetComponent<AttackUnit>();
@@ -242,7 +271,7 @@ public class turretbehav : MonoBehaviour,
 
         if (attackUnit == null)
         {
-            return;
+            return null;
         }
 
         List<AbilityData> runtimeAbilities =
@@ -251,16 +280,10 @@ public class turretbehav : MonoBehaviour,
         if (runtimeAbilities == null ||
             runtimeAbilities.Count == 0)
         {
-            return;
+            return null;
         }
 
-        AbilityData firstAbility =
-            runtimeAbilities[0];
-
-        if (firstAbility == null)
-            return;
-
-        firstAbility.AddUse();
+        return runtimeAbilities[0];
     }
 
     public int GetChainLightningCharges()
@@ -283,12 +306,17 @@ public class turretbehav : MonoBehaviour,
 
         chainLightningCharges--;
 
+        if (chainLightningCharges <= 0)
+            RemoveExtraUse();
+
         UpdateChargeParticles();
     }
 
     public void ClearChainLightningCharges()
     {
         chainLightningCharges = 0;
+
+        RemoveExtraUse();
 
         UpdateChargeParticles();
     }

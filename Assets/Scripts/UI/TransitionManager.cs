@@ -72,6 +72,10 @@ public class TransitionManager : MonoBehaviour
     {
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayTransitionWoosh();
+
+        // The scene is about to change: fade the music out instead of
+        // letting it cut off when the scene unloads.
+        musicManager.FadeOutAllMusic();
     }
 
     public void MoveScene()

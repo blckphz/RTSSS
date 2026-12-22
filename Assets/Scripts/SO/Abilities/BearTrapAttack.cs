@@ -66,6 +66,10 @@ public class BearTrapAttack : AbilitySO
         if (gridManager.IsCellOccupied(targetPosition))
             return false;
 
+        // Traps are not on the grid, so two could be stacked on one tile.
+        if (trapbehav.HasArmedTrapAt(targetPosition))
+            return false;
+
         // At the limit, and not allowed to replace the oldest trap.
         if (!replaceOldestWhenFull && IsAtTrapLimit(user))
             return false;

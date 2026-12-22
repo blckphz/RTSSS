@@ -29,7 +29,8 @@ public class EncounterManager : MonoBehaviour
     [SerializeField] private musicManager musicManager;
     [SerializeField] private DayNightManager dayNightManager;
     [SerializeField] private GridShapeManager gridShapeManager;
-    [SerializeField] private WaterManager waterManager;
+    [UnityEngine.Serialization.FormerlySerializedAs("waterManager")]
+    [SerializeField] private TideManager tideManager;
 
     [Header("Current Encounter")]
     [SerializeField] private EncounterDefinition currentEncounter;
@@ -116,8 +117,8 @@ public class EncounterManager : MonoBehaviour
         if (gridShapeManager == null)
             gridShapeManager = FindFirstObjectByType<GridShapeManager>();
 
-        if (waterManager == null)
-            waterManager = FindFirstObjectByType<WaterManager>();
+        if (tideManager == null)
+            tideManager = FindFirstObjectByType<TideManager>();
     }
 
     public void StartEncounter()
@@ -204,11 +205,11 @@ public class EncounterManager : MonoBehaviour
     {
         tideGridInitialized = false;
 
-        if (waterManager == null)
-            waterManager = FindFirstObjectByType<WaterManager>();
+        if (tideManager == null)
+            tideManager = FindFirstObjectByType<TideManager>();
 
-        if (waterManager != null)
-            waterManager.ResetTide();
+        if (tideManager != null)
+            tideManager.ResetTide();
 
         if (currentEncounter == null ||
             !currentEncounter.useTide)

@@ -1,20 +1,33 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.Tilemaps;
 
-// Moves the tide.
+// The tide.
 //
-// The tilemap this script works on is the LAND (the "Earth" tilemap
-// in the scene). Water is everywhere the land has no tile. When the
-// tide comes in, the outer ring of land tiles is taken away, so the
-// island gets smaller and the pool in the middle gets bigger. When the
-// tide goes out, exactly those tiles are put back.
-public class WaterManager : MonoBehaviour
+// TideManager (was WaterManager).
+//
+// Works on the LAND tilemap (Earth). When the tide comes in, the outer
+// ring of land tiles is taken away, so the island gets smaller; when it
+// goes out, exactly those tiles are put back. It moves by itself at the
+// environment turn (the map's turn, just before the enemy turn).
+//
+// What is water is decided by the TerrainManager (the Water terrain on
+// the water tilemap, wherever no land is on top). IsUnitInWater and
+// IsGridPositionInWater just ask it.
+public class TideManager : MonoBehaviour, IEnvironmentTurn
 {
+    public static TideManager Instance { get; private set; }
+
+    // The land changed (tide in, tide out, or reset). Units standing at
+    // the edge may now be in water.
+    public static event Action TideChanged;
+
     [Header("References")]
 
-    [Tooltip("The land tilemap. Where it has no tile, there is water.")]
+    [Tooltip("The land (Earth) tilemap. The tide takes its edge away. Land on top hides any terrain below.")]
     [FormerlySerializedAs("waterTilemap")]
     [SerializeField] private Tilemap landTilemap;
 
@@ -26,7 +39,7 @@ public class WaterManager : MonoBehaviour
 
     [SerializeField] private EncounterManager encounterManager;
     [SerializeField] private GridManager gridManager;
-    [SerializeField] private BossLobsterBrain bossLobster;
+    [SerializeField] private RoundManager roundManager;
 
     [Header("Tide Limits")]
 
@@ -39,6 +52,9 @@ public class WaterManager : MonoBehaviour
 
     [Tooltip("True while the tide is coming in (the land is shrinking).")]
     [SerializeField] private bool tideAdvancing = true;
+
+    [Tooltip("Seconds the environment turn waits after the tide moves, so the push animations can play.")]
+    [SerializeField, Min(0f)] private float pauseAfterTide = 0.6f;
 
     private struct RemovedTile
     {
@@ -61,12 +77,48 @@ public class WaterManager : MonoBehaviour
 
     private void Awake()
     {
+        Instance = this;
         FindReferences();
+    }
+
+    private void OnEnable()
+    {
+        FindReferences();
+
+        EnvironmentTurn.Register(this);
+    }
+
+    private void OnDisable()
+    {
+        EnvironmentTurn.Unregister(this);
+    }
+
+    // ------------------------------------------------------------
+    // Environment turn (the map's turn)
+    // ------------------------------------------------------------
+
+    public bool WantsEnvironmentTurn()
+    {
+        return maxShrinkCount > 0 && CanUseTide();
+    }
+
+    public IEnumerator RunEnvironmentTurn()
+    {
+        AdvanceTide();
+
+        if (pauseAfterTide > 0f)
+            yield return new WaitForSeconds(pauseAfterTide);
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 
     private void Start()
     {
-        UpdateBossWaterStatus();
+        NotifyTideChanged();
     }
 
     private void FindReferences()
@@ -77,8 +129,8 @@ public class WaterManager : MonoBehaviour
         if (gridManager == null)
             gridManager = FindFirstObjectByType<GridManager>();
 
-        if (bossLobster == null)
-            bossLobster = FindFirstObjectByType<BossLobsterBrain>();
+        if (roundManager == null)
+            roundManager = FindFirstObjectByType<RoundManager>();
     }
 
     private bool CanUseTide()
@@ -95,7 +147,7 @@ public class WaterManager : MonoBehaviour
         return encounter != null && encounter.useTide;
     }
 
-    // Called once per round, at the start of the enemy turn.
+    // Called once per round, on the environment turn.
 
     public void AdvanceTide()
     {
@@ -123,7 +175,7 @@ public class WaterManager : MonoBehaviour
                 tideAdvancing = true;
         }
 
-        UpdateBossWaterStatus();
+        NotifyTideChanged();
     }
 
     // Called when an encounter starts. Puts back every tile the
@@ -136,17 +188,42 @@ public class WaterManager : MonoBehaviour
 
         tideAdvancing = true;
 
-        UpdateBossWaterStatus();
+        NotifyTideChanged();
     }
 
-    public void UpdateBossWaterStatus()
+    // Tells every listener (TerrainManager, the lobster...) that the
+    // land changed.
+    public void NotifyTideChanged()
     {
-        if (bossLobster == null)
-            bossLobster = FindFirstObjectByType<BossLobsterBrain>();
-
-        if (bossLobster != null)
-            bossLobster.RefreshWaterStatus();
+        TideChanged?.Invoke();
     }
+
+    // Old name, kept so nothing breaks.
+    [Obsolete("Use NotifyTideChanged.")]
+    public void UpdateBossWaterStatus() => NotifyTideChanged();
+
+    // ------------------------------------------------------------
+    // Queries (any unit, any tile)
+    // ------------------------------------------------------------
+
+    // True when any tile of the unit's body touches water. The
+    // TerrainManager (Water terrain) decides; without one, a square
+    // with no land on it is water.
+    public static bool IsUnitInWater(AttackUnit unit)
+    {
+        if (unit == null || unit.IsDead())
+            return false;
+
+        if (TerrainManager.Instance != null)
+            return TerrainManager.Instance.IsUnitInWater(unit);
+
+        return Instance != null &&
+               Instance.IsGridPositionInWater(unit.GetLogicalGridPosition());
+    }
+
+    // The land (Earth) tilemap, when it is in use.
+    public Tilemap LandTilemap =>
+        landTilemap != null && landTilemap.isActiveAndEnabled ? landTilemap : null;
 
     public bool IsGridPositionOnLand(Vector2Int gridPosition)
     {
@@ -176,12 +253,12 @@ public class WaterManager : MonoBehaviour
         return IsLandTile(landTilemap.GetTile(cellPosition));
     }
 
-    // With no land tilemap assigned nothing counts as water, the
-    // same as before.
     public bool IsGridPositionInWater(Vector2Int gridPosition)
     {
-        return landTilemap != null &&
-               !IsGridPositionOnLand(gridPosition);
+        if (TerrainManager.Instance != null)
+            return TerrainManager.Instance.IsWaterAt(gridPosition);
+
+        return landTilemap != null && !IsGridPositionOnLand(gridPosition);
     }
 
     private bool IsLandTile(TileBase tile)
@@ -217,8 +294,9 @@ public class WaterManager : MonoBehaviour
             {
                 Vector3Int neighbor = position + Directions[i];
 
+                // Next to water (or a non-land tile) or the map edge.
                 if (!bounds.Contains(neighbor) ||
-                    !landTilemap.HasTile(neighbor))
+                    !IsLandTile(landTilemap.GetTile(neighbor)))
                 {
                     removed.Add(new RemovedTile
                     {

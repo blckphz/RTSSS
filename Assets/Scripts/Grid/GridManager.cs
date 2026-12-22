@@ -22,16 +22,15 @@ public static class GridShapeEvaluator
         int maxRadius = 5)
     {
         int minX = -(width / 2);
-        int maxX = minX + width - 1;
-
         int minY = -(height / 2);
-        int maxY = minY + height - 1;
 
-        if (position.x < minX || position.x > maxX ||
-            position.y < minY || position.y > maxY)
+        if (position.x < minX || position.x > minX + width - 1 ||
+            position.y < minY || position.y > minY + height - 1)
         {
             return false;
         }
+
+        int distanceSq = position.x * position.x + position.y * position.y;
 
         switch (shapeType)
         {
@@ -39,73 +38,34 @@ public static class GridShapeEvaluator
                 return true;
 
             case GridShapeType.Circle:
-                {
-                    float circleRadius = Mathf.Min(width, height) / 2f;
-
-                    int distanceSq =
-                        position.x * position.x +
-                        position.y * position.y;
-
-                    return distanceSq <= circleRadius * circleRadius;
-                }
+                float circleRadius = Mathf.Min(width, height) / 2f;
+                return distanceSq <= circleRadius * circleRadius;
 
             case GridShapeType.Manhattan:
-                {
-                    int radius = Mathf.Min(width, height) / 2;
-
-                    return Mathf.Abs(position.x) +
-                           Mathf.Abs(position.y) <= radius;
-                }
+                return Mathf.Abs(position.x) + Mathf.Abs(position.y) <= Mathf.Min(width, height) / 2;
 
             case GridShapeType.Pyramid:
                 {
-                    int pyramidRows = Mathf.Min(width, height) / 2;
+                    // 11x11: 5 rows, from y = 2 down to y = -2, one tile
+                    // wider on each side per row going down.
+                    int rows = Mathf.Min(width, height) / 2;
 
-                    if (pyramidRows < 1)
+                    if (rows < 1)
                         return false;
 
-                    // For an 11x11 grid:
-                    // pyramidRows = 5
-                    // topY = 2
-                    // bottomY = -2
+                    int topY = rows / 2;
+                    int bottomY = topY - rows + 1;
 
-                    int topY = pyramidRows / 2;
-                    int bottomY = topY - pyramidRows + 1;
-
-                    // Exclude rows above and below the Pyramid.
                     if (position.y > topY || position.y < bottomY)
                         return false;
 
-                    // The Pyramid widens by one cell on each side
-                    // for every row moving downward.
-                    int rowFromTop = topY - position.y;
+                    int halfWidth = Mathf.Min(topY - position.y, (width - 1) / 2);
 
-                    int halfWidth = rowFromTop;
-
-                    // Do not exceed the available grid width.
-                    int maximumHalfWidth = (width - 1) / 2;
-
-                    halfWidth = Mathf.Min(
-                        halfWidth,
-                        maximumHalfWidth
-                    );
-
-                    return position.x >= -halfWidth &&
-                           position.x <= halfWidth;
+                    return position.x >= -halfWidth && position.x <= halfWidth;
                 }
 
             case GridShapeType.Donut:
-                {
-                    int distanceSq =
-                        position.x * position.x +
-                        position.y * position.y;
-
-                    int minSq = minRadius * minRadius;
-                    int maxSq = maxRadius * maxRadius;
-
-                    return distanceSq >= minSq &&
-                           distanceSq <= maxSq;
-                }
+                return distanceSq >= minRadius * minRadius && distanceSq <= maxRadius * maxRadius;
 
             default:
                 return false;
@@ -139,31 +99,41 @@ public class GridManager : MonoBehaviour
     [SerializeField] private TidePushEffect.Settings tidePushEffect =
         new TidePushEffect.Settings();
 
+    // Logical positions are centred on (0,0); arrays start at (0,0).
     private GameObject[,] occupiedCells;
     private GameObject[,] floorTiles;
 
     private Transform gridTransform;
-
     private bool initialized;
 
-    private readonly HashSet<GameObject> movingUnits =
-        new HashSet<GameObject>();
+    private readonly HashSet<GameObject> movingUnits = new HashSet<GameObject>();
+    private readonly HashSet<Vector2Int> walkableObstacleCells = new HashSet<Vector2Int>();
+    private readonly HashSet<HealthManager> healthManagedObjects = new HashSet<HealthManager>();
 
-    private readonly Dictionary<GameObject, int> footprintSizeCache =
-        new Dictionary<GameObject, int>();
+    // Size per unit, with the AttackUnit and character it was read
+    // from: a unit that gets another character (spawned from a prefab
+    // and then given a boss, or a transform form) is measured again.
+    private struct FootprintEntry
+    {
+        public AttackUnit unit;
+        public CharacterSO character;
+        public int size;
+    }
+
+    private readonly Dictionary<GameObject, FootprintEntry> footprintSizeCache =
+        new Dictionary<GameObject, FootprintEntry>();
 
     private int maxCachedFootprintSize = 1;
 
-    private readonly HashSet<Vector2Int> walkableObstacleCells =
-        new HashSet<Vector2Int>();
-
-    private readonly HashSet<HealthManager> healthManagedObjects =
-        new HashSet<HealthManager>();
+    private GridHighlightBrain cachedHighlightBrain;
 
     private Vector3 originalGridLocalPosition;
     private bool originalGridPositionCached;
 
     public event Action OnGridChanged;
+
+    // ---------------------------------------------------------------
+    // Setup and resizing
 
     private void Awake()
     {
@@ -173,21 +143,7 @@ public class GridManager : MonoBehaviour
 
     private void Initialize()
     {
-        if (grid == null)
-            grid = GetComponent<Grid>();
-
-        if (grid == null)
-            return;
-
-        gridTransform = grid.transform;
-
-        if (!originalGridPositionCached)
-        {
-            originalGridLocalPosition = gridTransform.localPosition;
-            originalGridPositionCached = true;
-        }
-
-        if (width < 1 || height < 1)
+        if (!PrepareGridTransform() || width < 1 || height < 1)
             return;
 
         occupiedCells = new GameObject[width, height];
@@ -205,104 +161,29 @@ public class GridManager : MonoBehaviour
         initialized = true;
     }
 
-    public void RegisterHealthManager(HealthManager healthManager)
+    private bool PrepareGridTransform()
     {
-        if (healthManager == null)
-            return;
+        if (grid == null)
+            grid = GetComponent<Grid>();
 
-        healthManagedObjects.Add(healthManager);
-    }
-
-    public void UnregisterHealthManager(HealthManager healthManager)
-    {
-        if (healthManager == null)
-            return;
-
-        healthManagedObjects.Remove(healthManager);
-    }
-
-    private void RegisterExistingHealthManagers()
-    {
-        HealthManager[] managers =
-            FindObjectsByType<HealthManager>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None);
-
-        for (int i = 0; i < managers.Length; i++)
-        {
-            if (managers[i] != null)
-                RegisterHealthManager(managers[i]);
-        }
-    }
-
-    public bool HasHealthManagerObstacle(
-        Vector2Int position,
-        GameObject ignoreObject = null)
-    {
-        if (!IsInsideGrid(position))
+        if (grid == null)
             return false;
 
-        foreach (HealthManager healthManager in healthManagedObjects)
+        if (gridTransform == null)
+            gridTransform = grid.transform;
+
+        if (!originalGridPositionCached)
         {
-            if (healthManager == null)
-                continue;
-
-            if (!healthManager.isActiveAndEnabled)
-                continue;
-
-            if (healthManager.IsDead())
-                continue;
-
-            GameObject obstacle = healthManager.gameObject;
-
-            if (obstacle == null ||
-                !obstacle.activeInHierarchy ||
-                obstacle == ignoreObject)
-            {
-                continue;
-            }
-
-            UnitTilePin obstaclePin =
-                obstacle.GetComponent<UnitTilePin>();
-
-            if (obstaclePin != null && obstaclePin.IsWalkable)
-                continue;
-
-            Vector2Int obstacleAnchor =
-                WorldToGridPosition(obstacle.transform.position);
-
-            if (!IsCellInUnitFootprint(
-                obstacle,
-                obstacleAnchor,
-                position))
-            {
-                continue;
-            }
-
-            GameObject unitOccupant = GetUnitAt(position);
-
-            if (unitOccupant == obstacle)
-                continue;
-
-            return true;
+            originalGridLocalPosition = gridTransform.localPosition;
+            originalGridPositionCached = true;
         }
 
-        return false;
+        return true;
     }
 
-    public void SetGridDimensions(
-        int newWidth,
-        int newHeight,
-        bool destroyInvalidUnits = true)
+    public void SetGridDimensions(int newWidth, int newHeight, bool destroyInvalidUnits = true)
     {
-        SetGridShape(
-            gridShape,
-            newWidth,
-            newHeight,
-            minRadius,
-            maxRadius,
-            destroyInvalidUnits
-        );
+        SetGridShape(gridShape, newWidth, newHeight, minRadius, maxRadius, destroyInvalidUnits);
     }
 
     public void SetGridSizeAndShape(
@@ -311,14 +192,7 @@ public class GridManager : MonoBehaviour
         int newHeight,
         bool destroyInvalidUnits = true)
     {
-        SetGridShape(
-            newShape,
-            newWidth,
-            newHeight,
-            minRadius,
-            maxRadius,
-            destroyInvalidUnits
-        );
+        SetGridShape(newShape, newWidth, newHeight, minRadius, maxRadius, destroyInvalidUnits);
     }
 
     public void SetGridShape(
@@ -330,34 +204,15 @@ public class GridManager : MonoBehaviour
         bool destroyInvalidUnits = true,
         bool pushInvalidUnits = false)
     {
-        if (newWidth > 0)
-            width = newWidth;
-
-        if (newHeight > 0)
-            height = newHeight;
-
-        if (newMinRadius >= 0)
-            minRadius = newMinRadius;
-
-        if (newMaxRadius > 0)
-            maxRadius = newMaxRadius;
+        if (newWidth > 0) width = newWidth;
+        if (newHeight > 0) height = newHeight;
+        if (newMinRadius >= 0) minRadius = newMinRadius;
+        if (newMaxRadius > 0) maxRadius = newMaxRadius;
 
         gridShape = newShape;
 
-        if (grid == null)
-            grid = GetComponent<Grid>();
-
-        if (grid == null)
+        if (!PrepareGridTransform())
             return;
-
-        if (gridTransform == null)
-            gridTransform = grid.transform;
-
-        if (!originalGridPositionCached)
-        {
-            originalGridLocalPosition = gridTransform.localPosition;
-            originalGridPositionCached = true;
-        }
 
         ClearGridHighlights();
 
@@ -372,39 +227,363 @@ public class GridManager : MonoBehaviour
         CreateFloor();
 
         if (previousOccupants != null)
-        {
-            RestorePreviousOccupants(
-                previousOccupants,
-                destroyInvalidUnits,
-                pushInvalidUnits
-            );
-        }
+            RestorePreviousOccupants(previousOccupants, destroyInvalidUnits, pushInvalidUnits);
 
-        RemoveInvalidWalkableObstacleCells();
+        walkableObstacleCells.RemoveWhere(cell => !IsInsideGrid(cell));
 
         initialized = true;
 
         NotifyGridChanged();
     }
 
-    public bool RegisterWalkableObstacle(
-        Vector2Int position,
-        GameObject ignoreObject = null)
+    private void RestorePreviousOccupants(
+        GameObject[,] previousOccupants,
+        bool destroyInvalidUnits,
+        bool pushInvalidUnits)
+    {
+        // Units that lost their tile. With pushInvalidUnits they are
+        // moved to the closest free tile after everyone else is back.
+        List<GameObject> displacedUnits = new List<GameObject>();
+        List<Vector2Int> displacedFrom = new List<Vector2Int>();
+
+        int oldWidth = previousOccupants.GetLength(0);
+        int oldHeight = previousOccupants.GetLength(1);
+        int oldMinX = -(oldWidth / 2);
+        int oldMinY = -(oldHeight / 2);
+
+        for (int x = 0; x < oldWidth; x++)
+        {
+            for (int y = 0; y < oldHeight; y++)
+            {
+                GameObject unit = previousOccupants[x, y];
+
+                if (unit == null)
+                    continue;
+
+                Vector2Int logicalPos = new Vector2Int(oldMinX + x, oldMinY + y);
+
+                // A big unit (3x3 boss) whose anchor is still on the
+                // board but whose body now hangs over the edge is
+                // treated like any other unit that lost its tile.
+                bool keeps = IsInsideGrid(logicalPos) && IsFootprintInsideGrid(unit, logicalPos);
+
+                if (keeps && TryGetArray(logicalPos, out Vector2Int array))
+                {
+                    GameObject existing = occupiedCells[array.x, array.y];
+
+                    if (existing == null || existing == unit)
+                    {
+                        occupiedCells[array.x, array.y] = unit;
+                        SynchronizeUnitPosition(unit, logicalPos);
+                        continue;
+                    }
+                }
+
+                RemoveOrDisplaceUnit(
+                    unit, logicalPos, destroyInvalidUnits, pushInvalidUnits,
+                    displacedUnits, displacedFrom);
+            }
+        }
+
+        PushDisplacedUnits(displacedUnits, displacedFrom, destroyInvalidUnits);
+    }
+
+    // Used when the tide shrinks the board: units (anything with an
+    // AttackUnit) on a tile that is gone are pushed to the closest
+    // free tile instead of being destroyed. Other objects, such as
+    // obstacles, are still removed as before.
+    private void RemoveOrDisplaceUnit(
+        GameObject unit,
+        Vector2Int oldPosition,
+        bool destroyInvalidUnits,
+        bool pushInvalidUnits,
+        List<GameObject> displacedUnits,
+        List<Vector2Int> displacedFrom)
+    {
+        if (unit == null)
+            return;
+
+        if (pushInvalidUnits && unit.GetComponent<AttackUnit>() != null)
+        {
+            if (!displacedUnits.Contains(unit))
+            {
+                displacedUnits.Add(unit);
+                displacedFrom.Add(oldPosition);
+            }
+
+            return;
+        }
+
+        DiscardUnit(unit, destroyInvalidUnits);
+    }
+
+    private static void DiscardUnit(GameObject unit, bool destroy)
+    {
+        if (destroy)
+            Destroy(unit);
+        else
+            unit.SetActive(false);
+    }
+
+    private void PushDisplacedUnits(
+        List<GameObject> displacedUnits,
+        List<Vector2Int> displacedFrom,
+        bool destroyInvalidUnits)
+    {
+        if (displacedUnits.Count == 0)
+            return;
+
+        // Biggest units first, so they still find a spot that fits.
+        List<int> order = new List<int>();
+
+        for (int i = 0; i < displacedUnits.Count; i++)
+            order.Add(i);
+
+        order.Sort((a, b) =>
+            GetUnitFootprintSize(displacedUnits[b]).CompareTo(GetUnitFootprintSize(displacedUnits[a])));
+
+        foreach (int index in order)
+        {
+            GameObject unit = displacedUnits[index];
+
+            if (unit == null)
+                continue;
+
+            // Where the unit is drawn before it is pushed.
+            Vector3 fromWorldPosition = unit.transform.position;
+
+            if (TryPushToClosestFreeTile(unit, displacedFrom[index], out Vector2Int to))
+            {
+                AttackUnit attackUnit = unit.GetComponent<AttackUnit>();
+
+                if (attackUnit != null)
+                    attackUnit.SetLogicalGridPosition(to);
+
+                TidePushEffect.Play(unit, fromWorldPosition, tidePushEffect);
+                continue;
+            }
+
+            DiscardUnit(unit, destroyInvalidUnits);
+        }
+    }
+
+    private bool TryPushToClosestFreeTile(GameObject unit, Vector2Int origin, out Vector2Int result)
+    {
+        result = origin;
+
+        List<Vector2Int> candidates = new List<Vector2Int>();
+        CollectCells(candidates);
+
+        // Closest first: straight-line distance, then steps.
+        candidates.Sort((a, b) =>
+        {
+            int distance = (a - origin).sqrMagnitude.CompareTo((b - origin).sqrMagnitude);
+
+            return distance != 0
+                ? distance
+                : GetDistance(a, origin).CompareTo(GetDistance(b, origin));
+        });
+
+        foreach (Vector2Int candidate in candidates)
+        {
+            // PlaceUnit checks the footprint, other units and
+            // obstacles, and only places the unit when it fits.
+            if (PlaceUnit(unit, candidate, false))
+            {
+                result = candidate;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void ClearFloorTiles()
+    {
+        if (floorTiles == null)
+            return;
+
+        foreach (GameObject tile in floorTiles)
+        {
+            if (tile != null)
+                Destroy(tile);
+        }
+
+        floorTiles = null;
+    }
+
+    private void ClearGridHighlights()
+    {
+        if (highlightManager == null && gridTransform != null)
+            highlightManager = gridTransform.GetComponent<GridHighlightManager>();
+
+        if (highlightManager != null)
+            highlightManager.ClearAllHighlights();
+
+        GridHighlightBrain highlightBrain = GetHighlightBrain();
+
+        if (highlightBrain != null)
+            highlightBrain.ClearAllHighlights();
+    }
+
+    private void NotifyGridChanged()
+    {
+        OnGridChanged?.Invoke();
+
+        GridHighlightBrain highlightBrain = GetHighlightBrain();
+
+        if (highlightBrain != null)
+            highlightBrain.ResetForNewEncounter();
+    }
+
+    private GridHighlightBrain GetHighlightBrain()
+    {
+        if (cachedHighlightBrain == null)
+            cachedHighlightBrain = FindFirstObjectByType<GridHighlightBrain>();
+
+        return cachedHighlightBrain;
+    }
+
+    private void CenterGrid()
+    {
+        if (!centerGridAtWorldOrigin || grid == null)
+            return;
+
+        gridTransform.localPosition = originalGridLocalPosition;
+
+        Vector3 centerWorld = grid.GetCellCenterWorld(new Vector3Int(width / 2, height / 2, 0));
+
+        gridTransform.localPosition =
+            originalGridLocalPosition - gridTransform.InverseTransformVector(centerWorld);
+    }
+
+    private void CreateFloor()
+    {
+        if (floorTilePrefab == null || floorTiles == null)
+            return;
+
+        for (int x = GetMinX(); x <= GetMaxX(); x++)
+        {
+            for (int y = GetMinY(); y <= GetMaxY(); y++)
+            {
+                Vector2Int logicalPos = new Vector2Int(x, y);
+
+                if (!TryGetArray(logicalPos, out Vector2Int array))
+                    continue;
+
+                GameObject tile = Instantiate(
+                    floorTilePrefab,
+                    GridToWorldPosition(logicalPos),
+                    Quaternion.identity,
+                    floorParent);
+
+                tile.name = $"Floor_{x}_{y}";
+                floorTiles[array.x, array.y] = tile;
+            }
+        }
+    }
+
+    // Every tile of the board's shape.
+    private void CollectCells(List<Vector2Int> cells)
+    {
+        for (int x = GetMinX(); x <= GetMaxX(); x++)
+        {
+            for (int y = GetMinY(); y <= GetMaxY(); y++)
+            {
+                Vector2Int cell = new Vector2Int(x, y);
+
+                if (IsInsideGrid(cell))
+                    cells.Add(cell);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Obstacles
+
+    public void RegisterHealthManager(HealthManager healthManager)
+    {
+        if (healthManager != null)
+            healthManagedObjects.Add(healthManager);
+    }
+
+    public void UnregisterHealthManager(HealthManager healthManager)
+    {
+        if (healthManager != null)
+            healthManagedObjects.Remove(healthManager);
+    }
+
+    private void RegisterExistingHealthManagers()
+    {
+        HealthManager[] managers = FindObjectsByType<HealthManager>(
+            FindObjectsInactive.Exclude,
+            FindObjectsSortMode.None);
+
+        foreach (HealthManager manager in managers)
+            RegisterHealthManager(manager);
+    }
+
+    public bool HasHealthManagerObstacle(Vector2Int position, GameObject ignoreObject = null)
     {
         if (!IsInsideGrid(position))
             return false;
 
-        if (walkableObstacleCells.Contains(position))
-            return false;
+        bool foundDestroyed = false;
+        bool blocked = false;
 
-        if (IsCellOccupied(position))
-            return false;
+        foreach (HealthManager healthManager in healthManagedObjects)
+        {
+            if (healthManager == null)
+            {
+                foundDestroyed = true;
+                continue;
+            }
 
-        if (HasHealthManagerObstacle(position, ignoreObject))
+            if (!healthManager.isActiveAndEnabled || healthManager.IsDead())
+                continue;
+
+            GameObject obstacle = healthManager.gameObject;
+
+            if (!obstacle.activeInHierarchy || obstacle == ignoreObject)
+                continue;
+
+            // Cheap position test first: this runs for every tile
+            // checked, against every object with health.
+            Vector2Int obstacleAnchor = WorldToGridPosition(obstacle.transform.position);
+
+            if (!IsCellInUnitFootprint(obstacle, obstacleAnchor, position))
+                continue;
+
+            UnitTilePin obstaclePin = obstacle.GetComponent<UnitTilePin>();
+
+            if (obstaclePin != null && obstaclePin.IsWalkable)
+                continue;
+
+            if (GetUnitAt(position) == obstacle)
+                continue;
+
+            blocked = true;
+            break;
+        }
+
+        // Objects destroyed without unregistering stayed in the set.
+        if (foundDestroyed)
+            healthManagedObjects.RemoveWhere(h => h == null);
+
+        return blocked;
+    }
+
+    public bool RegisterWalkableObstacle(Vector2Int position, GameObject ignoreObject = null)
+    {
+        if (!IsInsideGrid(position) ||
+            walkableObstacleCells.Contains(position) ||
+            IsCellOccupied(position) ||
+            HasHealthManagerObstacle(position, ignoreObject))
+        {
             return false;
+        }
 
         walkableObstacleCells.Add(position);
-
         return true;
     }
 
@@ -418,450 +597,63 @@ public class GridManager : MonoBehaviour
         return walkableObstacleCells.Contains(position);
     }
 
-    private void RemoveInvalidWalkableObstacleCells()
-    {
-        if (walkableObstacleCells.Count == 0)
-            return;
-
-        List<Vector2Int> invalidCells =
-            new List<Vector2Int>();
-
-        foreach (Vector2Int position in walkableObstacleCells)
-        {
-            if (!IsInsideGrid(position))
-                invalidCells.Add(position);
-        }
-
-        for (int i = 0; i < invalidCells.Count; i++)
-        {
-            walkableObstacleCells.Remove(invalidCells[i]);
-        }
-    }
-
-    private void RestorePreviousOccupants(
-        GameObject[,] previousOccupants,
-        bool destroyInvalidUnits,
-        bool pushInvalidUnits = false)
-    {
-        if (previousOccupants == null)
-            return;
-
-        // Units that lost their tile. With pushInvalidUnits they are
-        // moved to the closest free tile after everyone else is back.
-        List<GameObject> displacedUnits = new List<GameObject>();
-        List<Vector2Int> displacedFrom = new List<Vector2Int>();
-
-        int oldWidth = previousOccupants.GetLength(0);
-        int oldHeight = previousOccupants.GetLength(1);
-
-        int oldMinX = -(oldWidth / 2);
-        int oldMinY = -(oldHeight / 2);
-
-        for (int x = 0; x < oldWidth; x++)
-        {
-            for (int y = 0; y < oldHeight; y++)
-            {
-                GameObject unit = previousOccupants[x, y];
-
-                if (unit == null)
-                    continue;
-
-                GetUnitFootprintSize(unit);
-
-                Vector2Int logicalPos = new Vector2Int(
-                    oldMinX + x,
-                    oldMinY + y
-                );
-
-                if (IsInsideGrid(logicalPos))
-                {
-                    Vector2Int newArrayPos =
-                        LogicalToArrayPosition(logicalPos);
-
-                    if (IsArrayPositionValid(
-                        newArrayPos,
-                        occupiedCells))
-                    {
-                        GameObject existing =
-                            occupiedCells[newArrayPos.x, newArrayPos.y];
-
-                        if (existing == null || existing == unit)
-                        {
-                            occupiedCells[newArrayPos.x, newArrayPos.y] = unit;
-
-                            SynchronizeUnitPosition(
-                                unit,
-                                logicalPos
-                            );
-                        }
-                        else
-                        {
-                            RemoveOrDisplaceUnit(
-                                unit,
-                                logicalPos,
-                                destroyInvalidUnits,
-                                pushInvalidUnits,
-                                displacedUnits,
-                                displacedFrom
-                            );
-                        }
-                    }
-                }
-                else
-                {
-                    RemoveOrDisplaceUnit(
-                        unit,
-                        logicalPos,
-                        destroyInvalidUnits,
-                        pushInvalidUnits,
-                        displacedUnits,
-                        displacedFrom
-                    );
-                }
-            }
-        }
-
-        PushDisplacedUnits(
-            displacedUnits,
-            displacedFrom,
-            destroyInvalidUnits
-        );
-    }
-
-    // Used when the tide shrinks the board: units (anything with an
-    // AttackUnit) on a tile that is gone are pushed to the closest
-    // free tile instead of being destroyed. Other objects, such as
-    // obstacles, are still removed as before.
-
-    private void RemoveOrDisplaceUnit(
-        GameObject unit,
-        Vector2Int oldPosition,
-        bool destroyInvalidUnits,
-        bool pushInvalidUnits,
-        List<GameObject> displacedUnits,
-        List<Vector2Int> displacedFrom)
-    {
-        if (unit == null)
-            return;
-
-        if (pushInvalidUnits &&
-            unit.GetComponent<AttackUnit>() != null)
-        {
-            if (!displacedUnits.Contains(unit))
-            {
-                displacedUnits.Add(unit);
-                displacedFrom.Add(oldPosition);
-            }
-
-            return;
-        }
-
-        if (destroyInvalidUnits)
-            Destroy(unit);
-        else
-            unit.SetActive(false);
-    }
-
-    private void PushDisplacedUnits(
-        List<GameObject> displacedUnits,
-        List<Vector2Int> displacedFrom,
-        bool destroyInvalidUnits)
-    {
-        if (displacedUnits == null || displacedUnits.Count == 0)
-            return;
-
-        // Biggest units first, so they still find a spot that fits.
-        List<int> order = new List<int>();
-
-        for (int i = 0; i < displacedUnits.Count; i++)
-            order.Add(i);
-
-        order.Sort((a, b) =>
-            GetUnitFootprintSize(displacedUnits[b])
-                .CompareTo(GetUnitFootprintSize(displacedUnits[a])));
-
-        for (int i = 0; i < order.Count; i++)
-        {
-            GameObject unit = displacedUnits[order[i]];
-            Vector2Int origin = displacedFrom[order[i]];
-
-            if (unit == null)
-                continue;
-
-            // Where the unit is drawn before it is pushed.
-            Vector3 fromWorldPosition = unit.transform.position;
-
-            if (TryPushToClosestFreeTile(unit, origin, out Vector2Int to))
-            {
-                AttackUnit attackUnit = unit.GetComponent<AttackUnit>();
-
-                if (attackUnit != null)
-                    attackUnit.SetLogicalGridPosition(to);
-
-                TidePushEffect.Play(
-                    unit,
-                    fromWorldPosition,
-                    tidePushEffect);
-
-                continue;
-            }
-
-            if (destroyInvalidUnits)
-                Destroy(unit);
-            else
-                unit.SetActive(false);
-        }
-    }
-
-    private bool TryPushToClosestFreeTile(
-        GameObject unit,
-        Vector2Int origin,
-        out Vector2Int result)
-    {
-        result = origin;
-
-        int minX = GetMinX();
-        int maxX = GetMaxX();
-        int minY = GetMinY();
-        int maxY = GetMaxY();
-
-        List<Vector2Int> candidates = new List<Vector2Int>();
-
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                Vector2Int cell = new Vector2Int(x, y);
-
-                if (IsInsideGrid(cell))
-                    candidates.Add(cell);
-            }
-        }
-
-        // Closest first: straight-line distance, then steps.
-        candidates.Sort((a, b) =>
-        {
-            int distanceA = (a - origin).sqrMagnitude;
-            int distanceB = (b - origin).sqrMagnitude;
-
-            if (distanceA != distanceB)
-                return distanceA.CompareTo(distanceB);
-
-            int stepsA = Mathf.Abs(a.x - origin.x) + Mathf.Abs(a.y - origin.y);
-            int stepsB = Mathf.Abs(b.x - origin.x) + Mathf.Abs(b.y - origin.y);
-
-            return stepsA.CompareTo(stepsB);
-        });
-
-        for (int i = 0; i < candidates.Count; i++)
-        {
-            // PlaceUnit checks the footprint, other units and
-            // obstacles, and only places the unit when it fits.
-            if (PlaceUnit(unit, candidates[i], false))
-            {
-                result = candidates[i];
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool IsArrayPositionValid(
-        Vector2Int position,
-        GameObject[,] array)
-    {
-        return array != null &&
-               position.x >= 0 &&
-               position.x < array.GetLength(0) &&
-               position.y >= 0 &&
-               position.y < array.GetLength(1);
-    }
-
-    private void ClearFloorTiles()
-    {
-        if (floorTiles == null)
-            return;
-
-        int lenX = floorTiles.GetLength(0);
-        int lenY = floorTiles.GetLength(1);
-
-        for (int x = 0; x < lenX; x++)
-        {
-            for (int y = 0; y < lenY; y++)
-            {
-                if (floorTiles[x, y] != null)
-                {
-                    Destroy(floorTiles[x, y]);
-                    floorTiles[x, y] = null;
-                }
-            }
-        }
-    }
-
-    private void ClearGridHighlights()
-    {
-        if (highlightManager == null && gridTransform != null)
-        {
-            highlightManager =
-                gridTransform.GetComponent<GridHighlightManager>();
-        }
-
-        if (highlightManager != null)
-            highlightManager.ClearAllHighlights();
-
-        GridHighlightBrain highlightBrain =
-            FindFirstObjectByType<GridHighlightBrain>();
-
-        if (highlightBrain != null)
-            highlightBrain.ClearAllHighlights();
-    }
-
-    private void NotifyGridChanged()
-    {
-        OnGridChanged?.Invoke();
-
-        GridHighlightBrain highlightBrain =
-            FindFirstObjectByType<GridHighlightBrain>();
-
-        if (highlightBrain != null)
-            highlightBrain.ResetForNewEncounter();
-    }
-
-    private void CenterGrid()
-    {
-        if (!centerGridAtWorldOrigin || grid == null)
-            return;
-
-        if (!originalGridPositionCached)
-        {
-            originalGridLocalPosition = gridTransform.localPosition;
-            originalGridPositionCached = true;
-        }
-
-        gridTransform.localPosition = originalGridLocalPosition;
-
-        Vector3 centerWorld = grid.GetCellCenterWorld(
-            new Vector3Int(width / 2, height / 2, 0)
-        );
-
-        Vector3 localOffset =
-            gridTransform.InverseTransformVector(centerWorld);
-
-        gridTransform.localPosition =
-            originalGridLocalPosition - localOffset;
-    }
-
-    public int GetMinX()
-    {
-        return -(width / 2);
-    }
-
-    public int GetMaxX()
-    {
-        return GetMinX() + width - 1;
-    }
-
-    public int GetMinY()
-    {
-        return -(height / 2);
-    }
-
-    public int GetMaxY()
-    {
-        return GetMinY() + height - 1;
-    }
+    // ---------------------------------------------------------------
+    // Coordinates
+
+    public int GetMinX() => -(width / 2);
+    public int GetMaxX() => GetMinX() + width - 1;
+    public int GetMinY() => -(height / 2);
+    public int GetMaxY() => GetMinY() + height - 1;
 
     private Vector2Int LogicalToArrayPosition(Vector2Int logicalPos)
     {
-        return new Vector2Int(
-            logicalPos.x - GetMinX(),
-            logicalPos.y - GetMinY()
-        );
+        return new Vector2Int(logicalPos.x - GetMinX(), logicalPos.y - GetMinY());
     }
 
     private Vector2Int ArrayToLogicalPosition(Vector2Int arrayPos)
     {
-        return new Vector2Int(
-            arrayPos.x + GetMinX(),
-            arrayPos.y + GetMinY()
-        );
+        return new Vector2Int(arrayPos.x + GetMinX(), arrayPos.y + GetMinY());
+    }
+
+    // The array index of a tile on the board's shape.
+    private bool TryGetArray(Vector2Int logicalPos, out Vector2Int array)
+    {
+        array = LogicalToArrayPosition(logicalPos);
+
+        return occupiedCells != null &&
+               IsInsideGrid(logicalPos) &&
+               array.x >= 0 && array.x < occupiedCells.GetLength(0) &&
+               array.y >= 0 && array.y < occupiedCells.GetLength(1);
     }
 
     private Vector3Int LogicalToUnityCell(Vector2Int logicalPos)
     {
-        return new Vector3Int(
-            logicalPos.x + width / 2,
-            logicalPos.y + height / 2,
-            0
-        );
+        return new Vector3Int(logicalPos.x + width / 2, logicalPos.y + height / 2, 0);
     }
 
     private Vector2Int UnityCellToLogical(Vector3Int unityCell)
     {
-        return new Vector2Int(
-            unityCell.x - width / 2,
-            unityCell.y - height / 2
-        );
+        return new Vector2Int(unityCell.x - width / 2, unityCell.y - height / 2);
     }
 
-    private bool IsGridControlledByBoard()
+    // The board view can rotate the world around the grid; when the
+    // grid isn't a child of the rotated board, undo / apply that turn.
+    private Vector3 RotateForBoard(Vector3 position, bool toGridSpace)
     {
-        if (BoardViewController.Instance == null)
-            return false;
+        BoardViewController board = BoardViewController.Instance;
 
-        Transform board =
-            BoardViewController.Instance.GetBoardTransform();
+        if (board == null)
+            return position;
 
-        return board != null &&
-               gridTransform != null &&
-               gridTransform.IsChildOf(board);
-    }
+        Transform boardTransform = board.GetBoardTransform();
 
-    private Vector3 ConvertWorldToGridSpace(Vector3 worldPosition)
-    {
-        if (BoardViewController.Instance == null ||
-            IsGridControlledByBoard())
-        {
-            return worldPosition;
-        }
+        if (boardTransform != null && gridTransform != null && gridTransform.IsChildOf(boardTransform))
+            return position;
 
-        Vector3 center =
-            BoardViewController.Instance.GetRotationCenter();
+        Vector3 center = board.GetRotationCenter();
+        float angle = toGridSpace ? -board.GetCurrentRotation() : board.GetCurrentRotation();
 
-        int rotation =
-            BoardViewController.Instance.GetCurrentRotation();
-
-        Quaternion inverseRotation = Quaternion.AngleAxis(
-            -rotation,
-            Vector3.forward
-        );
-
-        return center +
-               inverseRotation * (worldPosition - center);
-    }
-
-    private Vector3 ConvertGridToWorldSpace(Vector3 gridWorldPosition)
-    {
-        if (BoardViewController.Instance == null ||
-            IsGridControlledByBoard())
-        {
-            return gridWorldPosition;
-        }
-
-        Vector3 center =
-            BoardViewController.Instance.GetRotationCenter();
-
-        int rotation =
-            BoardViewController.Instance.GetCurrentRotation();
-
-        Quaternion rotationQuaternion = Quaternion.AngleAxis(
-            rotation,
-            Vector3.forward
-        );
-
-        return center +
-               rotationQuaternion * (gridWorldPosition - center);
+        return center + Quaternion.AngleAxis(angle, Vector3.forward) * (position - center);
     }
 
     public Vector2Int WorldToGridPosition(Vector3 worldPosition)
@@ -869,13 +661,7 @@ public class GridManager : MonoBehaviour
         if (grid == null)
             return Vector2Int.zero;
 
-        Vector3 gridSpace =
-            ConvertWorldToGridSpace(worldPosition);
-
-        Vector3Int unityCell =
-            grid.WorldToCell(gridSpace);
-
-        return UnityCellToLogical(unityCell);
+        return UnityCellToLogical(grid.WorldToCell(RotateForBoard(worldPosition, true)));
     }
 
     public Vector3 GridToWorldPosition(Vector2Int gridPosition)
@@ -883,160 +669,99 @@ public class GridManager : MonoBehaviour
         if (grid == null)
             return Vector3.zero;
 
-        Vector3Int unityCell =
-            LogicalToUnityCell(gridPosition);
-
-        Vector3 unrotatedWorld =
-            grid.GetCellCenterWorld(unityCell);
-
-        return ConvertGridToWorldSpace(unrotatedWorld);
+        return RotateForBoard(grid.GetCellCenterWorld(LogicalToUnityCell(gridPosition)), false);
     }
 
     public bool IsInsideGrid(Vector2Int position)
     {
-        int minX = GetMinX();
-        int maxX = GetMaxX();
-        int minY = GetMinY();
-        int maxY = GetMaxY();
-
-        if (position.x < minX || position.x > maxX ||
-            position.y < minY || position.y > maxY)
-        {
-            return false;
-        }
-
-        return GridShapeEvaluator.IsCellInShape(
-            position,
-            gridShape,
-            width,
-            height,
-            minRadius,
-            maxRadius
-        );
+        // The shape test checks the bounds first.
+        return GridShapeEvaluator.IsCellInShape(position, gridShape, width, height, minRadius, maxRadius);
     }
 
-    private void CreateFloor()
+    public int GetDistance(Vector2Int a, Vector2Int b)
     {
-        if (floorTilePrefab == null || floorTiles == null)
-            return;
-
-        int minX = GetMinX();
-        int maxX = GetMaxX();
-        int minY = GetMinY();
-        int maxY = GetMaxY();
-
-        for (int x = minX; x <= maxX; x++)
-        {
-            for (int y = minY; y <= maxY; y++)
-            {
-                Vector2Int logicalPos =
-                    new Vector2Int(x, y);
-
-                if (!IsInsideGrid(logicalPos))
-                    continue;
-
-                Vector3 worldPos =
-                    GridToWorldPosition(logicalPos);
-
-                GameObject tile = Instantiate(
-                    floorTilePrefab,
-                    worldPos,
-                    Quaternion.identity,
-                    floorParent
-                );
-
-                tile.name = $"Floor_{x}_{y}";
-
-                Vector2Int arrayPos =
-                    LogicalToArrayPosition(logicalPos);
-
-                if (IsArrayPositionValid(arrayPos, floorTiles))
-                {
-                    floorTiles[arrayPos.x, arrayPos.y] = tile;
-                }
-                else
-                {
-                    Destroy(tile);
-                }
-            }
-        }
+        return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
     }
+
+    // ---------------------------------------------------------------
+    // Footprints (1x1 units, 3x3 bosses)
 
     public int GetUnitFootprintSize(GameObject unit)
     {
         if (unit == null)
             return 1;
 
-        if (footprintSizeCache.TryGetValue(
-            unit,
-            out int cachedSize))
+        // Same character as when it was measured: still right.
+        if (footprintSizeCache.TryGetValue(unit, out FootprintEntry cached) &&
+            (cached.unit == null || cached.unit.GetCharacterData() == cached.character))
         {
-            return cachedSize;
+            return cached.size;
         }
 
-        int size = 1;
+        AttackUnit attackUnit = unit.GetComponent<AttackUnit>();
+        CharacterSO data = attackUnit != null ? attackUnit.GetCharacterData() : null;
+        int size = data != null ? Mathf.Max(1, data.GetFootprintSize()) : 1;
 
-        AttackUnit attackUnit =
-            unit.GetComponent<AttackUnit>();
-
-        if (attackUnit != null)
-        {
-            CharacterSO data =
-                attackUnit.GetCharacterData();
-
-            if (data != null)
-                size = Mathf.Max(1, data.GetFootprintSize());
-        }
-
-        footprintSizeCache[unit] = size;
-
-        if (size > maxCachedFootprintSize)
-            maxCachedFootprintSize = size;
+        footprintSizeCache[unit] = new FootprintEntry { unit = attackUnit, character = data, size = size };
+        maxCachedFootprintSize = Mathf.Max(maxCachedFootprintSize, size);
 
         return size;
     }
 
-    private Vector2Int GetFootprintMinOffset(int size)
+    private static Vector2Int FootprintMin(int size, Vector2Int anchor)
     {
-        return new Vector2Int(
-            -(size / 2),
-            -(size / 2)
-        );
+        return anchor - new Vector2Int(size / 2, size / 2);
     }
 
-    public bool IsCellInUnitFootprint(
-        GameObject unit,
-        Vector2Int anchor,
-        Vector2Int cell)
+    public bool IsCellInUnitFootprint(GameObject unit, Vector2Int anchor, Vector2Int cell)
     {
         int size = GetUnitFootprintSize(unit);
+        Vector2Int min = FootprintMin(size, anchor);
 
-        Vector2Int minOffset =
-            GetFootprintMinOffset(size);
-
-        return cell.x >= anchor.x + minOffset.x &&
-               cell.x < anchor.x + minOffset.x + size &&
-               cell.y >= anchor.y + minOffset.y &&
-               cell.y < anchor.y + minOffset.y + size;
+        return cell.x >= min.x && cell.x < min.x + size &&
+               cell.y >= min.y && cell.y < min.y + size;
     }
 
-    public bool IsFootprintInsideGrid(
-        GameObject unit,
-        Vector2Int anchor)
+    // Every tile a unit covers when it stands on "anchor"
+    // (1 tile for normal units, 9 for a 3x3 boss).
+    public void GetFootprintCells(GameObject unit, Vector2Int anchor, List<Vector2Int> cells)
+    {
+        GetFootprintCells(GetUnitFootprintSize(unit), anchor, cells);
+    }
+
+    public void GetFootprintCells(int size, Vector2Int anchor, List<Vector2Int> cells)
+    {
+        cells.Clear();
+
+        size = Mathf.Max(1, size);
+        Vector2Int min = FootprintMin(size, anchor);
+
+        for (int x = 0; x < size; x++)
+        {
+            for (int y = 0; y < size; y++)
+                cells.Add(min + new Vector2Int(x, y));
+        }
+    }
+
+    // True when a unit of this size could stand on "anchor": every tile
+    // it would cover is on the board, empty and not an obstacle.
+    // Used before spawning (summons, hatchlings), when there is no unit
+    // object yet to ask.
+    public bool IsAreaFree(Vector2Int anchor, int size, GameObject ignoreObject = null)
+    {
+        return IsAreaClear(Mathf.Max(1, size), anchor, ignoreObject, true);
+    }
+
+    public bool IsFootprintInsideGrid(GameObject unit, Vector2Int anchor)
     {
         int size = GetUnitFootprintSize(unit);
-
-        Vector2Int minOffset =
-            GetFootprintMinOffset(size);
+        Vector2Int min = FootprintMin(size, anchor);
 
         for (int x = 0; x < size; x++)
         {
             for (int y = 0; y < size; y++)
             {
-                Vector2Int cell =
-                    anchor + minOffset + new Vector2Int(x, y);
-
-                if (!IsInsideGrid(cell))
+                if (!IsInsideGrid(min + new Vector2Int(x, y)))
                     return false;
             }
         }
@@ -1044,84 +769,71 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    private GameObject FindFootprintOccupant(
-        Vector2Int position,
-        GameObject ignoreUnit = null)
+    // Every tile of the area is on the board, has no other unit and no
+    // obstacle with health. Walkable obstacles (eggs, traps) only count
+    // when checkWalkableObstacles is set.
+    private bool IsAreaClear(int size, Vector2Int anchor, GameObject ignoreObject, bool checkWalkableObstacles)
     {
-        if (occupiedCells == null)
-            return null;
+        Vector2Int min = FootprintMin(size, anchor);
 
-        // While every unit is one tile big, nothing can reach into a
-        // cell from a neighbouring tile, so there is nothing to look for.
-        if (maxCachedFootprintSize <= 1)
-            return null;
-
-        int searchRadius =
-            Mathf.Max(1, maxCachedFootprintSize);
-
-        int minX = Mathf.Max(
-            GetMinX(),
-            position.x - searchRadius
-        );
-
-        int maxX = Mathf.Min(
-            GetMaxX(),
-            position.x + searchRadius
-        );
-
-        int minY = Mathf.Max(
-            GetMinY(),
-            position.y - searchRadius
-        );
-
-        int maxY = Mathf.Min(
-            GetMaxY(),
-            position.y + searchRadius
-        );
-
-        for (int x = minX; x <= maxX; x++)
+        for (int x = 0; x < size; x++)
         {
-            for (int y = minY; y <= maxY; y++)
+            for (int y = 0; y < size; y++)
             {
-                Vector2Int anchor =
-                    new Vector2Int(x, y);
+                Vector2Int cell = min + new Vector2Int(x, y);
 
-                Vector2Int array =
-                    LogicalToArrayPosition(anchor);
-
-                if (!IsArrayPositionValid(array, occupiedCells))
-                    continue;
-
-                GameObject candidate =
-                    occupiedCells[array.x, array.y];
-
-                if (candidate == null ||
-                    candidate == ignoreUnit ||
-                    anchor == position)
+                if (!IsInsideGrid(cell) ||
+                    (checkWalkableObstacles && IsWalkableObstacle(cell)) ||
+                    HasHealthManagerObstacle(cell, ignoreObject))
                 {
-                    continue;
+                    return false;
                 }
 
-                if (!candidate.activeInHierarchy)
+                GameObject occupant = GetUnitAt(cell);
+
+                if (occupant != null && occupant != ignoreObject)
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    // A big unit is stored only on its anchor tile; this finds the unit
+    // whose body covers "position" from a neighbouring anchor.
+    private GameObject FindFootprintOccupant(Vector2Int position, GameObject ignoreUnit = null)
+    {
+        // While every unit is one tile big, nothing can reach into a
+        // cell from a neighbouring tile, so there is nothing to look for.
+        if (occupiedCells == null || maxCachedFootprintSize <= 1)
+            return null;
+
+        int radius = maxCachedFootprintSize;
+
+        for (int x = Mathf.Max(GetMinX(), position.x - radius); x <= Mathf.Min(GetMaxX(), position.x + radius); x++)
+        {
+            for (int y = Mathf.Max(GetMinY(), position.y - radius); y <= Mathf.Min(GetMaxY(), position.y + radius); y++)
+            {
+                Vector2Int anchor = new Vector2Int(x, y);
+
+                if (anchor == position || !TryGetArray(anchor, out Vector2Int array))
                     continue;
 
-                HealthManager health =
-                    candidate.GetComponent<HealthManager>();
+                GameObject candidate = occupiedCells[array.x, array.y];
+
+                if (candidate == null || candidate == ignoreUnit || !candidate.activeInHierarchy)
+                    continue;
+
+                HealthManager health = candidate.GetComponent<HealthManager>();
 
                 if (health != null && health.IsDead())
                     continue;
 
-                if (!IsCellInUnitFootprint(
-                    candidate,
-                    anchor,
-                    position))
-                {
+                if (!IsCellInUnitFootprint(candidate, anchor, position))
                     continue;
-                }
 
                 if (!movingUnits.Contains(candidate) &&
-                    WorldToGridPosition(
-                        candidate.transform.position) != anchor)
+                    WorldToGridPosition(candidate.transform.position) != anchor)
                 {
                     continue;
                 }
@@ -1133,23 +845,18 @@ public class GridManager : MonoBehaviour
         return null;
     }
 
-    private bool IsOccupantValid(
-        GameObject occupant,
-        Vector2Int position)
+    // ---------------------------------------------------------------
+    // Units
+
+    // False (and the cell cleared) for inactive or dead occupants.
+    private bool IsOccupantValid(GameObject occupant, Vector2Int position)
     {
         if (occupant == null)
             return false;
 
-        if (!occupant.activeInHierarchy)
-        {
-            RemoveUnit(position);
-            return false;
-        }
+        HealthManager health = occupant.activeInHierarchy ? occupant.GetComponent<HealthManager>() : null;
 
-        HealthManager health =
-            occupant.GetComponent<HealthManager>();
-
-        if (health != null && health.IsDead())
+        if (!occupant.activeInHierarchy || (health != null && health.IsDead()))
         {
             RemoveUnit(position);
             return false;
@@ -1163,12 +870,9 @@ public class GridManager : MonoBehaviour
         if (unit == null || occupiedCells == null)
             return;
 
-        int lenX = occupiedCells.GetLength(0);
-        int lenY = occupiedCells.GetLength(1);
-
-        for (int x = 0; x < lenX; x++)
+        for (int x = 0; x < occupiedCells.GetLength(0); x++)
         {
-            for (int y = 0; y < lenY; y++)
+            for (int y = 0; y < occupiedCells.GetLength(1); y++)
             {
                 if (occupiedCells[x, y] == unit)
                     occupiedCells[x, y] = null;
@@ -1178,67 +882,35 @@ public class GridManager : MonoBehaviour
 
     public bool IsCellOccupied(Vector2Int position)
     {
-        if (occupiedCells == null ||
-            !IsInsideGrid(position))
-        {
+        if (!TryGetArray(position, out Vector2Int array))
             return false;
-        }
 
-        GameObject footprintOccupant =
-            FindFootprintOccupant(position);
-
-        if (footprintOccupant != null)
+        if (FindFootprintOccupant(position) != null)
             return true;
 
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return false;
-
-        GameObject occupant =
-            occupiedCells[array.x, array.y];
-
-        return IsOccupantValid(occupant, position);
+        return IsOccupantValid(occupiedCells[array.x, array.y], position);
     }
 
     public GameObject GetUnitAt(Vector2Int position)
     {
-        if (occupiedCells == null ||
-            !IsInsideGrid(position))
-        {
+        if (!TryGetArray(position, out Vector2Int array))
             return null;
-        }
 
-        GameObject footprintOccupant =
-            FindFootprintOccupant(position);
+        GameObject footprintOccupant = FindFootprintOccupant(position);
 
         if (footprintOccupant != null)
             return footprintOccupant;
 
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return null;
-
-        GameObject unit =
-            occupiedCells[array.x, array.y];
+        GameObject unit = occupiedCells[array.x, array.y];
 
         if (!IsOccupantValid(unit, position))
             return null;
 
-        if (movingUnits.Contains(unit))
+        if (movingUnits.Contains(unit) || WorldToGridPosition(unit.transform.position) == position)
             return unit;
 
-        Vector2Int actualPosition =
-            WorldToGridPosition(unit.transform.position);
-
-        if (actualPosition == position)
-            return unit;
-
+        // Stale entry: the unit is somewhere else now.
         occupiedCells[array.x, array.y] = null;
-
         return null;
     }
 
@@ -1247,22 +919,15 @@ public class GridManager : MonoBehaviour
         if (unit == null)
             return Vector2Int.zero;
 
-        if (movingUnits.Contains(unit) &&
-            occupiedCells != null)
+        // A walking unit already owns its destination tile.
+        if (movingUnits.Contains(unit) && occupiedCells != null)
         {
-            int lenX = occupiedCells.GetLength(0);
-            int lenY = occupiedCells.GetLength(1);
-
-            for (int x = 0; x < lenX; x++)
+            for (int x = 0; x < occupiedCells.GetLength(0); x++)
             {
-                for (int y = 0; y < lenY; y++)
+                for (int y = 0; y < occupiedCells.GetLength(1); y++)
                 {
                     if (occupiedCells[x, y] == unit)
-                    {
-                        return ArrayToLogicalPosition(
-                            new Vector2Int(x, y)
-                        );
-                    }
+                        return ArrayToLogicalPosition(new Vector2Int(x, y));
                 }
             }
         }
@@ -1270,163 +935,66 @@ public class GridManager : MonoBehaviour
         return WorldToGridPosition(unit.transform.position);
     }
 
-    public bool CanMoveToCell(
-        GameObject unit,
-        Vector2Int position)
+    public bool CanMoveToCell(GameObject unit, Vector2Int position)
     {
-        if (unit == null ||
-            !IsFootprintInsideGrid(unit, position))
-        {
-            return false;
-        }
-
-        int size = GetUnitFootprintSize(unit);
-
-        Vector2Int minOffset =
-            GetFootprintMinOffset(size);
-
-        for (int x = 0; x < size; x++)
-        {
-            for (int y = 0; y < size; y++)
-            {
-                Vector2Int cell =
-                    position + minOffset + new Vector2Int(x, y);
-
-                if (HasHealthManagerObstacle(cell, unit))
-                    return false;
-
-                GameObject occupant =
-                    GetUnitAt(cell);
-
-                if (occupant != null && occupant != unit)
-                    return false;
-            }
-        }
-
-        return true;
+        return unit != null &&
+               IsFootprintInsideGrid(unit, position) &&
+               IsAreaClear(GetUnitFootprintSize(unit), position, unit, false);
     }
 
-    public bool PlaceUnit(
-        GameObject unit,
-        Vector2Int position,
-        bool playSound = true)
+    public bool PlaceUnit(GameObject unit, Vector2Int position, bool playSound = true)
     {
         if (unit == null ||
             occupiedCells == null ||
-            !IsFootprintInsideGrid(unit, position))
+            !IsFootprintInsideGrid(unit, position) ||
+            !IsAreaClear(GetUnitFootprintSize(unit), position, unit, true) ||
+            !TryGetArray(position, out Vector2Int array))
         {
             return false;
         }
-
-        int footprintSize =
-            GetUnitFootprintSize(unit);
-
-        Vector2Int footprintOffset =
-            GetFootprintMinOffset(footprintSize);
-
-        for (int fx = 0; fx < footprintSize; fx++)
-        {
-            for (int fy = 0; fy < footprintSize; fy++)
-            {
-                Vector2Int cell =
-                    position +
-                    footprintOffset +
-                    new Vector2Int(fx, fy);
-
-                if (IsWalkableObstacle(cell))
-                    return false;
-
-                if (HasHealthManagerObstacle(cell, unit))
-                    return false;
-
-                GameObject occupant =
-                    GetUnitAt(cell);
-
-                if (occupant != null && occupant != unit)
-                    return false;
-            }
-        }
-
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return false;
 
         RemoveUnitReferences(unit);
 
-        GameObject existing =
-            occupiedCells[array.x, array.y];
+        GameObject existing = occupiedCells[array.x, array.y];
 
-        if (existing != null)
-        {
-            if (existing == unit)
-            {
-                SynchronizeUnitPosition(unit, position);
-                return true;
-            }
-
-            if (IsOccupantValid(existing, position))
-                return false;
-        }
+        if (existing != null && existing != unit && IsOccupantValid(existing, position))
+            return false;
 
         occupiedCells[array.x, array.y] = unit;
-
         SynchronizeUnitPosition(unit, position);
 
         return true;
     }
 
-    private void SynchronizeUnitPosition(
-        GameObject unit,
-        Vector2Int position)
+    private void SynchronizeUnitPosition(GameObject unit, Vector2Int position)
     {
         if (unit == null)
             return;
 
-        UnitTilePin pin =
-            unit.GetComponent<UnitTilePin>();
+        UnitTilePin pin = unit.GetComponent<UnitTilePin>();
 
         if (pin != null)
             pin.SetTile(position);
         else
-            unit.transform.position =
-                GridToWorldPosition(position);
+            unit.transform.position = GridToWorldPosition(position);
     }
 
-    private bool EnsureUnitRegistered(
-        GameObject unit,
-        Vector2Int position)
+    private bool EnsureUnitRegistered(GameObject unit, Vector2Int position)
     {
-        if (unit == null ||
-            occupiedCells == null ||
-            !IsInsideGrid(position))
-        {
+        if (unit == null || !TryGetArray(position, out Vector2Int array))
             return false;
-        }
 
         GetUnitFootprintSize(unit);
 
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return false;
-
-        GameObject occupant =
-            occupiedCells[array.x, array.y];
+        GameObject occupant = occupiedCells[array.x, array.y];
 
         if (occupant == unit)
             return true;
 
-        if (occupant != null &&
-            IsOccupantValid(occupant, position))
-        {
+        if (occupant != null && IsOccupantValid(occupant, position))
             return false;
-        }
 
         RemoveUnitReferences(unit);
-
         occupiedCells[array.x, array.y] = unit;
 
         return true;
@@ -1434,19 +1002,8 @@ public class GridManager : MonoBehaviour
 
     public void RemoveUnit(Vector2Int position)
     {
-        if (occupiedCells == null ||
-            !IsInsideGrid(position))
-        {
-            return;
-        }
-
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
-            return;
-
-        occupiedCells[array.x, array.y] = null;
+        if (TryGetArray(position, out Vector2Int array))
+            occupiedCells[array.x, array.y] = null;
     }
 
     public void RemoveUnit(GameObject unit)
@@ -1455,9 +1012,7 @@ public class GridManager : MonoBehaviour
             return;
 
         movingUnits.Remove(unit);
-
         footprintSizeCache.Remove(unit);
-
         RemoveUnitReferences(unit);
     }
 
@@ -1466,88 +1021,43 @@ public class GridManager : MonoBehaviour
         if (occupiedCells == null)
             return;
 
-        int lenX = occupiedCells.GetLength(0);
-        int lenY = occupiedCells.GetLength(1);
-
-        for (int x = 0; x < lenX; x++)
+        for (int x = 0; x < occupiedCells.GetLength(0); x++)
         {
-            for (int y = 0; y < lenY; y++)
+            for (int y = 0; y < occupiedCells.GetLength(1); y++)
             {
-                GameObject unit =
-                    occupiedCells[x, y];
-
-                if (unit == null)
-                    continue;
-
-                Vector2Int logical =
-                    ArrayToLogicalPosition(
-                        new Vector2Int(x, y)
-                    );
-
-                IsOccupantValid(unit, logical);
+                if (occupiedCells[x, y] != null)
+                    IsOccupantValid(occupiedCells[x, y], ArrayToLogicalPosition(new Vector2Int(x, y)));
             }
         }
     }
 
-    public bool StartMoveUnit(
-        GameObject unit,
-        Vector2Int oldPosition,
-        Vector2Int newPosition)
+    // ---------------------------------------------------------------
+    // Movement: the destination is claimed when the walk starts.
+
+    public bool StartMoveUnit(GameObject unit, Vector2Int oldPosition, Vector2Int newPosition)
     {
         if (unit == null ||
-            occupiedCells == null ||
-            !IsInsideGrid(oldPosition) ||
-            !IsInsideGrid(newPosition) ||
-            oldPosition == newPosition)
+            oldPosition == newPosition ||
+            !TryGetArray(oldPosition, out Vector2Int oldArray) ||
+            !TryGetArray(newPosition, out Vector2Int newArray) ||
+            !CanMoveToCell(unit, newPosition))
         {
             return false;
         }
 
-        if (!CanMoveToCell(unit, newPosition))
-            return false;
-
-        GetUnitFootprintSize(unit);
-
-        Vector2Int oldArray =
-            LogicalToArrayPosition(oldPosition);
-
-        Vector2Int newArray =
-            LogicalToArrayPosition(newPosition);
-
-        if (!IsArrayPositionValid(oldArray, occupiedCells) ||
-            !IsArrayPositionValid(newArray, occupiedCells))
+        if (occupiedCells[oldArray.x, oldArray.y] != unit &&
+            !EnsureUnitRegistered(unit, oldPosition))
         {
             return false;
         }
 
-        GameObject oldOccupant =
-            occupiedCells[oldArray.x, oldArray.y];
+        GameObject destinationOccupant = occupiedCells[newArray.x, newArray.y];
 
-        if (oldOccupant != unit)
+        if (destinationOccupant != null &&
+            destinationOccupant != unit &&
+            IsOccupantValid(destinationOccupant, newPosition))
         {
-            bool registered =
-                EnsureUnitRegistered(unit, oldPosition);
-
-            if (!registered)
-                return false;
-        }
-
-        GameObject destinationOccupant =
-            occupiedCells[newArray.x, newArray.y];
-
-        if (destinationOccupant != null)
-        {
-            if (destinationOccupant != unit &&
-                IsOccupantValid(destinationOccupant, newPosition))
-            {
-                return false;
-            }
-
-            if (destinationOccupant != null &&
-                destinationOccupant != unit)
-            {
-                occupiedCells[newArray.x, newArray.y] = null;
-            }
+            return false;
         }
 
         occupiedCells[oldArray.x, oldArray.y] = null;
@@ -1558,43 +1068,20 @@ public class GridManager : MonoBehaviour
         return true;
     }
 
-    public void FinishMoveUnit(
-        GameObject unit,
-        Vector2Int position)
+    public void FinishMoveUnit(GameObject unit, Vector2Int position)
     {
-        if (unit == null ||
-            occupiedCells == null ||
-            !IsInsideGrid(position))
-        {
-            if (unit != null)
-                movingUnits.Remove(unit);
-
+        if (unit == null)
             return;
-        }
 
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, occupiedCells))
+        if (TryGetArray(position, out Vector2Int array) && occupiedCells[array.x, array.y] == unit)
         {
-            movingUnits.Remove(unit);
-            return;
+            UnitTilePin pin = unit.GetComponent<UnitTilePin>();
+
+            if (pin != null)
+                pin.UpdateTileAfterMovement(position);
+            else
+                unit.transform.position = GridToWorldPosition(position);
         }
-
-        if (occupiedCells[array.x, array.y] != unit)
-        {
-            movingUnits.Remove(unit);
-            return;
-        }
-
-        UnitTilePin pin =
-            unit.GetComponent<UnitTilePin>();
-
-        if (pin != null)
-            pin.UpdateTileAfterMovement(position);
-        else
-            unit.transform.position =
-                GridToWorldPosition(position);
 
         movingUnits.Remove(unit);
     }
@@ -1604,178 +1091,77 @@ public class GridManager : MonoBehaviour
         return unit != null && movingUnits.Contains(unit);
     }
 
-    public bool MoveUnit(
-        GameObject unit,
-        Vector2Int oldPosition,
-        Vector2Int newPosition)
+    public bool MoveUnit(GameObject unit, Vector2Int oldPosition, Vector2Int newPosition)
     {
-        if (!StartMoveUnit(
-            unit,
-            oldPosition,
-            newPosition))
-        {
+        if (!StartMoveUnit(unit, oldPosition, newPosition))
             return false;
-        }
 
         FinishMoveUnit(unit, newPosition);
-
         return true;
     }
 
-    public bool TryGetRandomFreeCell(
-        out Vector2Int position)
+    // ---------------------------------------------------------------
+    // Free cells
+
+    public bool TryGetRandomFreeCell(out Vector2Int position)
     {
-        return TryGetCentreWeightedFreeCell(
-            out position,
-            0f
-        );
+        return TryGetCentreWeightedFreeCell(out position, 0f);
     }
 
-    public bool TryGetCentreWeightedFreeCell(
-        out Vector2Int position,
-        float centreWeight)
+    // centreWeight -2..2: positive prefers the centre, negative the
+    // edges. At 2, preferred tiles are up to 3x as likely.
+    public bool TryGetCentreWeightedFreeCell(out Vector2Int position, float centreWeight)
     {
         position = Vector2Int.zero;
 
         if (occupiedCells == null)
             return false;
 
-        int minX = GetMinX();
-        int maxX = GetMaxX();
+        List<Vector2Int> boardCells = new List<Vector2Int>();
+        CollectCells(boardCells);
 
-        int minY = GetMinY();
-        int maxY = GetMaxY();
+        List<Vector2Int> freeCells = new List<Vector2Int>();
 
-        List<Vector2Int> freeCells =
-            new List<Vector2Int>();
-
-        for (int x = minX; x <= maxX; x++)
+        foreach (Vector2Int cell in boardCells)
         {
-            for (int y = minY; y <= maxY; y++)
-            {
-                Vector2Int cell =
-                    new Vector2Int(x, y);
-
-                if (!IsInsideGrid(cell))
-                    continue;
-
-                if (IsWalkableObstacle(cell))
-                    continue;
-
-                if (IsCellOccupied(cell))
-                    continue;
-
-                if (HasHealthManagerObstacle(cell))
-                    continue;
-
+            if (!IsWalkableObstacle(cell) && !IsCellOccupied(cell) && !HasHealthManagerObstacle(cell))
                 freeCells.Add(cell);
-            }
         }
 
         if (freeCells.Count == 0)
             return false;
 
-        if (freeCells.Count == 1 || Mathf.Approximately(centreWeight, 0f))
-        {
-            position = freeCells[
-                UnityEngine.Random.Range(0, freeCells.Count)
-            ];
+        Vector2 centre = new Vector2((GetMinX() + GetMaxX()) * 0.5f, (GetMinY() + GetMaxY()) * 0.5f);
 
-            return true;
-        }
-
-        Vector2 centre = new Vector2(
-            (minX + maxX) * 0.5f,
-            (minY + maxY) * 0.5f
-        );
-
-        // Find the maximum possible distance from the centre
-        // using the actual grid shape, not just free cells.
+        // The furthest tile of the board's shape, not just of free tiles.
         float maxDistance = 0f;
 
-        for (int x = minX; x <= maxX; x++)
+        foreach (Vector2Int cell in boardCells)
+            maxDistance = Mathf.Max(maxDistance, Vector2.Distance(cell, centre));
+
+        if (freeCells.Count == 1 || Mathf.Approximately(centreWeight, 0f) || maxDistance <= 0f)
         {
-            for (int y = minY; y <= maxY; y++)
-            {
-                Vector2Int cell =
-                    new Vector2Int(x, y);
-
-                if (!IsInsideGrid(cell))
-                    continue;
-
-                float distance = Vector2.Distance(
-                    cell,
-                    centre
-                );
-
-                maxDistance = Mathf.Max(
-                    maxDistance,
-                    distance
-                );
-            }
-        }
-
-        if (maxDistance <= 0f)
-        {
-            position = freeCells[
-                UnityEngine.Random.Range(0, freeCells.Count)
-            ];
-
+            position = freeCells[UnityEngine.Random.Range(0, freeCells.Count)];
             return true;
         }
 
-        float totalWeight = 0f;
+        float preference = Mathf.Clamp(centreWeight, -2f, 2f);
+        float strength = Mathf.Abs(preference);
 
         float[] weights = new float[freeCells.Count];
-
-        // Clamp the preference to the Inspector range.
-        float preference = Mathf.Clamp(
-            centreWeight,
-            -2f,
-            2f
-        );
-
-        float strength = Mathf.Abs(preference);
+        float totalWeight = 0f;
 
         for (int i = 0; i < freeCells.Count; i++)
         {
-            Vector2Int cell = freeCells[i];
+            // 0 = dead centre, 1 = furthest edge.
+            float edgeness = Mathf.Clamp01(Vector2.Distance(freeCells[i], centre) / maxDistance);
+            float preferenceFactor = preference >= 0f ? 1f - edgeness : edgeness;
 
-            // 0 = dead centre.
-            // 1 = furthest possible edge.
-            float distance = Vector2.Distance(
-                cell,
-                centre
-            );
-
-            float edgeness = Mathf.Clamp01(
-                distance / maxDistance
-            );
-
-            // Positive preference:
-            // Centre gets the highest weight.
-            //
-            // Negative preference:
-            // Edges get the highest weight.
-
-            float preferenceFactor = preference >= 0f
-                ? 1f - edgeness
-                : edgeness;
-
-            // Gradual linear probability distribution.
-            // At strength 2, preferred positions have
-            // up to 3x the weight of the opposite positions.
-            float weight =
-                1f + strength * preferenceFactor;
-
-            weights[i] = weight;
-
-            totalWeight += weight;
+            weights[i] = 1f + strength * preferenceFactor;
+            totalWeight += weights[i];
         }
 
-        // Random weighted selection.
-        float roll =
-            UnityEngine.Random.value * totalWeight;
+        float roll = UnityEngine.Random.value * totalWeight;
 
         for (int i = 0; i < freeCells.Count; i++)
         {
@@ -1789,129 +1175,26 @@ public class GridManager : MonoBehaviour
         }
 
         position = freeCells[freeCells.Count - 1];
-
         return true;
     }
 
-    private static Vector2Int PickCentreWeightedCell(
-        List<Vector2Int> cells,
-        Vector2 centre,
-        float centreWeight)
-    {
-        float maxDistance = 0f;
-
-        for (int i = 0; i < cells.Count; i++)
-        {
-            maxDistance = Mathf.Max(
-                maxDistance,
-                Vector2.Distance(cells[i], centre));
-        }
-
-        if (maxDistance <= 0f)
-            return cells[UnityEngine.Random.Range(0, cells.Count)];
-
-        float[] weights = new float[cells.Count];
-        float totalWeight = 0f;
-
-        for (int i = 0; i < cells.Count; i++)
-        {
-            // 1 at the edge, 0 at the centre.
-            float edgeness =
-                Vector2.Distance(cells[i], centre) / maxDistance;
-
-            weights[i] = 1f + centreWeight * (1f - edgeness);
-            totalWeight += weights[i];
-        }
-
-        float roll = UnityEngine.Random.value * totalWeight;
-
-        for (int i = 0; i < cells.Count; i++)
-        {
-            roll -= weights[i];
-
-            if (roll <= 0f)
-                return cells[i];
-        }
-
-        return cells[cells.Count - 1];
-    }
+    // ---------------------------------------------------------------
+    // Getters
 
     public GameObject GetFloorTile(Vector2Int position)
     {
-        if (floorTiles == null ||
-            !IsInsideGrid(position))
-        {
-            return null;
-        }
-
-        Vector2Int array =
-            LogicalToArrayPosition(position);
-
-        if (!IsArrayPositionValid(array, floorTiles))
+        if (floorTiles == null || !TryGetArray(position, out Vector2Int array))
             return null;
 
         return floorTiles[array.x, array.y];
     }
 
-    public int GetDistance(
-        Vector2Int a,
-        Vector2Int b)
-    {
-        return Mathf.Abs(a.x - b.x) +
-               Mathf.Abs(a.y - b.y);
-    }
-
-    public int GetWidth()
-    {
-        return width;
-    }
-
-    public int GetHeight()
-    {
-        return height;
-    }
-
-    public GridShapeType GetShape()
-    {
-        return gridShape;
-    }
-
-    public Grid GetGrid()
-    {
-        return grid;
-    }
-
-    public GridHighlightManager GetHighlightManager()
-    {
-        return highlightManager;
-    }
-
-    public int GetMinRadius()
-    {
-        return minRadius;
-    }
-
-    public int GetMaxRadius()
-    {
-        return maxRadius;
-    }
-
-    public bool IsInitialized()
-    {
-        return initialized;
-    }
-
-    private Vector3 GetLogicalGridCorner(int x, int y)
-    {
-        Vector3Int cell = new Vector3Int(
-            x + width / 2,
-            y + height / 2,
-            0
-        );
-
-        return ConvertGridToWorldSpace(
-            grid.CellToWorld(cell)
-        );
-    }
+    public int GetWidth() => width;
+    public int GetHeight() => height;
+    public GridShapeType GetShape() => gridShape;
+    public Grid GetGrid() => grid;
+    public GridHighlightManager GetHighlightManager() => highlightManager;
+    public int GetMinRadius() => minRadius;
+    public int GetMaxRadius() => maxRadius;
+    public bool IsInitialized() => initialized;
 }
-

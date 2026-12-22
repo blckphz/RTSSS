@@ -1,10 +1,14 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
 public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 {
     public static event Action<HoverInfoTrigger, bool> SelectionChanged;
+
+    // The unit under the mouse right now (set by HoverManager), or null.
+    public static HoverInfoTrigger CurrentHovered { get; private set; }
 
     [Header("Tooltip Content")]
     [TextArea]
@@ -83,8 +87,16 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
     private static readonly int OutlineColorID =
         Shader.PropertyToID("_OutlineColor");
 
+    // Every trigger that exists (RoundManager switches them all on/off
+    // each turn without searching the scene).
+    private static readonly List<HoverInfoTrigger> all = new List<HoverInfoTrigger>();
+    public static IReadOnlyList<HoverInfoTrigger> All => all;
+
     private void Awake()
     {
+        if (!all.Contains(this))
+            all.Add(this);
+
         attackUnit = GetComponent<AttackUnit>();
         triggerCollider = GetComponent<Collider2D>();
 
@@ -284,6 +296,11 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
             return;
 
         isHovered = hovered;
+
+        if (hovered)
+            CurrentHovered = this;
+        else if (CurrentHovered == this)
+            CurrentHovered = null;
 
         UpdateHoverOutline();
 
@@ -526,6 +543,8 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
 
     private void OnDestroy()
     {
+        all.Remove(this);
+
         if (UIManager.CurrentSelection == this)
             UIManager.ClearSelection(this);
     }

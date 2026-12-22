@@ -722,6 +722,7 @@ public class GridHighlightBrain : MonoBehaviour
         cachedState = currentState;
 
         cachedUser = user;
+        CacheUserComponents(user);
 
         cachedCustomPositions.Clear();
 
@@ -758,6 +759,7 @@ public class GridHighlightBrain : MonoBehaviour
 
         cachedCenterPos = centerPosition;
         cachedUser = user;
+        CacheUserComponents(user);
 
         cachedOffsetCells.Clear();
 
@@ -801,6 +803,7 @@ public class GridHighlightBrain : MonoBehaviour
 
         cachedCenterPos = position;
         cachedUser = user;
+        CacheUserComponents(user);
 
         RefreshGridBounds();
         RefreshSingleCellFromCache();

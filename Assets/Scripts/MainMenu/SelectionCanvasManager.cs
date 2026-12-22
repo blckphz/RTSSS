@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 public class SelectionCanvasManager : MonoBehaviour
@@ -10,6 +11,40 @@ public class SelectionCanvasManager : MonoBehaviour
         public Collider2D targetCollider;
         public GameObject outline;
         public GameObject info;
+    }
+
+    // The info is opened and closed with its FieldNotesPanel juice when
+    // it has one, else just turned on and off.
+    private static void ShowInfo(SelectableObject obj, bool show, bool instant = false)
+    {
+        if (obj == null || obj.info == null)
+            return;
+
+        FieldNotesPanel panel = obj.info.GetComponent<FieldNotesPanel>();
+
+        if (panel == null)
+            obj.info.SetActive(show);
+        else if (show)
+            panel.Open();
+        else if (instant)
+            panel.CloseNow();
+        else
+            panel.Close();
+    }
+
+    // Closes every info page (the Back button calls this).
+    public void HideAllInfo()
+    {
+        ShowInfo(object1, false);
+        ShowInfo(object2, false);
+        ShowInfo(object3, false);
+    }
+
+    private void OnDisable()
+    {
+        ShowInfo(object1, false, true);
+        ShowInfo(object2, false, true);
+        ShowInfo(object3, false, true);
     }
 
     [Header("Selectable Objects")]
@@ -32,8 +67,7 @@ public class SelectionCanvasManager : MonoBehaviour
         if (obj.outline != null)
             obj.outline.SetActive(false);
 
-        if (obj.info != null)
-            obj.info.SetActive(false);
+        ShowInfo(obj, false, true);
     }
 
     private void Update()
@@ -68,18 +102,16 @@ public class SelectionCanvasManager : MonoBehaviour
         if (obj.outline != null)
             obj.outline.SetActive(isHovering);
 
+        // Clicks on UI in front of it (the notes, a button) are not for it.
+        bool overUI = EventSystem.current != null &&
+                      EventSystem.current.IsPointerOverGameObject();
+
         // Left click: show information
-        if (isHovering && Mouse.current.leftButton.wasPressedThisFrame)
-        {
-            if (obj.info != null)
-                obj.info.SetActive(true);
-        }
+        if (isHovering && !overUI && Mouse.current.leftButton.wasPressedThisFrame)
+            ShowInfo(obj, true);
 
         // Right click: hide information
-        if (isHovering && Mouse.current.rightButton.wasPressedThisFrame)
-        {
-            if (obj.info != null)
-                obj.info.SetActive(false);
-        }
+        if (isHovering && !overUI && Mouse.current.rightButton.wasPressedThisFrame)
+            ShowInfo(obj, false);
     }
 }

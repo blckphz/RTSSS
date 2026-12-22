@@ -141,31 +141,27 @@ public class UnitAttackBrain : MonoBehaviour
             return false;
         }
 
-        List<AttackUnit> units =
-            CombatUtility.GetAllAliveUnits();
-
+        // GetUnitAt knows big units: aiming at any tile of a 3x3 boss
+        // hits the boss (before, only its centre tile counted and the
+        // rest was treated as an empty tile).
         GameObject target = null;
+        GameObject occupant = gridManager.GetUnitAt(targetTile);
 
-        for (int i = 0; i < units.Count; i++)
+        if (occupant != null)
         {
-            AttackUnit unit = units[i];
+            AttackUnit occupantUnit = occupant.GetComponentInParent<AttackUnit>();
 
-            if (unit == null || unit == attackUnit)
-                continue;
-
-            Vector2Int unitPosition =
-                GetUnitTile(gridManager, unit.gameObject);
-
-            if (unitPosition == targetTile)
+            if (occupantUnit != null &&
+                occupantUnit != attackUnit &&
+                CombatUtility.IsAlive(occupantUnit))
             {
-                target = unit.gameObject;
-                break;
+                target = occupantUnit.gameObject;
             }
         }
 
         if (target != null)
         {
-            if (!attackUnit.IsValidTarget(target))
+            if (!attackUnit.IsValidTarget(target, ability))
                 return false;
 
             AttackUnit targetUnit =
@@ -284,6 +280,13 @@ public class UnitAttackBrain : MonoBehaviour
         GameObject bestTarget = null;
         int bestDistance = int.MaxValue;
 
+        // Smart enemies: a barrel whose blast hits the player side is
+        // shot before anyone else (the best one if there are several).
+        GameObject bestBarrel = null;
+        int bestBarrelScore = 0;
+
+        bool isEnemy = attackUnit.GetTeam() == Team.Enemy;
+
         Vector2Int myPosition =
             GetUnitTile(gridManager, gameObject);
 
@@ -295,6 +298,32 @@ public class UnitAttackBrain : MonoBehaviour
                 continue;
 
             GameObject target = otherUnit.gameObject;
+
+            ExplosiveBarrel barrel = otherUnit.GetComponent<ExplosiveBarrel>();
+
+            // Enemies never shoot a barrel just because it is close:
+            // only on purpose, with a barrel-shooting ability.
+            if (barrel != null && isEnemy)
+            {
+                // With the ability: barrels are on the enemy team, so only
+                // the ability's barrel rule makes them a valid target.
+                if (!ability.AIShootsExplosiveBarrels ||
+                    !attackUnit.IsValidTarget(target, ability) ||
+                    !ability.CanHit(gridManager, gameObject, target))
+                {
+                    continue;
+                }
+
+                int score = BarrelTactics.ScoreBarrel(attackUnit, barrel, gridManager);
+
+                if (score > bestBarrelScore)
+                {
+                    bestBarrelScore = score;
+                    bestBarrel = target;
+                }
+
+                continue;
+            }
 
             // Includes playerLocked restriction.
             if (!attackUnit.IsValidTarget(target))
@@ -325,6 +354,9 @@ public class UnitAttackBrain : MonoBehaviour
                 bestTarget = target;
             }
         }
+
+        if (bestBarrel != null)
+            return bestBarrel;
 
         return bestTarget;
     }
@@ -371,6 +403,8 @@ public class UnitAttackBrain : MonoBehaviour
             if (ability == null || target == null)
                 break;
 
+            int usesBefore = attackUnit.GetAbilityUsesRemaining(ability);
+
             bool success = attackUnit.Attack(target, ability);
 
             if (!success)
@@ -379,12 +413,23 @@ public class UnitAttackBrain : MonoBehaviour
             yield return StartCoroutine(
                 attackUnit.WaitForAttackAnimation());
 
+            // Safety: when the hit did not go through (the target moved
+            // or died mid-swing), no use was spent and the same attack
+            // would be picked again forever. Unlimited abilities are
+            // used once per turn.
+            bool stop =
+                ability.GetUsesPerTurn() <= 0 ||
+                attackUnit.GetAbilityUsesRemaining(ability) >= usesBefore;
+
             float useDuration = ability.GetUseDuration();
 
             if (useDuration > 0f)
                 yield return new WaitForSeconds(useDuration);
             else
                 yield return null;
+
+            if (stop)
+                break;
         }
 
         SetAttackSequenceActive(false);

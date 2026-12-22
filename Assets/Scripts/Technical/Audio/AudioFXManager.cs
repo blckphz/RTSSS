@@ -264,6 +264,33 @@ public class AudioFXManager : MonoBehaviour
         PlayWithRandomPitch(characterNextClip, characterSwitchVolume, true, 0.04f);
     }
 
+    // A character's select sting. Has its own source, so switching
+    // again quickly cuts the last sting (and its long reverb) off
+    // instead of piling them up.
+    private AudioSource stingSource;
+
+    public void PlayCharacterSting(AudioClip clip, float volume)
+    {
+        if (clip == null || audioSource == null)
+            return;
+
+        ownSoundFrame = Time.frameCount;
+
+        if (stingSource == null)
+        {
+            stingSource = audioSource.gameObject.AddComponent<AudioSource>();
+            stingSource.playOnAwake = false;
+            stingSource.loop = false;
+            stingSource.outputAudioMixerGroup = audioSource.outputAudioMixerGroup;
+            stingSource.spatialBlend = 0f;
+            stingSource.volume = audioSource.volume;
+            GameAudio.Register(stingSource, AudioChannel.Sfx);
+        }
+
+        stingSource.Stop();
+        stingSource.PlayOneShot(clip, Mathf.Clamp01(volume));
+    }
+
     public void PlayCharacterPrevious()
     {
         ownSoundFrame = Time.frameCount;
@@ -330,10 +357,20 @@ public class AudioFXManager : MonoBehaviour
     // from one source that survives scene loads.
     private static AudioSource persistentVoice;
 
+    // Both transitions (the scene one and the map/fight one) have a woosh
+    // event, and they can fire together. Only one woosh per transition.
+    private static float lastTransitionWooshTime = -10f;
+    private const float TransitionWooshCooldown = 0.5f;
+
     public void PlayTransitionWoosh()
     {
         if (transitionWooshClip == null)
             return;
+
+        if (Time.unscaledTime - lastTransitionWooshTime < TransitionWooshCooldown)
+            return;
+
+        lastTransitionWooshTime = Time.unscaledTime;
 
         if (persistentVoice == null)
         {

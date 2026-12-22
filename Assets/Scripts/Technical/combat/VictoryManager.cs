@@ -137,6 +137,10 @@ public class VictoryManager : MonoBehaviour
         autoReturnRoutine = null;
 
         rewardPending = false;
+
+        // The button was greyed out while the reward was pending, and
+        // ContinueButton() refuses to run while it is.
+        UpdateContinueButton();
         ContinueButton();
     }
 

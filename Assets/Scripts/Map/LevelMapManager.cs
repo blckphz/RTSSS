@@ -17,12 +17,7 @@ public class LevelNode
     public bool IsCompleted;
     public bool IsUnlocked;
 
-    public LevelNode(
-        Transform transform,
-        Vector2 position,
-        int row,
-        int column,
-        EncounterDefinition encounter)
+    public LevelNode(Transform transform, Vector2 position, int row, int column, EncounterDefinition encounter)
     {
         Transform = transform;
         Position = position;
@@ -32,6 +27,9 @@ public class LevelNode
     }
 }
 
+// The run map: builds rows of level nodes from the current WorldSO,
+// links them into routes, saves / loads them, and hands the clicked
+// level to the EncounterManager.
 public class LevelMapManager : MonoBehaviour
 {
     [Header("World Selection")]
@@ -48,14 +46,146 @@ public class LevelMapManager : MonoBehaviour
     [Header("World Name UI")]
     [SerializeField] private TMP_Text worldNameText;
 
-    private void UpdateWorldName()
+    [Header("Route Notes")]
+    [Tooltip("Shows the hovered level's name. Back to its own text when nothing is hovered.")]
+    [SerializeField] private TMP_Text routeNotesTitle;
+    [Tooltip("Shows the hovered level's objective and description.")]
+    [SerializeField] private TMP_Text routeNotesBody;
+
+    [Header("Map Music")]
+    [SerializeField] private musicManager musicManager;
+
+    [Header("Map Parents")]
+    [SerializeField] private Transform iconParent;
+    [SerializeField] private Transform lineParent;
+
+    [Header("Map Canvas")]
+    [SerializeField] private GameObject mapCanvas;
+
+    [Header("Prefabs")]
+    [SerializeField] private GameObject iconPrefab;
+    [SerializeField] private GameObject linePrefab;
+
+    [Header("Upgrade Rewards")]
+    [SerializeField] private UpgradeChoiceUI upgradeChoiceUI;
+    [SerializeField] private VictoryManager victoryManager;
+
+    [Header("Squad Save / Load")]
+    [SerializeField] private SquadSO[] availableSquads;
+
+    // Waymark look for map nodes: the MapBG disc (Waymark sprite in the
+    // MapICON prefab) and icon are bright and bigger on the level you can
+    // play next, muted green with the cleared mark once beaten, and
+    // see-through and smaller while locked. The boss shows its crown.
+    [Header("Map Icon Style")]
+    [Tooltip("Shown instead of the level icon once a level is cleared.")]
+    [SerializeField] private Sprite clearedNodeIcon;
+
+    // ---------------------------------------------------------------
+    // World settings (all read from the current WorldSO)
+
+    private bool HasWorld => currentWorld != null;
+
+    private Sprite defaultNodeIcon => HasWorld ? currentWorld.defaultNodeIcon : null;
+    private float bossIconScale => HasWorld ? Mathf.Max(0.1f, currentWorld.bossIconScale) : 1.2f;
+    private EncounterDefinition startEncounter => HasWorld ? currentWorld.startEncounter : null;
+    private List<EncounterDefinition> normalEncounters => HasWorld ? currentWorld.normalEncounters : null;
+    private List<EncounterDefinition> eliteEncounters => HasWorld ? currentWorld.eliteEncounters : null;
+    private EncounterDefinition bossEncounter => HasWorld ? currentWorld.bossEncounter : null;
+    private bool allowEncounterRepeats => HasWorld && currentWorld.allowEncounterRepeats;
+    private int easyRows => HasWorld ? Mathf.Max(0, currentWorld.easyRows) : 0;
+    private int mediumRows => HasWorld ? Mathf.Max(0, currentWorld.mediumRows) : 0;
+    private int rows => HasWorld ? Mathf.Max(2, currentWorld.rows) : 2;
+    private int minNodesPerRow => HasWorld ? Mathf.Max(1, currentWorld.minNodesPerRow) : 1;
+    private int maxNodesPerRow => HasWorld ? Mathf.Max(minNodesPerRow, currentWorld.maxNodesPerRow) : minNodesPerRow;
+    private float maxRandomOffset => HasWorld ? Mathf.Max(0f, currentWorld.maxRandomOffset) : 0f;
+    private float spawnHeightOffset => HasWorld ? currentWorld.spawnHeightOffset : 0f;
+    private float minNodeDistance => HasWorld ? Mathf.Max(0f, currentWorld.minNodeDistance) : 0f;
+    private int maxPositionAttempts => HasWorld ? Mathf.Max(1, currentWorld.maxPositionAttempts) : 1;
+    private float horizontalSpacing => HasWorld ? currentWorld.horizontalSpacing : 2.5f;
+    private float verticalSpacing => HasWorld ? currentWorld.verticalSpacing : 2f;
+    private float spawnWidthOffset => HasWorld ? currentWorld.spawnWidthOffset : 0f;
+    private float lineWidth => HasWorld ? Mathf.Max(0.001f, currentWorld.lineWidth) : 0.08f;
+    private float lineEndPadding => HasWorld ? Mathf.Max(0f, currentWorld.lineEndPadding) : 0f;
+    private bool centerLine => HasWorld && currentWorld.centerLine;
+    private string iconSortingLayerName => HasWorld ? currentWorld.iconSortingLayerName : "Default";
+    private int lockedIconSortingOrder => HasWorld ? currentWorld.lockedIconSortingOrder : 1;
+    private int unlockedIconSortingOrder => HasWorld ? currentWorld.unlockedIconSortingOrder : 2;
+    private int completedIconSortingOrder => HasWorld ? currentWorld.completedIconSortingOrder : 1;
+    private bool hideMapDuringEncounter => HasWorld && currentWorld.hideMapDuringEncounter;
+
+    // ---------------------------------------------------------------
+    // State
+
+    private readonly List<List<LevelNode>> mapNodes = new List<List<LevelNode>>();
+    private readonly List<Image> linePool = new List<Image>();
+
+    private LevelNode currentNode;
+    private bool mapGenerated;
+
+    private bool runCompletePending;
+    private bool pendingUpgradeReward;
+    private bool pendingBossReward;
+    private bool rewardChoiceOpen;
+    private string newUnlock;
+
+    private string routeNotesDefaultTitle;
+    private string routeNotesDefaultBody;
+    private bool routeNotesDefaultsSaved;
+
+    private IEnumerable<LevelNode> AllNodes
     {
-        if (worldNameText == null)
+        get
+        {
+            foreach (List<LevelNode> row in mapNodes)
+            {
+                foreach (LevelNode node in row)
+                {
+                    if (node != null)
+                        yield return node;
+                }
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // Lifetime
+
+    private void Start()
+    {
+        if (currentWorld == null)
             return;
 
-        worldNameText.text = currentWorld != null
-            ? currentWorld.worldName
-            : "";
+        UpdateWorldName();
+
+        GameSession session = GameSession.Instance;
+
+        if (session != null && session.NewRunPending && !session.IsLoadingSavedRun)
+        {
+            GenerateMap();
+            return;
+        }
+
+        LoadMapOrGenerate();
+    }
+
+    private void OnEnable()
+    {
+        EncounterManager.OnEncounterVictory += HandleEncounterVictory;
+    }
+
+    private void OnDisable()
+    {
+        EncounterManager.OnEncounterVictory -= HandleEncounterVictory;
+    }
+
+    // ---------------------------------------------------------------
+    // World name and route notes
+
+    private void UpdateWorldName()
+    {
+        if (worldNameText != null)
+            worldNameText.text = currentWorld != null ? currentWorld.worldName : "";
     }
 
     public void SetWorldNameVisible(bool visible)
@@ -77,16 +207,6 @@ public class LevelMapManager : MonoBehaviour
             worldNameText.enabled = visible;
     }
 
-    [Header("Route Notes")]
-    [Tooltip("Shows the hovered level's name. Back to its own text when nothing is hovered.")]
-    [SerializeField] private TMP_Text routeNotesTitle;
-    [Tooltip("Shows the hovered level's objective and description.")]
-    [SerializeField] private TMP_Text routeNotesBody;
-
-    private string routeNotesDefaultTitle;
-    private string routeNotesDefaultBody;
-    private bool routeNotesDefaultsSaved;
-
     // The level under the mouse, written into the route notes instead of
     // a floating tooltip.
     public void ShowRouteNotes(EncounterDefinition encounter)
@@ -94,7 +214,12 @@ public class LevelMapManager : MonoBehaviour
         if (encounter == null)
             return;
 
-        SaveRouteNotesDefaults();
+        if (!routeNotesDefaultsSaved)
+        {
+            routeNotesDefaultTitle = routeNotesTitle != null ? routeNotesTitle.text : null;
+            routeNotesDefaultBody = routeNotesBody != null ? routeNotesBody.text : null;
+            routeNotesDefaultsSaved = true;
+        }
 
         if (routeNotesTitle != null)
             routeNotesTitle.text = encounter.encounterName;
@@ -121,16 +246,6 @@ public class LevelMapManager : MonoBehaviour
             routeNotesBody.text = routeNotesDefaultBody;
     }
 
-    private void SaveRouteNotesDefaults()
-    {
-        if (routeNotesDefaultsSaved)
-            return;
-
-        routeNotesDefaultTitle = routeNotesTitle != null ? routeNotesTitle.text : null;
-        routeNotesDefaultBody = routeNotesBody != null ? routeNotesBody.text : null;
-        routeNotesDefaultsSaved = true;
-    }
-
     private static string GetObjectiveText(EncounterDefinition encounter)
     {
         switch (encounter.victoryCondition)
@@ -154,213 +269,35 @@ public class LevelMapManager : MonoBehaviour
         }
     }
 
-    private Sprite defaultNodeIcon =>
-        currentWorld != null ? currentWorld.defaultNodeIcon : null;
+    // ---------------------------------------------------------------
+    // Worlds
 
-    private float bossIconScale =>
-        currentWorld != null ? Mathf.Max(0.1f, currentWorld.bossIconScale) : 1.2f;
+    public void SelectWorld1() => SetWorldAndGenerate(world1);
 
-    private EncounterDefinition startEncounter =>
-        currentWorld != null ? currentWorld.startEncounter : null;
-
-    private List<EncounterDefinition> normalEncounters =>
-        currentWorld != null ? currentWorld.normalEncounters : null;
-
-    private List<EncounterDefinition> eliteEncounters =>
-        currentWorld != null ? currentWorld.eliteEncounters : null;
-
-    private EncounterDefinition bossEncounter =>
-        currentWorld != null ? currentWorld.bossEncounter : null;
-
-    private bool allowEncounterRepeats =>
-        currentWorld != null && currentWorld.allowEncounterRepeats;
-
-    private int easyRows =>
-        currentWorld != null ? Mathf.Max(0, currentWorld.easyRows) : 0;
-
-    private int mediumRows =>
-        currentWorld != null ? Mathf.Max(0, currentWorld.mediumRows) : 0;
-
-    private int hardRows =>
-        currentWorld != null ? Mathf.Max(0, currentWorld.hardRows) : 0;
-
-    private int rows =>
-        currentWorld != null ? Mathf.Max(2, currentWorld.rows) : 2;
-
-    private int minNodesPerRow =>
-        currentWorld != null ? Mathf.Max(1, currentWorld.minNodesPerRow) : 1;
-
-    private int maxNodesPerRow =>
-        currentWorld != null
-            ? Mathf.Max(minNodesPerRow, currentWorld.maxNodesPerRow)
-            : minNodesPerRow;
-
-    private float maxRandomOffset =>
-        currentWorld != null ? Mathf.Max(0f, currentWorld.maxRandomOffset) : 0f;
-
-    private float spawnHeightOffset =>
-        currentWorld != null ? currentWorld.spawnHeightOffset : 0f;
-
-    private float minNodeDistance =>
-        currentWorld != null ? Mathf.Max(0f, currentWorld.minNodeDistance) : 0f;
-
-    private int maxPositionAttempts =>
-        currentWorld != null ? Mathf.Max(1, currentWorld.maxPositionAttempts) : 1;
-
-    private float horizontalSpacing =>
-        currentWorld != null ? currentWorld.horizontalSpacing : 2.5f;
-
-    private float verticalSpacing =>
-        currentWorld != null ? currentWorld.verticalSpacing : 2f;
-
-    private float spawnWidthOffset =>
-        currentWorld != null ? currentWorld.spawnWidthOffset : 0f;
-
-    private float lineWidth =>
-        currentWorld != null ? Mathf.Max(0.001f, currentWorld.lineWidth) : 0.08f;
-
-    private float lineEndPadding =>
-        currentWorld != null ? Mathf.Max(0f, currentWorld.lineEndPadding) : 0f;
-
-    private bool centerLine =>
-        currentWorld != null && currentWorld.centerLine;
-
-    private string iconSortingLayerName =>
-        currentWorld != null ? currentWorld.iconSortingLayerName : "Default";
-
-    private int lockedIconSortingOrder =>
-        currentWorld != null ? currentWorld.lockedIconSortingOrder : 1;
-
-    private int unlockedIconSortingOrder =>
-        currentWorld != null ? currentWorld.unlockedIconSortingOrder : 2;
-
-    private int completedIconSortingOrder =>
-        currentWorld != null ? currentWorld.completedIconSortingOrder : 1;
-
-    private bool hideMapDuringEncounter =>
-        currentWorld != null && currentWorld.hideMapDuringEncounter;
-
-    [Header("Map Music")]
-    [SerializeField] private musicManager musicManager;
-
-    [Header("Map Parents")]
-    [SerializeField] private Transform iconParent;
-    [SerializeField] private Transform lineParent;
-
-    [Header("Map Canvas")]
-    [SerializeField] private GameObject mapCanvas;
-
-    [Header("Prefabs")]
-    [SerializeField] private GameObject iconPrefab;
-    [SerializeField] private GameObject linePrefab;
-
-    [Header("Upgrade Rewards")]
-    [SerializeField] private UpgradeChoiceUI upgradeChoiceUI;
-    [SerializeField] private VictoryManager victoryManager;
-
-    [Header("Squad Save / Load")]
-    [SerializeField] private SquadSO[] availableSquads;
-
-    private readonly List<List<LevelNode>> mapNodes =
-        new List<List<LevelNode>>();
-
-    private readonly List<Image> linePool =
-        new List<Image>();
-
-    private LevelNode currentNode;
-    private bool mapGenerated;
-
-    private bool runCompletePending;
-    private bool pendingUpgradeReward;
-    private bool pendingBossReward;
-    private bool rewardChoiceOpen;
-
-    private IEnumerator ShowPendingRewardNextFrame()
-    {
-        // Let the rest of the scene finish starting up first.
-        yield return null;
-        ShowPendingReward();
-    }
-
-    private void Start()
-    {
-        if (currentWorld == null)
-        {
-            return;
-        }
-
-        UpdateWorldName();
-
-        GameSession session = GameSession.Instance;
-
-        if (session != null &&
-            session.NewRunPending &&
-            !session.IsLoadingSavedRun)
-        {
-            GenerateMap();
-            return;
-        }
-
-        LoadMapOrGenerate();
-    }
-
-    private void OnEnable()
-    {
-        EncounterManager.OnEncounterVictory += HandleEncounterVictory;
-    }
-
-    private void OnDisable()
-    {
-        EncounterManager.OnEncounterVictory -= HandleEncounterVictory;
-    }
-
-    public void SelectWorld1()
-    {
-        if (world1 == null)
-        {
-            return;
-        }
-
-        SetWorldAndGenerate(world1);
-    }
-
-    public void SelectWorld2()
-    {
-        if (world2 == null)
-        {
-            return;
-        }
-
-        SetWorldAndGenerate(world2);
-    }
+    public void SelectWorld2() => SetWorldAndGenerate(world2);
 
     public void SetWorld(WorldSO world)
     {
         if (world == null)
-        {
             return;
-        }
 
         currentWorld = world;
-
         UpdateWorldName();
     }
 
     public void SetWorldAndGenerate(WorldSO world)
     {
         if (world == null)
-        {
             return;
-        }
 
         SetWorld(world);
         GenerateMap();
     }
 
-    public WorldSO GetCurrentWorld()
-    {
-        return currentWorld;
-    }
+    public WorldSO GetCurrentWorld() => currentWorld;
+
+    // ---------------------------------------------------------------
+    // Generating
 
     private void LoadMapOrGenerate()
     {
@@ -371,15 +308,21 @@ public class LevelMapManager : MonoBehaviour
     [ContextMenu("Regenerate Map")]
     public void GenerateMap()
     {
-        if (!ValidateMapSettings())
+        if (currentWorld == null ||
+            iconPrefab == null || linePrefab == null ||
+            iconParent == null || lineParent == null)
+        {
             return;
+        }
 
         ClearMap();
 
         SpawnNodes();
         GeneratePaths();
         DrawLines2D();
-        UnlockStartNode();
+
+        if (mapNodes.Count > 0 && mapNodes[0].Count > 0)
+            UnlockNode(mapNodes[0][0]);
 
         mapGenerated = true;
 
@@ -394,27 +337,11 @@ public class LevelMapManager : MonoBehaviour
             SaveMap();
     }
 
-    private bool ValidateMapSettings()
-    {
-        if (currentWorld == null)
-        {
-            return false;
-        }
+    public void RegenerateMap() => GenerateMap();
 
-        if (iconPrefab == null || linePrefab == null ||
-            iconParent == null || lineParent == null)
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    // Original node spawning logic
     private void SpawnNodes()
     {
-        Vector2 baseOrigin = (Vector2)transform.position +
-                             Vector2.right * spawnHeightOffset;
+        Vector2 baseOrigin = (Vector2)transform.position + Vector2.right * spawnHeightOffset;
 
         for (int row = 0; row < rows; row++)
         {
@@ -426,24 +353,8 @@ public class LevelMapManager : MonoBehaviour
 
             for (int column = 0; column < countInRow; column++)
             {
-                Vector2 position = GetValidNodePosition(
-                    baseOrigin,
-                    row,
-                    column,
-                    countInRow,
-                    currentRow
-                );
-
-                EncounterDefinition encounter = GetEncounterForNode(row);
-
-                LevelNode node = CreateNode(
-                    row,
-                    column,
-                    position,
-                    encounter,
-                    false,
-                    false
-                );
+                Vector2 position = GetValidNodePosition(baseOrigin, row, column, countInRow, currentRow);
+                LevelNode node = CreateNode(row, column, position, GetEncounterForNode(row), false, false);
 
                 if (node != null)
                     currentRow.Add(node);
@@ -469,11 +380,10 @@ public class LevelMapManager : MonoBehaviour
         if (icon == null)
             return null;
 
-        icon.name = GetNodeName(row, column, encounter);
+        string encounterName = encounter != null ? encounter.encounterName : "NO_ENCOUNTER";
+        icon.name = $"LevelNode_Row{row}_Column{column}_{encounterName}";
 
-        RectTransform rect = icon.GetComponent<RectTransform>();
-
-        if (rect != null)
+        if (icon.TryGetComponent(out RectTransform rect))
         {
             rect.anchoredPosition = position;
             rect.localRotation = Quaternion.identity;
@@ -488,27 +398,18 @@ public class LevelMapManager : MonoBehaviour
         if (encounter != null && encounter == bossEncounter)
             icon.transform.localScale *= bossIconScale;
 
-        SetNodeIconSprite(icon, encounter);
-
-        IconBehav behaviour = icon.GetComponent<IconBehav>();
-
-        if (behaviour == null)
+        if (!icon.TryGetComponent(out IconBehav behaviour))
             behaviour = icon.AddComponent<IconBehav>();
 
         behaviour.SetMapManager(this);
         behaviour.SetEncounter(encounter);
         behaviour.SetNodeState(isUnlocked, isCompleted);
 
-        LevelNode node = new LevelNode(
-            icon.transform,
-            position,
-            row,
-            column,
-            encounter
-        );
-
-        node.IsUnlocked = isUnlocked;
-        node.IsCompleted = isCompleted;
+        LevelNode node = new LevelNode(icon.transform, position, row, column, encounter)
+        {
+            IsUnlocked = isUnlocked,
+            IsCompleted = isCompleted
+        };
 
         UpdateIconState(node);
 
@@ -523,10 +424,7 @@ public class LevelMapManager : MonoBehaviour
         List<LevelNode> currentRow)
     {
         float x = row * verticalSpacing;
-
-        float y = (column - (countInRow - 1) / 2f) * horizontalSpacing;
-
-        y += spawnWidthOffset;
+        float y = (column - (countInRow - 1) / 2f) * horizontalSpacing + spawnWidthOffset;
 
         Vector2 position = baseOrigin + new Vector2(x, y);
 
@@ -537,8 +435,7 @@ public class LevelMapManager : MonoBehaviour
         {
             position = baseOrigin + new Vector2(
                 x + Random.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f),
-                y + Random.Range(-maxRandomOffset, maxRandomOffset)
-            );
+                y + Random.Range(-maxRandomOffset, maxRandomOffset));
 
             if (IsPositionValid(position, currentRow))
                 return position;
@@ -547,112 +444,27 @@ public class LevelMapManager : MonoBehaviour
         return position;
     }
 
-    private bool IsPositionValid(
-        Vector2 position,
-        List<LevelNode> currentRow)
+    private bool IsPositionValid(Vector2 position, List<LevelNode> currentRow)
     {
         float minDistanceSqr = minNodeDistance * minNodeDistance;
 
-        foreach (List<LevelNode> row in mapNodes)
+        foreach (LevelNode node in AllNodes)
         {
-            foreach (LevelNode node in row)
-            {
-                if (node != null &&
-                    (position - node.Position).sqrMagnitude < minDistanceSqr)
-                {
-                    return false;
-                }
-            }
+            if ((position - node.Position).sqrMagnitude < minDistanceSqr)
+                return false;
         }
 
         foreach (LevelNode node in currentRow)
         {
-            if (node != null &&
-                (position - node.Position).sqrMagnitude < minDistanceSqr)
-            {
+            if (node != null && (position - node.Position).sqrMagnitude < minDistanceSqr)
                 return false;
-            }
         }
 
         return true;
     }
 
-    private void SetNodeIconSprite(
-        GameObject iconObject,
-        EncounterDefinition encounter)
-    {
-        if (iconObject == null)
-            return;
-
-        Transform iconTransform =
-            iconObject.transform.Find("MapIconImage");
-
-        if (iconTransform == null)
-        {
-            return;
-        }
-
-        Image image = iconTransform.GetComponent<Image>();
-
-        if (image == null)
-        {
-            return;
-        }
-
-        Sprite sprite = defaultNodeIcon;
-
-        if (encounter != null && encounter.mapNodeIcon != null)
-            sprite = encounter.mapNodeIcon;
-
-        image.sprite = sprite;
-    }
-
-    private Difficulty GetDifficultyForRow(int row)
-    {
-        int easyEnd = 1 + easyRows;
-        int mediumEnd = easyEnd + mediumRows;
-
-        if (row < easyEnd)
-            return Difficulty.Easy;
-
-        if (row < mediumEnd)
-            return Difficulty.Medium;
-
-        return Difficulty.Hard;
-    }
-
-    private List<EncounterDefinition> GetEncounterPool(
-        Difficulty difficulty)
-    {
-        List<EncounterDefinition> pool =
-            new List<EncounterDefinition>();
-
-        if (normalEncounters != null)
-        {
-            foreach (EncounterDefinition encounter in normalEncounters)
-            {
-                if (encounter != null &&
-                    encounter.difficulty == difficulty)
-                {
-                    pool.Add(encounter);
-                }
-            }
-        }
-
-        if (eliteEncounters != null)
-        {
-            foreach (EncounterDefinition encounter in eliteEncounters)
-            {
-                if (encounter != null &&
-                    encounter.difficulty == difficulty)
-                {
-                    pool.Add(encounter);
-                }
-            }
-        }
-
-        return pool;
-    }
+    // ---------------------------------------------------------------
+    // Encounters
 
     private EncounterDefinition GetEncounterForNode(int row)
     {
@@ -662,66 +474,55 @@ public class LevelMapManager : MonoBehaviour
         if (row == rows - 1)
             return bossEncounter;
 
-        Difficulty difficulty = GetDifficultyForRow(row);
+        int easyEnd = 1 + easyRows;
+        int mediumEnd = easyEnd + mediumRows;
 
-        List<EncounterDefinition> pool =
-            GetEncounterPool(difficulty);
+        Difficulty difficulty =
+            row < easyEnd ? Difficulty.Easy :
+            row < mediumEnd ? Difficulty.Medium :
+            Difficulty.Hard;
 
-        if (pool == null || pool.Count == 0)
-        {
-            return null;
-        }
+        List<EncounterDefinition> pool = new List<EncounterDefinition>();
+        AddMatching(normalEncounters, difficulty, pool);
+        AddMatching(eliteEncounters, difficulty, pool);
 
-        return GetRandomEncounter(pool);
-    }
-
-    private EncounterDefinition GetRandomEncounter(
-        List<EncounterDefinition> pool)
-    {
-        if (pool == null || pool.Count == 0)
+        if (pool.Count == 0)
             return null;
 
         if (allowEncounterRepeats)
             return pool[Random.Range(0, pool.Count)];
 
-        List<EncounterDefinition> unused =
-            new List<EncounterDefinition>();
-
-        foreach (EncounterDefinition candidate in pool)
-        {
-            if (candidate != null && !IsEncounterAlreadyUsed(candidate))
-                unused.Add(candidate);
-        }
+        List<EncounterDefinition> unused = pool.FindAll(candidate => !IsEncounterAlreadyUsed(candidate));
 
         return unused.Count > 0
             ? unused[Random.Range(0, unused.Count)]
             : pool[Random.Range(0, pool.Count)];
     }
 
+    private static void AddMatching(
+        List<EncounterDefinition> source,
+        Difficulty difficulty,
+        List<EncounterDefinition> pool)
+    {
+        if (source == null)
+            return;
+
+        foreach (EncounterDefinition encounter in source)
+        {
+            if (encounter != null && encounter.difficulty == difficulty)
+                pool.Add(encounter);
+        }
+    }
+
     private bool IsEncounterAlreadyUsed(EncounterDefinition encounter)
     {
-        foreach (List<LevelNode> row in mapNodes)
+        foreach (LevelNode node in AllNodes)
         {
-            foreach (LevelNode node in row)
-            {
-                if (node != null && node.Encounter == encounter)
-                    return true;
-            }
+            if (node.Encounter == encounter)
+                return true;
         }
 
         return false;
-    }
-
-    private string GetNodeName(
-        int row,
-        int column,
-        EncounterDefinition encounter)
-    {
-        string encounterName = encounter != null
-            ? encounter.encounterName
-            : "NO_ENCOUNTER";
-
-        return $"LevelNode_Row{row}_Column{column}_{encounterName}";
     }
 
     private EncounterDefinition FindEncounterByName(string encounterName)
@@ -729,118 +530,280 @@ public class LevelMapManager : MonoBehaviour
         if (string.IsNullOrEmpty(encounterName) || currentWorld == null)
             return null;
 
-        if (currentWorld.startEncounter != null &&
-            currentWorld.startEncounter.encounterName == encounterName)
-        {
+        if (currentWorld.startEncounter != null && currentWorld.startEncounter.encounterName == encounterName)
             return currentWorld.startEncounter;
-        }
 
-        if (currentWorld.bossEncounter != null &&
-            currentWorld.bossEncounter.encounterName == encounterName)
-        {
+        if (currentWorld.bossEncounter != null && currentWorld.bossEncounter.encounterName == encounterName)
             return currentWorld.bossEncounter;
-        }
 
-        if (currentWorld.normalEncounters != null)
-        {
-            foreach (EncounterDefinition encounter in currentWorld.normalEncounters)
-            {
-                if (encounter != null &&
-                    encounter.encounterName == encounterName)
-                {
-                    return encounter;
-                }
-            }
-        }
+        return FindByName(currentWorld.normalEncounters, encounterName)
+            ?? FindByName(currentWorld.eliteEncounters, encounterName);
+    }
 
-        if (currentWorld.eliteEncounters != null)
+    private static EncounterDefinition FindByName(List<EncounterDefinition> list, string encounterName)
+    {
+        if (list == null)
+            return null;
+
+        foreach (EncounterDefinition encounter in list)
         {
-            foreach (EncounterDefinition encounter in currentWorld.eliteEncounters)
-            {
-                if (encounter != null &&
-                    encounter.encounterName == encounterName)
-                {
-                    return encounter;
-                }
-            }
+            if (encounter != null && encounter.encounterName == encounterName)
+                return encounter;
         }
 
         return null;
     }
 
-    private string GetSelectedSquadId()
+    // ---------------------------------------------------------------
+    // Paths and lines
+
+    private void GeneratePaths()
     {
-        if (GameSession.Instance == null)
-            return "";
+        for (int row = 0; row < mapNodes.Count - 1; row++)
+        {
+            List<LevelNode> current = mapNodes[row];
+            List<LevelNode> next = mapNodes[row + 1];
 
-        SquadSO squad = GameSession.Instance.GetSelectedSquad();
+            if (current.Count == 0 || next.Count == 0)
+                continue;
 
-        return squad != null ? squad.squadId : "";
+            for (int i = 0; i < current.Count; i++)
+                AddConnection(current[i], next[GetPrimaryTargetIndex(i, current.Count, next.Count)]);
+
+            // Some nodes get a second route to a neighbour.
+            for (int i = 0; i < current.Count; i++)
+            {
+                if (next.Count < 2 || Random.value > 0.5f)
+                    continue;
+
+                int mainTarget = GetPrimaryTargetIndex(i, current.Count, next.Count);
+                int direction = Random.value > 0.5f ? 1 : -1;
+                int extraIndex = mainTarget + direction;
+
+                if (extraIndex < 0 || extraIndex >= next.Count)
+                    extraIndex = mainTarget - direction;
+
+                if (extraIndex >= 0 && extraIndex < next.Count)
+                    AddConnection(current[i], next[extraIndex]);
+            }
+
+            // No node is left unreachable.
+            foreach (LevelNode nextNode in next)
+            {
+                if (HasIncomingConnection(nextNode, current))
+                    continue;
+
+                LevelNode closest = GetClosestNode(nextNode, current);
+
+                if (closest != null)
+                    AddConnection(closest, nextNode);
+            }
+        }
     }
 
-    private void RestoreSelectedSquad(string squadId, string petName = null, bool alternate = false)
+    private static int GetPrimaryTargetIndex(int currentIndex, int currentCount, int nextCount)
     {
-        if (string.IsNullOrEmpty(squadId) ||
-            availableSquads == null ||
-            GameSession.Instance == null)
+        float ratio = (float)currentIndex / Mathf.Max(1, currentCount - 1);
+
+        return Mathf.Clamp(Mathf.RoundToInt(ratio * (nextCount - 1)), 0, nextCount - 1);
+    }
+
+    private static void AddConnection(LevelNode from, LevelNode to)
+    {
+        if (from != null && to != null && !from.NextNodes.Contains(to))
+            from.NextNodes.Add(to);
+    }
+
+    private static bool HasIncomingConnection(LevelNode target, List<LevelNode> previousRow)
+    {
+        foreach (LevelNode node in previousRow)
         {
+            if (node != null && node.NextNodes.Contains(target))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static LevelNode GetClosestNode(LevelNode target, List<LevelNode> pool)
+    {
+        if (target == null || pool == null)
+            return null;
+
+        LevelNode closest = null;
+        float minDistanceSqr = float.MaxValue;
+
+        foreach (LevelNode candidate in pool)
+        {
+            if (candidate == null)
+                continue;
+
+            float distanceSqr = (target.Position - candidate.Position).sqrMagnitude;
+
+            if (distanceSqr < minDistanceSqr)
+            {
+                minDistanceSqr = distanceSqr;
+                closest = candidate;
+            }
+        }
+
+        return closest;
+    }
+
+    private void HideAllLines()
+    {
+        foreach (Image line in linePool)
+        {
+            if (line != null)
+                line.gameObject.SetActive(false);
+        }
+    }
+
+    private void DrawLines2D()
+    {
+        HideAllLines();
+
+        int lineIndex = 0;
+
+        foreach (LevelNode node in AllNodes)
+        {
+            foreach (LevelNode nextNode in node.NextNodes)
+            {
+                if (nextNode == null)
+                    continue;
+
+                Image line = GetOrCreateLine(lineIndex++);
+
+                if (line != null)
+                    SetupLineImage(line, node.Position, nextNode.Position);
+            }
+        }
+    }
+
+    private void SetupLineImage(Image line, Vector2 start, Vector2 end)
+    {
+        Vector2 direction = end - start;
+        float distance = direction.magnitude;
+
+        if (distance <= 0.001f)
+        {
+            line.gameObject.SetActive(false);
             return;
         }
 
-        foreach (SquadSO squad in availableSquads)
+        Vector2 padding = direction / distance * lineEndPadding;
+        Vector2 paddedStart = start + padding;
+        Vector2 paddedEnd = end - padding;
+
+        Vector2 finalDirection = paddedEnd - paddedStart;
+        float finalDistance = finalDirection.magnitude;
+
+        if (finalDistance <= 0.001f)
         {
-            if (squad != null && squad.squadId == squadId)
+            line.gameObject.SetActive(false);
+            return;
+        }
+
+        RectTransform rect = line.rectTransform;
+
+        rect.anchoredPosition = centerLine ? (paddedStart + paddedEnd) * 0.5f : paddedStart;
+        rect.sizeDelta = new Vector2(finalDistance, lineWidth);
+        rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(finalDirection.y, finalDirection.x) * Mathf.Rad2Deg);
+
+        line.gameObject.SetActive(true);
+    }
+
+    private Image GetOrCreateLine(int index)
+    {
+        if (index < linePool.Count)
+            return linePool[index];
+
+        if (linePrefab == null || lineParent == null)
+            return null;
+
+        GameObject obj = Instantiate(linePrefab, lineParent);
+
+        if (obj == null)
+            return null;
+
+        if (!obj.TryGetComponent(out Image image))
+        {
+            Destroy(obj);
+            return null;
+        }
+
+        image.rectTransform.localScale = Vector3.one;
+        image.rectTransform.localRotation = Quaternion.identity;
+        image.raycastTarget = false;
+
+        linePool.Add(image);
+
+        return image;
+    }
+
+    // ---------------------------------------------------------------
+    // Save / load
+
+    private void RestoreSelectedSquad(string squadId, string petName = null, bool alternate = false)
+    {
+        if (string.IsNullOrEmpty(squadId) || GameSession.Instance == null)
+            return;
+
+        SquadSO match = null;
+
+        if (availableSquads != null)
+        {
+            foreach (SquadSO squad in availableSquads)
             {
-                GameSession.Instance.RestoreSelectedSquad(squad, petName, alternate);
-                return;
+                if (squad != null && squad.squadId == squadId)
+                {
+                    match = squad;
+                    break;
+                }
             }
         }
+
+        // A class that is only in the main menu's list.
+        if (match == null)
+            match = GameSession.FindSquad(squadId);
+
+        if (match != null)
+            GameSession.Instance.RestoreSelectedSquad(match, petName, alternate);
     }
 
     public void SaveMap()
     {
-        if (GameSaverScript.Instance == null)
-            return;
-
-        if (!mapGenerated || currentWorld == null)
+        if (GameSaverScript.Instance == null || !mapGenerated || currentWorld == null)
             return;
 
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
-        if (playerData != null &&
-            playerData.IsInitialized() &&
-            playerData.IsDead())
-        {
+        if (playerData != null && playerData.IsInitialized() && playerData.IsDead())
             return;
-        }
 
         GameSaveData saveData = new GameSaveData();
+        GameSession session = GameSession.Instance;
 
-        saveData.selectedSquadId = GetSelectedSquadId();
-
-        if (GameSession.Instance != null)
+        if (session != null)
         {
-            saveData.petName = GameSession.Instance.PetName;
-            saveData.alternateLoadout = GameSession.Instance.AlternateLoadout;
+            SquadSO squad = session.GetSelectedSquad();
+
+            saveData.selectedSquadId = squad != null ? squad.squadId : "";
+            saveData.petName = session.PetName;
+            saveData.alternateLoadout = session.AlternateLoadout;
         }
+        else
+        {
+            saveData.selectedSquadId = "";
+        }
+
         saveData.worldId = currentWorld.worldId;
 
-        Dictionary<LevelNode, int> nodeIndices =
-            new Dictionary<LevelNode, int>();
+        List<LevelNode> allNodes = new List<LevelNode>(AllNodes);
+        Dictionary<LevelNode, int> nodeIndices = new Dictionary<LevelNode, int>();
 
-        List<LevelNode> allNodes = new List<LevelNode>();
-
-        foreach (List<LevelNode> row in mapNodes)
-        {
-            foreach (LevelNode node in row)
-            {
-                if (node == null)
-                    continue;
-
-                nodeIndices[node] = allNodes.Count;
-                allNodes.Add(node);
-            }
-        }
+        for (int i = 0; i < allNodes.Count; i++)
+            nodeIndices[allNodes[i]] = i;
 
         foreach (LevelNode node in allNodes)
         {
@@ -850,11 +813,7 @@ public class LevelMapManager : MonoBehaviour
                 column = node.Column,
                 x = node.Position.x,
                 y = node.Position.y,
-
-                encounterName = node.Encounter != null
-                    ? node.Encounter.encounterName
-                    : "",
-
+                encounterName = node.Encounter != null ? node.Encounter.encounterName : "",
                 isUnlocked = node.IsUnlocked,
                 isCompleted = node.IsCompleted,
                 nextNodes = new List<int>()
@@ -862,30 +821,19 @@ public class LevelMapManager : MonoBehaviour
 
             foreach (LevelNode nextNode in node.NextNodes)
             {
-                if (nextNode != null &&
-                    nodeIndices.TryGetValue(nextNode, out int index))
-                {
+                if (nextNode != null && nodeIndices.TryGetValue(nextNode, out int index))
                     savedNode.nextNodes.Add(index);
-                }
             }
 
             saveData.nodes.Add(savedNode);
         }
 
-        GameSaveData previousSave =
-            GameSaverScript.Instance.LoadGame();
+        GameSaveData previousSave = GameSaverScript.Instance.LoadGame();
 
         if (UpdateManager.Instance != null)
-        {
-            saveData.purchasedUpgradeIds =
-                UpdateManager.Instance.GetPurchasedUpgradeIds();
-        }
-        else if (previousSave != null &&
-                 previousSave.purchasedUpgradeIds != null)
-        {
-            saveData.purchasedUpgradeIds =
-                new List<string>(previousSave.purchasedUpgradeIds);
-        }
+            saveData.purchasedUpgradeIds = UpdateManager.Instance.GetPurchasedUpgradeIds();
+        else if (previousSave?.purchasedUpgradeIds != null)
+            saveData.purchasedUpgradeIds = new List<string>(previousSave.purchasedUpgradeIds);
 
         if (saveData.purchasedUpgradeIds == null)
             saveData.purchasedUpgradeIds = new List<string>();
@@ -900,16 +848,12 @@ public class LevelMapManager : MonoBehaviour
         GameSaverScript.Instance.SaveGame(saveData);
     }
 
-    private int GetPlayerHealthForSave(GameSaveData previousSave)
+    private static int GetPlayerHealthForSave(GameSaveData previousSave)
     {
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
-        if (playerData != null &&
-            playerData.IsInitialized() &&
-            playerData.IsAlive())
-        {
+        if (playerData != null && playerData.IsInitialized() && playerData.IsAlive())
             return playerData.GetHealth();
-        }
 
         if (previousSave != null && previousSave.HasPlayerHealth())
             return previousSave.playerHealth;
@@ -924,18 +868,15 @@ public class LevelMapManager : MonoBehaviour
 
         GameSaveData data = GameSaverScript.Instance.LoadGame();
 
-        if (data == null)
-            return false;
-
-        // Prevent loading a map belonging to a different world.
-        if (string.IsNullOrEmpty(data.worldId) ||
-            data.worldId != currentWorld.worldId)
+        // Never load a map that belongs to a different world.
+        if (data == null ||
+            string.IsNullOrEmpty(data.worldId) ||
+            data.worldId != currentWorld.worldId ||
+            data.nodes == null ||
+            data.nodes.Count == 0)
         {
             return false;
         }
-
-        if (data.nodes == null || data.nodes.Count == 0)
-            return false;
 
         RestoreSelectedSquad(data.selectedSquadId, data.petName, data.alternateLoadout);
 
@@ -958,24 +899,16 @@ public class LevelMapManager : MonoBehaviour
         {
             SavedNode savedNode = data.nodes[i];
 
-            if (savedNode == null ||
-                savedNode.row < 0 ||
-                savedNode.row >= mapNodes.Count)
-            {
+            if (savedNode == null || savedNode.row < 0 || savedNode.row >= mapNodes.Count)
                 continue;
-            }
-
-            EncounterDefinition encounter =
-                FindEncounterByName(savedNode.encounterName);
 
             LevelNode node = CreateNode(
                 savedNode.row,
                 savedNode.column,
                 new Vector2(savedNode.x, savedNode.y),
-                encounter,
+                FindEncounterByName(savedNode.encounterName),
                 savedNode.isUnlocked,
-                savedNode.isCompleted
-            );
+                savedNode.isCompleted);
 
             if (node == null)
                 continue;
@@ -991,21 +924,13 @@ public class LevelMapManager : MonoBehaviour
         {
             SavedNode savedNode = data.nodes[i];
 
-            if (savedNode == null ||
-                loadedNodes[i] == null ||
-                savedNode.nextNodes == null)
-            {
+            if (savedNode?.nextNodes == null || loadedNodes[i] == null)
                 continue;
-            }
 
             foreach (int nextIndex in savedNode.nextNodes)
             {
-                if (nextIndex >= 0 &&
-                    nextIndex < loadedNodes.Length &&
-                    loadedNodes[nextIndex] != null)
-                {
+                if (nextIndex >= 0 && nextIndex < loadedNodes.Length && loadedNodes[nextIndex] != null)
                     AddConnection(loadedNodes[i], loadedNodes[nextIndex]);
-                }
             }
         }
 
@@ -1016,24 +941,13 @@ public class LevelMapManager : MonoBehaviour
 
         ShowMap();
 
-        if (UpdateManager.Instance != null)
-        {
-            UpdateManager.Instance.RestorePurchasedUpgrades(
-                data.purchasedUpgradeIds ?? new List<string>()
-            );
-        }
+        UpdateManager.Instance?.RestorePurchasedUpgrades(data.purchasedUpgradeIds ?? new List<string>());
 
         RunStats.LoadFromSave(data.runStats);
 
-        if (PlayerDataManager.Instance != null)
-        {
-            PlayerDataManager.Instance.RestoreFromSave(
-                data.HasPlayerHealth() ? data.playerHealth : 0
-            );
-        }
+        PlayerDataManager.Instance?.RestoreFromSave(data.HasPlayerHealth() ? data.playerHealth : 0);
 
-        if (GameSession.Instance != null)
-            GameSession.Instance.FinishLoadingSavedRun();
+        GameSession.Instance?.FinishLoadingSavedRun();
 
         // A reward was won but not picked before the game closed: offer it now.
         if (data.pendingReward != GameSaveData.NoReward)
@@ -1046,229 +960,8 @@ public class LevelMapManager : MonoBehaviour
         return true;
     }
 
-    private void GeneratePaths()
-    {
-        if (mapNodes.Count < 2)
-            return;
-
-        for (int row = 0; row < mapNodes.Count - 1; row++)
-        {
-            List<LevelNode> current = mapNodes[row];
-            List<LevelNode> next = mapNodes[row + 1];
-
-            if (current.Count == 0 || next.Count == 0)
-                continue;
-
-            for (int i = 0; i < current.Count; i++)
-            {
-                int targetIndex = GetPrimaryTargetIndex(
-                    i,
-                    current.Count,
-                    next.Count
-                );
-
-                AddConnection(current[i], next[targetIndex]);
-            }
-
-            for (int i = 0; i < current.Count; i++)
-            {
-                if (next.Count < 2 || Random.value > 0.5f)
-                    continue;
-
-                int mainTarget = GetPrimaryTargetIndex(
-                    i,
-                    current.Count,
-                    next.Count
-                );
-
-                int direction = Random.value > 0.5f ? 1 : -1;
-                int extraIndex = mainTarget + direction;
-
-                if (extraIndex < 0 || extraIndex >= next.Count)
-                    extraIndex = mainTarget - direction;
-
-                if (extraIndex < 0 || extraIndex >= next.Count)
-                    continue;
-
-                AddConnection(current[i], next[extraIndex]);
-            }
-
-            foreach (LevelNode nextNode in next)
-            {
-                if (HasIncomingConnection(nextNode, current))
-                    continue;
-
-                LevelNode closest = GetClosestNode(nextNode, current);
-
-                if (closest != null)
-                    AddConnection(closest, nextNode);
-            }
-        }
-    }
-
-    private int GetPrimaryTargetIndex(
-        int currentIndex,
-        int currentCount,
-        int nextCount)
-    {
-        float ratio = (float)currentIndex /
-                      Mathf.Max(1, currentCount - 1);
-
-        return Mathf.Clamp(
-            Mathf.RoundToInt(ratio * (nextCount - 1)),
-            0,
-            nextCount - 1
-        );
-    }
-
-    private void AddConnection(LevelNode from, LevelNode to)
-    {
-        if (from != null && to != null &&
-            !from.NextNodes.Contains(to))
-        {
-            from.NextNodes.Add(to);
-        }
-    }
-
-    private bool HasIncomingConnection(
-        LevelNode target,
-        List<LevelNode> previousRow)
-    {
-        foreach (LevelNode node in previousRow)
-        {
-            if (node != null && node.NextNodes.Contains(target))
-                return true;
-        }
-
-        return false;
-    }
-
-    private void DrawLines2D()
-    {
-        foreach (Image line in linePool)
-        {
-            if (line != null)
-                line.gameObject.SetActive(false);
-        }
-
-        int lineIndex = 0;
-
-        foreach (List<LevelNode> row in mapNodes)
-        {
-            foreach (LevelNode node in row)
-            {
-                if (node == null)
-                    continue;
-
-                foreach (LevelNode nextNode in node.NextNodes)
-                {
-                    if (nextNode == null)
-                        continue;
-
-                    Image line = GetOrCreateLine(lineIndex++);
-
-                    if (line != null)
-                        SetupLineImage(line, node.Position, nextNode.Position);
-                }
-            }
-        }
-    }
-
-    private void SetupLineImage(
-        Image line,
-        Vector2 start,
-        Vector2 end)
-    {
-        if (line == null)
-            return;
-
-        RectTransform rect = line.rectTransform;
-
-        Vector2 direction = end - start;
-        float distance = direction.magnitude;
-
-        if (distance <= 0.001f)
-        {
-            line.gameObject.SetActive(false);
-            return;
-        }
-
-        Vector2 normalizedDirection = direction / distance;
-
-        Vector2 paddedStart =
-            start + normalizedDirection * lineEndPadding;
-
-        Vector2 paddedEnd =
-            end - normalizedDirection * lineEndPadding;
-
-        Vector2 finalDirection = paddedEnd - paddedStart;
-        float finalDistance = finalDirection.magnitude;
-
-        if (finalDistance <= 0.001f)
-        {
-            line.gameObject.SetActive(false);
-            return;
-        }
-
-        Vector2 finalPosition = centerLine
-            ? (paddedStart + paddedEnd) * 0.5f
-            : paddedStart;
-
-        rect.anchoredPosition = finalPosition;
-
-        rect.sizeDelta = new Vector2(
-            finalDistance,
-            lineWidth
-        );
-
-        float angle = Mathf.Atan2(
-            finalDirection.y,
-            finalDirection.x
-        ) * Mathf.Rad2Deg;
-
-        rect.localRotation = Quaternion.Euler(0f, 0f, angle);
-
-        line.gameObject.SetActive(true);
-    }
-
-    private Image GetOrCreateLine(int index)
-    {
-        if (index < linePool.Count)
-            return linePool[index];
-
-        if (linePrefab == null || lineParent == null)
-            return null;
-
-        GameObject obj = Instantiate(linePrefab, lineParent);
-
-        if (obj == null)
-            return null;
-
-        Image image = obj.GetComponent<Image>();
-
-        if (image == null)
-        {
-            Destroy(obj);
-            return null;
-        }
-
-        RectTransform rect = image.rectTransform;
-
-        rect.localScale = Vector3.one;
-        rect.localRotation = Quaternion.identity;
-
-        image.raycastTarget = false;
-
-        linePool.Add(image);
-
-        return image;
-    }
-
-    private void UnlockStartNode()
-    {
-        if (mapNodes.Count > 0 && mapNodes[0].Count > 0)
-            UnlockNode(mapNodes[0][0]);
-    }
+    // ---------------------------------------------------------------
+    // Picking and finishing levels
 
     private void UnlockNode(LevelNode node)
     {
@@ -1279,14 +972,20 @@ public class LevelMapManager : MonoBehaviour
         UpdateIconState(node);
     }
 
+    private LevelNode GetSelectableNode(IconBehav icon)
+    {
+        LevelNode node = icon != null ? FindNode(icon.transform) : null;
+
+        return node != null && node.IsUnlocked && !node.IsCompleted && node.Encounter != null
+            ? node
+            : null;
+    }
+
     public void SetCurrentNode(IconBehav icon)
     {
-        if (icon == null)
-            return;
+        LevelNode node = GetSelectableNode(icon);
 
-        LevelNode node = FindNode(icon.transform);
-
-        if (!IsNodeSelectable(node))
+        if (node == null)
             return;
 
         SelectRoute(node);
@@ -1296,22 +995,15 @@ public class LevelMapManager : MonoBehaviour
 
     public void HandleNodeClicked(IconBehav icon)
     {
-        if (icon == null)
+        LevelNode node = GetSelectableNode(icon);
+
+        if (node == null)
             return;
 
-        LevelNode node = FindNode(icon.transform);
+        EncounterManager encounterManager = FindFirstObjectByType<EncounterManager>();
 
-        if (!IsNodeSelectable(node))
+        if (encounterManager == null || encounterManager.IsEncounterRunning())
             return;
-
-        EncounterManager encounterManager =
-            FindFirstObjectByType<EncounterManager>();
-
-        if (encounterManager == null ||
-            encounterManager.IsEncounterRunning())
-        {
-            return;
-        }
 
         SelectRoute(node);
         currentNode = node;
@@ -1330,41 +1022,23 @@ public class LevelMapManager : MonoBehaviour
         encounterManager.StartEncounter();
     }
 
-    private bool IsNodeSelectable(LevelNode node)
-    {
-        return node != null &&
-               node.IsUnlocked &&
-               !node.IsCompleted &&
-               node.Encounter != null;
-    }
-
+    // Locks every other open level: the player committed to this route.
     private void SelectRoute(LevelNode selectedNode)
     {
-        if (selectedNode == null)
-            return;
-
-        foreach (List<LevelNode> row in mapNodes)
+        foreach (LevelNode node in AllNodes)
         {
-            foreach (LevelNode node in row)
-            {
-                if (node == null ||
-                    node == selectedNode ||
-                    node.IsCompleted)
-                {
-                    continue;
-                }
+            if (node == selectedNode || node.IsCompleted)
+                continue;
 
-                node.IsUnlocked = false;
-                UpdateIconState(node);
-            }
+            node.IsUnlocked = false;
+            UpdateIconState(node);
         }
 
         selectedNode.IsUnlocked = true;
         UpdateIconState(selectedNode);
     }
 
-    private void HandleEncounterVictory(
-        EncounterDefinition completedEncounter)
+    private void HandleEncounterVictory(EncounterDefinition completedEncounter)
     {
         if (currentNode == null)
             return;
@@ -1399,11 +1073,35 @@ public class LevelMapManager : MonoBehaviour
         if (upgradeChoiceUI == null)
             upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
 
+        EnableVictoryContinue();
+    }
+
+    private void EnableVictoryContinue()
+    {
         if (victoryManager == null)
             victoryManager = FindFirstObjectByType<VictoryManager>();
 
         if (victoryManager != null)
             victoryManager.SetContinueButtonInteractable(true);
+    }
+
+    private void CompleteCurrentNode()
+    {
+        if (currentNode == null)
+            return;
+
+        LevelNode completedNode = currentNode;
+
+        completedNode.IsCompleted = true;
+        completedNode.IsUnlocked = false;
+
+        UpdateIconState(completedNode);
+
+        foreach (LevelNode nextNode in completedNode.NextNodes)
+            UnlockNode(nextNode);
+
+        currentNode = null;
+        SaveMap();
     }
 
     public void OnReturnedToMap()
@@ -1420,6 +1118,13 @@ public class LevelMapManager : MonoBehaviour
         ShowPendingReward();
     }
 
+    private IEnumerator ShowPendingRewardNextFrame()
+    {
+        // Let the rest of the scene finish starting up first.
+        yield return null;
+        ShowPendingReward();
+    }
+
     // Shows the ring or artifact choice the player has won and not picked yet.
     private void ShowPendingReward()
     {
@@ -1433,12 +1138,8 @@ public class LevelMapManager : MonoBehaviour
             upgradeChoiceUI = FindFirstObjectByType<UpgradeChoiceUI>();
 
         if (upgradeChoiceUI == null)
-        {
             OnRewardSelected();
-            return;
-        }
-
-        if (pendingBossReward)
+        else if (pendingBossReward)
             upgradeChoiceUI.ShowArtifactChoices(OnRewardSelected);
         else
             upgradeChoiceUI.ShowRingChoices(OnRewardSelected);
@@ -1447,35 +1148,25 @@ public class LevelMapManager : MonoBehaviour
     private void OnRewardSelected()
     {
         rewardChoiceOpen = false;
+        pendingBossReward = false;
 
         if (runCompletePending)
         {
             runCompletePending = false;
-            pendingBossReward = false;
             CompleteRun();
             return;
         }
 
-        if (victoryManager == null)
-            victoryManager = FindFirstObjectByType<VictoryManager>();
-
-        if (victoryManager != null)
-            victoryManager.SetContinueButtonInteractable(true);
-
-        pendingBossReward = false;
-
+        EnableVictoryContinue();
         SaveMap();
     }
-
-    private string newUnlock;
 
     private void CompleteRun()
     {
         if (GameSaverScript.Instance != null)
             GameSaverScript.Instance.DeleteSave();
 
-        GameStateManager gameStateManager =
-            FindFirstObjectByType<GameStateManager>();
+        GameStateManager gameStateManager = FindFirstObjectByType<GameStateManager>();
 
         if (gameStateManager != null)
             gameStateManager.RunCompleted();
@@ -1487,52 +1178,31 @@ public class LevelMapManager : MonoBehaviour
 
         newUnlock = null;
 
-        RunCompleteUI.Show(
-            "Run complete",
-            message,
-            "Main menu",
-            RunFlow.ReturnToMainMenu
-        );
+        RunCompleteUI.Show("Run complete", message, "Main menu", RunFlow.ReturnToMainMenu);
     }
 
-    private void CompleteCurrentNode()
+    // ---------------------------------------------------------------
+    // Showing the map
+
+    private void SetMapObjectsActive(bool active)
     {
-        if (currentNode == null)
-            return;
-
-        LevelNode completedNode = currentNode;
-
-        completedNode.IsCompleted = true;
-        completedNode.IsUnlocked = false;
-
-        UpdateIconState(completedNode);
-
-        foreach (LevelNode nextNode in completedNode.NextNodes)
+        if (mapCanvas != null)
         {
-            if (nextNode != null && !nextNode.IsCompleted)
-                UnlockNode(nextNode);
+            mapCanvas.SetActive(active);
+            return;
         }
 
-        currentNode = null;
-        SaveMap();
+        if (iconParent != null)
+            iconParent.gameObject.SetActive(active);
+
+        if (lineParent != null)
+            lineParent.gameObject.SetActive(active);
     }
 
     public void HideMap()
     {
         SetWorldNameVisible(false);
-
-        if (mapCanvas != null)
-        {
-            mapCanvas.SetActive(false);
-        }
-        else
-        {
-            if (iconParent != null)
-                iconParent.gameObject.SetActive(false);
-
-            if (lineParent != null)
-                lineParent.gameObject.SetActive(false);
-        }
+        SetMapObjectsActive(false);
 
         SetupMusicManager();
 
@@ -1542,19 +1212,7 @@ public class LevelMapManager : MonoBehaviour
 
     public void ShowMap()
     {
-        if (mapCanvas != null)
-        {
-            mapCanvas.SetActive(true);
-        }
-        else
-        {
-            if (iconParent != null)
-                iconParent.gameObject.SetActive(true);
-
-            if (lineParent != null)
-                lineParent.gameObject.SetActive(true);
-        }
-
+        SetMapObjectsActive(true);
         SetWorldNameVisible(true);
 
         SetupMusicManager();
@@ -1565,28 +1223,38 @@ public class LevelMapManager : MonoBehaviour
 
     public void ToggleMap()
     {
-        bool visible = mapCanvas != null
-            ? mapCanvas.activeSelf
-            : iconParent != null && iconParent.gameObject.activeSelf;
-
-        if (visible)
+        if (IsMapVisible())
             HideMap();
         else
             ShowMap();
     }
+
+    public bool IsMapVisible()
+    {
+        if (mapCanvas != null)
+            return mapCanvas.activeSelf;
+
+        return iconParent != null && iconParent.gameObject.activeSelf;
+    }
+
+    private void SetupMusicManager()
+    {
+        if (musicManager == null)
+            musicManager = FindFirstObjectByType<musicManager>();
+    }
+
+    // ---------------------------------------------------------------
+    // Node icons
 
     private LevelNode FindNode(Transform target)
     {
         if (target == null)
             return null;
 
-        foreach (List<LevelNode> row in mapNodes)
+        foreach (LevelNode node in AllNodes)
         {
-            foreach (LevelNode node in row)
-            {
-                if (node != null && node.Transform == target)
-                    return node;
-            }
+            if (node.Transform == target)
+                return node;
         }
 
         return null;
@@ -1597,56 +1265,29 @@ public class LevelMapManager : MonoBehaviour
         if (node == null || node.Transform == null)
             return;
 
-        IconBehav icon = node.Transform.GetComponent<IconBehav>();
-
-        if (icon != null)
+        if (node.Transform.TryGetComponent(out IconBehav icon))
             icon.SetNodeState(node.IsUnlocked, node.IsCompleted);
 
-        SpriteRenderer sprite =
-            node.Transform.GetComponent<SpriteRenderer>();
-
-        if (sprite != null)
+        if (node.Transform.TryGetComponent(out SpriteRenderer sprite))
         {
             sprite.sortingLayerName = iconSortingLayerName;
-
-            sprite.sortingOrder = node.IsCompleted
-                ? completedIconSortingOrder
-                : node.IsUnlocked
-                    ? unlockedIconSortingOrder
-                    : lockedIconSortingOrder;
+            sprite.sortingOrder =
+                node.IsCompleted ? completedIconSortingOrder :
+                node.IsUnlocked ? unlockedIconSortingOrder :
+                lockedIconSortingOrder;
         }
 
-        Transform iconTransform =
-            node.Transform.Find("MapIconImage");
+        Transform picture = node.Transform.Find("MapIconImage");
 
-        if (iconTransform != null)
+        if (picture != null && picture.TryGetComponent(out Image mapIconImage))
         {
-            Image mapIconImage = iconTransform.GetComponent<Image>();
-
-            if (mapIconImage != null)
-            {
-                Sprite encounterSprite = defaultNodeIcon;
-
-                if (node.Encounter != null &&
-                    node.Encounter.mapNodeIcon != null)
-                {
-                    encounterSprite = node.Encounter.mapNodeIcon;
-                }
-
-                mapIconImage.sprite = encounterSprite;
-            }
+            mapIconImage.sprite = node.Encounter != null && node.Encounter.mapNodeIcon != null
+                ? node.Encounter.mapNodeIcon
+                : defaultNodeIcon;
         }
 
         StyleNodeIcon(node);
     }
-
-    // Waymark look for map nodes: the MapBG disc (Waymark sprite in the
-    // MapICON prefab) and icon are bright and bigger on the level you can
-    // play next, muted green with the cleared mark once beaten, and
-    // see-through and smaller while locked. The boss shows its crown.
-    [Header("Map Icon Style")]
-    [Tooltip("Shown instead of the level icon once a level is cleared.")]
-    [SerializeField] private Sprite clearedNodeIcon;
 
     private void StyleNodeIcon(LevelNode node)
     {
@@ -1670,8 +1311,7 @@ public class LevelMapManager : MonoBehaviour
                 ? (Color)new Color32(145, 151, 114, 255)
                 : new Color32(157, 145, 142, 128);
 
-        icon.rectTransform.localScale =
-            Vector3.one * (active ? 0.66f : 0.54f);
+        icon.rectTransform.localScale = Vector3.one * (active ? 0.66f : 0.54f);
         icon.preserveAspect = true;
         icon.color = active || node.IsCompleted
             ? Color.white
@@ -1683,106 +1323,38 @@ public class LevelMapManager : MonoBehaviour
         Transform crown = node.Transform.Find("Crown");
 
         if (crown != null)
-            crown.gameObject.SetActive(
-                node.Encounter != null && node.Encounter == bossEncounter);
+            crown.gameObject.SetActive(node.Encounter != null && node.Encounter == bossEncounter);
     }
 
-    private LevelNode GetClosestNode(
-        LevelNode target,
-        List<LevelNode> pool)
-    {
-        if (target == null || pool == null || pool.Count == 0)
-            return null;
-
-        LevelNode closest = null;
-        float minDistanceSqr = float.MaxValue;
-
-        foreach (LevelNode candidate in pool)
-        {
-            if (candidate == null)
-                continue;
-
-            float distanceSqr =
-                (target.Position - candidate.Position).sqrMagnitude;
-
-            if (distanceSqr < minDistanceSqr)
-            {
-                minDistanceSqr = distanceSqr;
-                closest = candidate;
-            }
-        }
-
-        return closest;
-    }
+    // ---------------------------------------------------------------
+    // Clearing and queries
 
     private void ClearMap()
     {
         if (iconParent != null)
         {
             for (int i = iconParent.childCount - 1; i >= 0; i--)
-            {
-                Transform child = iconParent.GetChild(i);
-
-                if (child != null)
-                    Destroy(child.gameObject);
-            }
+                Destroy(iconParent.GetChild(i).gameObject);
         }
 
-        foreach (Image line in linePool)
-        {
-            if (line != null)
-                line.gameObject.SetActive(false);
-        }
+        HideAllLines();
 
         mapNodes.Clear();
         currentNode = null;
         mapGenerated = false;
     }
 
-    public List<List<LevelNode>> GetMapNodes()
-    {
-        return mapNodes;
-    }
+    public List<List<LevelNode>> GetMapNodes() => mapNodes;
 
-    public LevelNode GetCurrentNode()
-    {
-        return currentNode;
-    }
+    public LevelNode GetCurrentNode() => currentNode;
 
-    public bool IsMapGenerated()
-    {
-        return mapGenerated;
-    }
+    public bool IsMapGenerated() => mapGenerated;
 
     public bool IsNodeUnlocked(int row, int column)
     {
-        if (row < 0 || row >= mapNodes.Count ||
-            column < 0 || column >= mapNodes[row].Count)
-        {
+        if (row < 0 || row >= mapNodes.Count || column < 0 || column >= mapNodes[row].Count)
             return false;
-        }
 
-        return mapNodes[row][column] != null &&
-               mapNodes[row][column].IsUnlocked;
-    }
-
-    public bool IsMapVisible()
-    {
-        if (mapCanvas != null)
-            return mapCanvas.activeSelf;
-
-        return iconParent != null &&
-               iconParent.gameObject.activeSelf;
-    }
-
-    public void RegenerateMap()
-    {
-        GenerateMap();
-    }
-
-    private void SetupMusicManager()
-    {
-        if (musicManager == null)
-            musicManager = FindFirstObjectByType<musicManager>();
+        return mapNodes[row][column] != null && mapNodes[row][column].IsUnlocked;
     }
 }

@@ -1,16 +1,48 @@
+using TMPro;
 using UnityEngine;
 
 // ISkipsEnemyTurn: an egg is on the enemy team but never takes a turn.
+//
+// The hatchling is spawned through EncounterSpawner.SpawnUnitDuringFight,
+// the same setup as wave enemies and Spawn Unit: character, passives,
+// encounter id, spawn particles. Killing the egg stops the hatch.
 public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 {
     [Header("Flight")]
-    [SerializeField] private float arcHeight = 2f;
-    [SerializeField] private int arcSamples = 50;
+    [Tooltip("Seconds every egg is in the air, near or far, so a volley " +
+             "of eggs flies and lands together. 0 = use the ability's " +
+             "Projectile Speed instead (far eggs take longer).")]
+    [SerializeField, Min(0f)] private float flightDuration = 1f;
+
+    [Tooltip("Height of the arc at its top (world units).")]
+    [SerializeField, Min(0f)] private float arcHeight = 4f;
+
+    [Tooltip("Extra arc height per tile thrown, so long throws arc higher.")]
+    [SerializeField, Min(0f)] private float arcHeightPerTile = 0.35f;
+
+    [Tooltip("Follow the egg with the camera while it flies " +
+             "(only when the camera is not in free mode).")]
+    [SerializeField] private bool cameraFollowsEgg = true;
+
+    [Tooltip("Grows with its height in the air and casts a shadow on the ground, so it looks like it comes up towards the camera.")]
+    [SerializeField] private FlightShadow.Settings heightJuice = new FlightShadow.Settings();
+
+    private readonly FlightShadow flightShadow = new FlightShadow();
+
+    [Header("Landing")]
+    [SerializeField] private AudioClip landingClip;
+    [SerializeField, Range(0f, 1f)] private float landingVolume = 0.8f;
 
     [Header("Hatching")]
     [SerializeField] private int roundsToHatch = 3;
     [SerializeField] private GameObject hatchEnemyPrefab;
     [SerializeField] private CharacterSO hatchCharacter;
+
+    [Tooltip("The hatchling waits until the next round before it acts.")]
+    [SerializeField] private bool hatchlingWaitsARound = false;
+
+    [Tooltip("Optional text that shows the rounds left until it hatches.")]
+    [SerializeField] private TMP_Text countdownText;
 
     [Header("References")]
     [SerializeField] private GridManager gridManager;
@@ -20,12 +52,9 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
     private Vector3 targetPosition;
     private Quaternion originalRotation;
 
-    private float speed = 8f;
     private float flightTime;
     private float elapsedTime;
-
-    private float[] arcDistances;
-    private float totalArcLength;
+    private float currentArcHeight;
 
     private bool initialized;
     private bool hasLanded;
@@ -51,7 +80,6 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             roundManager = FindFirstObjectByType<RoundManager>();
 
         this.targetPosition = targetPosition;
-        this.speed = Mathf.Max(0.01f, speed);
         this.attacker = attacker;
 
         startPosition = transform.position;
@@ -64,87 +92,35 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         obstacleRegistered = false;
         initialized = true;
 
-        BuildArcDistanceTable();
+        float distance = Vector2.Distance(startPosition, targetPosition);
+        float tileSize = gridManager != null
+            ? Mathf.Max(0.01f, Vector3.Distance(
+                gridManager.GridToWorldPosition(Vector2Int.zero),
+                gridManager.GridToWorldPosition(Vector2Int.right)))
+            : 1f;
 
-        flightTime = Mathf.Max(
-            0.05f,
-            totalArcLength / this.speed
-        );
+        currentArcHeight = arcHeight + arcHeightPerTile * (distance / tileSize);
+
+        // Same air time for every egg; or, with no duration set, the
+        // ability's speed over the ground.
+        flightTime = flightDuration > 0f
+            ? flightDuration
+            : Mathf.Max(0.05f, distance / Mathf.Max(0.01f, speed));
+
+        if (cameraFollowsEgg && CanvasJuiceManager.Instance != null)
+            CanvasJuiceManager.Instance.FollowWhile(transform, IsInFlight);
+
+        flightShadow.Begin(transform, startPosition, heightJuice);
     }
 
+    // A real throw: steady over the ground, up and down like a ball.
     private Vector3 GetArcPosition(float t)
     {
-        Vector3 position = Vector3.Lerp(
-            startPosition,
-            targetPosition,
-            t
-        );
+        Vector3 position = Vector3.Lerp(startPosition, targetPosition, t);
 
-        position.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
+        position.y += 4f * t * (1f - t) * currentArcHeight;
 
         return position;
-    }
-
-    private void BuildArcDistanceTable()
-    {
-        int samples = Mathf.Max(2, arcSamples);
-
-        arcDistances = new float[samples + 1];
-
-        Vector3 previousPosition = GetArcPosition(0f);
-
-        totalArcLength = 0f;
-        arcDistances[0] = 0f;
-
-        for (int i = 1; i <= samples; i++)
-        {
-            float t = (float)i / samples;
-
-            Vector3 currentPosition = GetArcPosition(t);
-
-            totalArcLength += Vector3.Distance(
-                previousPosition,
-                currentPosition
-            );
-
-            arcDistances[i] = totalArcLength;
-            previousPosition = currentPosition;
-        }
-    }
-
-    private float GetArcProgress(float distance)
-    {
-        if (totalArcLength <= 0f)
-            return 1f;
-
-        distance = Mathf.Clamp(
-            distance,
-            0f,
-            totalArcLength
-        );
-
-        for (int i = 1; i < arcDistances.Length; i++)
-        {
-            if (arcDistances[i] >= distance)
-            {
-                float segmentLength =
-                    arcDistances[i] - arcDistances[i - 1];
-
-                float segmentProgress =
-                    segmentLength > 0f
-                        ? (distance - arcDistances[i - 1]) /
-                          segmentLength
-                        : 0f;
-
-                return Mathf.Lerp(
-                    (float)(i - 1) / arcSamples,
-                    (float)i / arcSamples,
-                    segmentProgress
-                );
-            }
-        }
-
-        return 1f;
     }
 
     private void Update()
@@ -154,22 +130,22 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
 
         elapsedTime += Time.deltaTime;
 
-        float distanceTravelled = Mathf.Min(
-            elapsedTime * speed,
-            totalArcLength
-        );
-
-        float t = GetArcProgress(distanceTravelled);
+        float t = Mathf.Clamp01(elapsedTime / flightTime);
 
         transform.position = GetArcPosition(t);
         transform.rotation = originalRotation;
 
-        if (elapsedTime >= flightTime)
+        // 0 on the ground, 1 at the top; the shadow stays on the ground.
+        flightShadow.Update(4f * t * (1f - t), Vector3.Lerp(startPosition, targetPosition, t));
+
+        if (t >= 1f)
             Land();
     }
 
     private void Land()
     {
+        flightShadow.End();
+
         if (hasLanded)
             return;
 
@@ -183,6 +159,16 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             gridManager != null
                 ? gridManager.WorldToGridPosition(targetPosition)
                 : Vector2Int.zero;
+
+        // Something moved onto the tile while the egg was in the air:
+        // roll onto the closest free tile next to it instead of
+        // stacking on top of a unit.
+        if (gridManager != null &&
+            !IsFreeTile(landedGridPosition) &&
+            TryGetFreeTileNear(landedGridPosition, out Vector2Int freeTile))
+        {
+            landedGridPosition = freeTile;
+        }
 
         if (gridManager != null)
         {
@@ -205,6 +191,8 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             transform.position = targetPosition;
         }
 
+        GameAudio.PlaySfxAtPoint(landingClip, transform.position, landingVolume);
+
         if (attacker != null)
             attacker.OnEggLanded();
 
@@ -214,6 +202,14 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
     private void StartHatchCountdown()
     {
         roundsRemaining = Mathf.Max(1, roundsToHatch);
+        UpdateCountdownText();
+
+        if (hatchEnemyPrefab == null)
+        {
+            Debug.LogWarning(
+                $"{name}: no Hatch Enemy Prefab set, this egg will never hatch.",
+                this);
+        }
 
         if (roundManager == null)
             roundManager = FindFirstObjectByType<RoundManager>();
@@ -222,6 +218,7 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             return;
 
         roundManager.OnRoundChanged += HandleRoundChanged;
+        TideManager.TideChanged += HandleTideChanged;
     }
 
     private void HandleRoundChanged(int currentRound)
@@ -229,10 +226,89 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         if (!hasLanded || hasHatched)
             return;
 
+        // A killed egg is only switched off, not destroyed: it must
+        // not hatch any more.
+        if (IsEggDead())
+        {
+            ReleaseEgg();
+            return;
+        }
+
         roundsRemaining--;
+        UpdateCountdownText();
 
         if (roundsRemaining <= 0)
             Hatch();
+    }
+
+    public bool IsInFlight() => initialized && !hasLanded;
+
+    public Vector3 GetTargetPosition() => targetPosition;
+
+    private bool IsEggDead()
+    {
+        HealthManager health = GetComponent<HealthManager>();
+
+        return !gameObject.activeInHierarchy ||
+               (health != null && health.IsDead());
+    }
+
+    private void UpdateCountdownText()
+    {
+        if (countdownText == null)
+            return;
+
+        countdownText.text = Mathf.Max(0, roundsRemaining).ToString();
+    }
+
+    private bool IsFreeTile(Vector2Int cell)
+    {
+        if (gridManager == null || !gridManager.IsInsideGrid(cell))
+            return false;
+
+        return !gridManager.IsWalkableObstacle(cell) &&
+               !gridManager.IsCellOccupied(cell) &&
+               !gridManager.HasHealthManagerObstacle(cell, gameObject);
+    }
+
+    private bool TryGetFreeTileNear(Vector2Int center, out Vector2Int tile)
+    {
+        return TryGetFreeTileNear(center, 1, out tile);
+    }
+
+    // "size" = how many tiles wide the unit that goes there is.
+    private bool TryGetFreeTileNear(Vector2Int center, int size, out Vector2Int tile)
+    {
+        tile = center;
+
+        // Sides first, then corners.
+        Vector2Int[] offsets =
+        {
+            Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right,
+            new Vector2Int(1, 1), new Vector2Int(-1, 1),
+            new Vector2Int(1, -1), new Vector2Int(-1, -1)
+        };
+
+        int start = Random.Range(0, 4);
+
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            // Random start among the sides so eggs don't all roll the same way.
+            int index = i < 4 ? (start + i) % 4 : i;
+            Vector2Int candidate = center + offsets[index];
+
+            bool free = size <= 1
+                ? IsFreeTile(candidate)
+                : gridManager.IsAreaFree(candidate, size, gameObject);
+
+            if (free)
+            {
+                tile = candidate;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void Hatch()
@@ -267,35 +343,27 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             obstacleRegistered = false;
         }
 
-        Vector3 spawnPosition =
-            gridManager.GridToWorldPosition(
-                landedGridPosition
-            );
+        // The egg's own health counts as an obstacle on its tile, which
+        // made PlaceUnit refuse the hatchling. Switch it off while hatching.
+        HealthManager eggHealth = GetComponent<HealthManager>();
+        bool eggHealthWasEnabled = eggHealth != null && eggHealth.enabled;
 
-        GameObject enemy = Instantiate(
-            hatchEnemyPrefab,
-            spawnPosition,
-            Quaternion.identity
-        );
+        if (eggHealthWasEnabled)
+            eggHealth.enabled = false;
 
-        if (enemy == null)
+        // Own tile first; if a unit stands there, the closest free side.
+        GameObject hatchling = SpawnHatchling(landedGridPosition);
+
+        if (hatchling == null &&
+            TryGetFreeTileNear(landedGridPosition, GetHatchlingSize(), out Vector2Int sideTile))
         {
-            RestoreEggObstacle();
-            return;
+            hatchling = SpawnHatchling(sideTile);
         }
 
-        // The hatch character decides health, team, abilities and movement.
-        if (hatchCharacter != null)
-            AttackUnit.ApplyCharacter(enemy, hatchCharacter);
-
-        bool placed = gridManager.PlaceUnit(
-            enemy,
-            landedGridPosition
-        );
-
-        if (!placed)
+        if (hatchling == null)
         {
-            Destroy(enemy);
+            if (eggHealthWasEnabled)
+                eggHealth.enabled = true;
 
             // Keep the egg blocking the tile and retry next round.
             RestoreEggObstacle();
@@ -308,6 +376,103 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         UnsubscribeFromRoundManager();
 
         Destroy(gameObject);
+    }
+
+    // How many tiles wide the hatchling is (big hatchlings need room).
+    private int GetHatchlingSize()
+    {
+        CharacterSO character = hatchCharacter;
+
+        if (character == null && hatchEnemyPrefab != null)
+        {
+            UnitData data = hatchEnemyPrefab.GetComponent<UnitData>();
+
+            if (data != null)
+                character = data.GetCharacter();
+        }
+
+        return character != null ? Mathf.Max(1, character.GetFootprintSize()) : 1;
+    }
+
+    private GameObject SpawnHatchling(Vector2Int tile)
+    {
+        EncounterSpawner spawner = FindFirstObjectByType<EncounterSpawner>();
+
+        // Same setup as wave enemies: kills, tally and victory all count it.
+        if (spawner != null)
+        {
+            return spawner.SpawnUnitDuringFight(
+                hatchEnemyPrefab,
+                hatchCharacter,
+                tile,
+                null,
+                hatchlingWaitsARound);
+        }
+
+        // No spawner in the scene (test scenes): set it up by hand.
+        GameObject enemy = Instantiate(
+            hatchEnemyPrefab,
+            gridManager.GridToWorldPosition(tile),
+            Quaternion.identity);
+
+        if (hatchCharacter != null)
+            AttackUnit.ApplyCharacter(enemy, hatchCharacter);
+
+        PassiveManager passives = enemy.GetComponent<PassiveManager>();
+
+        if (passives != null)
+        {
+            CharacterSO character = hatchCharacter;
+
+            if (character == null)
+            {
+                UnitData data = enemy.GetComponent<UnitData>();
+
+                if (data != null)
+                    character = data.GetCharacter();
+            }
+
+            passives.InitializePassives(
+                character != null ? character.GetPassives() : null);
+        }
+
+        if (!gridManager.PlaceUnit(enemy, tile))
+        {
+            Destroy(enemy);
+            return null;
+        }
+
+        return enemy;
+    }
+
+    // The egg was killed: stop counting and free its tile.
+    private void ReleaseEgg()
+    {
+        UnsubscribeFromRoundManager();
+
+        if (obstacleRegistered && !hasHatched && gridManager != null)
+        {
+            gridManager.UnregisterWalkableObstacle(landedGridPosition);
+            obstacleRegistered = false;
+        }
+    }
+
+    private void OnDisable()
+    {
+        // HealthManager.Die switches the egg off instead of destroying
+        // it, so OnDestroy never ran and the tile stayed blocked.
+        if (hasLanded && !hasHatched)
+            ReleaseEgg();
+
+        // Gone while still in the air: the thrower waits for the landing
+        // to end its attack, so tell it, or its turn never finishes.
+        if (initialized && !hasLanded)
+        {
+            initialized = false;
+
+            if (attacker != null)
+                attacker.OnEggLanded();
+        }
     }
 
     private void RestoreEggObstacle()
@@ -330,14 +495,71 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
         obstacleRegistered = true;
     }
 
+    // The tide shrank the board and this egg's tile is gone: roll it to
+    // the closest free tile that is still on the board (units are
+    // pushed the same way by the GridManager).
+    private void HandleTideChanged()
+    {
+        if (!hasLanded || hasHatched || gridManager == null)
+            return;
+
+        if (gridManager.IsInsideGrid(landedGridPosition))
+            return;
+
+        // The grid already dropped the old obstacle cell.
+        obstacleRegistered = false;
+
+        if (!TryGetClosestFreeTileOnBoard(landedGridPosition, out Vector2Int tile))
+            return;
+
+        Vector3 from = transform.position;
+
+        landedGridPosition = tile;
+        transform.position = gridManager.GridToWorldPosition(tile);
+
+        RestoreEggObstacle();
+
+        TidePushEffect.Play(gameObject, from, new TidePushEffect.Settings());
+    }
+
+    private bool TryGetClosestFreeTileOnBoard(Vector2Int from, out Vector2Int result)
+    {
+        result = from;
+        int best = int.MaxValue;
+
+        for (int x = gridManager.GetMinX(); x <= gridManager.GetMaxX(); x++)
+        {
+            for (int y = gridManager.GetMinY(); y <= gridManager.GetMaxY(); y++)
+            {
+                Vector2Int cell = new Vector2Int(x, y);
+
+                if (!IsFreeTile(cell))
+                    continue;
+
+                int distance = (cell - from).sqrMagnitude;
+
+                if (distance < best)
+                {
+                    best = distance;
+                    result = cell;
+                }
+            }
+        }
+
+        return best != int.MaxValue;
+    }
+
     private void UnsubscribeFromRoundManager()
     {
+        TideManager.TideChanged -= HandleTideChanged;
+
         if (roundManager != null)
             roundManager.OnRoundChanged -= HandleRoundChanged;
     }
 
     private void OnDestroy()
     {
+        flightShadow.End();
         UnsubscribeFromRoundManager();
 
         // If the egg is destroyed before hatching,

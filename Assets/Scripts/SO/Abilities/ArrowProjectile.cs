@@ -297,6 +297,24 @@ public class ArrowProjectile : MonoBehaviour
         if (owner == null || target == null)
             return false;
 
+        AttackUnit ownerUnit =
+            owner.GetComponent<AttackUnit>();
+
+        AttackUnit targetUnit =
+            target.GetComponent<AttackUnit>();
+
+        // No friendly fire: abilities set to target "Any" (so they can
+        // hit barrels) used to also hit the shooter's own team on the
+        // way, e.g. a turret arrow flying through the hero. Explosive
+        // barrels can still be shot by anyone the ability allows.
+        if (ownerUnit != null &&
+            targetUnit != null &&
+            ownerUnit.GetTeam() == targetUnit.GetTeam() &&
+            target.GetComponentInParent<ExplosiveBarrel>() == null)
+        {
+            return false;
+        }
+
         if (ability != null)
         {
             return ability.CanTargetObject(
@@ -304,12 +322,6 @@ public class ArrowProjectile : MonoBehaviour
                 target
             );
         }
-
-        AttackUnit ownerUnit =
-            owner.GetComponent<AttackUnit>();
-
-        AttackUnit targetUnit =
-            target.GetComponent<AttackUnit>();
 
         if (ownerUnit == null || targetUnit == null)
             return false;
@@ -338,9 +350,15 @@ public class ArrowProjectile : MonoBehaviour
                 ? ability.GetAttackType()
                 : (AbilitySO.AttackType?)null;
 
+        // Crit roll per target hit, like the chain lightning (arrows
+        // showed a crit chance but never rolled it).
+        int finalDamage = ability != null
+            ? ability.CalculateDamage(owner, damage, out _)
+            : damage;
+
         // Pass this arrow's unique attack ID.
         health.TakeDamage(
-            damage,
+            finalDamage,
             damageType,
             attackType,
             owner,

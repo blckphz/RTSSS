@@ -458,10 +458,15 @@ public class StatusEffectManager : MonoBehaviour,
         GameObject target,
         List<string> labels)
     {
-        StatusEffectManager manager =
-            Find(ResolveUnit(target));
+        if (labels == null)
+            return;
 
-        if (manager == null || labels == null)
+        AttackUnit unit = ResolveUnit(target);
+
+
+        StatusEffectManager manager = Find(unit);
+
+        if (manager == null)
             return;
 
         for (int i = 0; i < manager.active.Count; i++)
@@ -473,12 +478,18 @@ public class StatusEffectManager : MonoBehaviour,
                     ? $" x{entry.stacks}"
                     : "";
 
-            labels.Add(
-                $"{entry.effect.GetEffectName()}{stacks} " +
-                $"({entry.remainingTurns})"
-            );
+            // Effects that last until taken away have no turn count.
+            string turns = entry.remainingTurns >= UntilRemoved
+                ? ""
+                : $" ({entry.remainingTurns})";
+
+            labels.Add($"{entry.effect.GetEffectName()}{stacks}{turns}");
         }
     }
+
+    // Duration for effects that stay until something removes them
+    // (terrain effects, auras).
+    public const int UntilRemoved = 999;
 
     public void OnRoundStart()
     {

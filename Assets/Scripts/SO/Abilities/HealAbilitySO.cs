@@ -85,6 +85,12 @@ public class HealAbilitySO : AbilitySO
             return false;
         }
 
+        // Day/night and "can't use after moving" were skipped for heals.
+        if (!CanUseDuringCurrentTime() || !CanUseAfterMovement(user))
+        {
+            return false;
+        }
+
         if (
             !gridManager.IsInsideGrid(
                 targetPosition
@@ -301,7 +307,10 @@ public class HealAbilitySO : AbilitySO
 
     public override bool TryGetCustomStatLine(AttackUnit user, out string line)
     {
-        line = $"Heal: {GetHealAmount()} | Range: {GetRange()}";
+        // Effective range: includes range upgrades, like the grid shows.
+        int range = GetEffectiveRange(user != null ? user.gameObject : null);
+
+        line = $"Heal: {GetHealAmount()} | Range: {range}";
         return true;
     }
 }

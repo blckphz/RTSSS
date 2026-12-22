@@ -67,8 +67,30 @@ public class AttackUnit : MonoBehaviour
         NeutralType
     }
 
+    // Every AttackUnit that exists, so CombatUtility doesn't have to
+    // search the whole scene each time it needs the units.
+    private static readonly List<AttackUnit> registry = new List<AttackUnit>();
+    public static IReadOnlyList<AttackUnit> Registry => registry;
+
+    private void OnDestroy()
+    {
+        registry.Remove(this);
+    }
+
+    // Killed or switched off in the middle of an attack: the attack can
+    // never finish now, and whoever waits for it (the enemy turn) would
+    // wait forever.
+    private void OnDisable()
+    {
+        if (attackInProgress)
+            ClearPendingAttack();
+    }
+
     private void Awake()
     {
+        if (!registry.Contains(this))
+            registry.Add(this);
+
         CacheReferences();
 
         if (cachedGridManager != null)
@@ -167,6 +189,9 @@ public class AttackUnit : MonoBehaviour
 
     private DayNightManager GetDayNightManager()
     {
+        if (dayNightManager == null)
+            dayNightManager = DayNightManager.Instance;
+
         if (dayNightManager == null)
             dayNightManager = FindFirstObjectByType<DayNightManager>();
 
@@ -534,7 +559,11 @@ public class AttackUnit : MonoBehaviour
 
     public bool AttackAtTile(Vector2Int targetTile, AbilitySO selectedAbility)
     {
-        if (!CombatUtility.IsPlayerTurnInputAllowed(this) ||
+        // The input lock is for the player's side only. Before, it also
+        // refused every enemy, so an enemy could never aim at a tile.
+        bool playerSide = GetTeam() == Team.Player || GetTeam() == Team.Ally;
+
+        if ((playerSide && !CombatUtility.IsPlayerTurnInputAllowed(this)) ||
             !CanAttack() || attackInProgress || selectedAbility == null)
             return false;
 
@@ -725,10 +754,30 @@ public class AttackUnit : MonoBehaviour
         OnAttackAnimationFinished();
     }
 
+    // Longest an attack may take before it is given up on (a missing
+    // animation event, a projectile that never reports back).
+    private const float AttackTimeout = 10f;
+
     public IEnumerator WaitForCurrentAttackFinished()
     {
+        float waited = 0f;
+
         while (attackInProgress)
+        {
+            waited += Time.unscaledDeltaTime;
+
+            if (waited >= AttackTimeout)
+            {
+                Debug.LogWarning(
+                    $"{name}: attack did not finish in {AttackTimeout} seconds, ending it so the turn can go on.",
+                    this);
+
+                ClearPendingAttack();
+                yield break;
+            }
+
             yield return null;
+        }
     }
 
     private void TriggerAttackVisuals(
@@ -892,7 +941,9 @@ public class AttackUnit : MonoBehaviour
         return IsValidTarget(target, null);
     }
 
-    private bool IsValidTarget(GameObject target, AbilitySO selectedAbility)
+    // With an ability, that ability's own rule counts too (an enemy
+    // shooting an explosive barrel, which is on its own team).
+    public bool IsValidTarget(GameObject target, AbilitySO selectedAbility)
     {
         if (target == null || target == gameObject || healthManager == null)
             return false;
@@ -942,8 +993,16 @@ public class AttackUnit : MonoBehaviour
             return abilityAllowsTarget;
         }
 
-        return targetTeam != attackerTeam;
+        // Player and Ally are one side: the turret must never shoot the
+        // beacon (Ally) just because it is a different team.
+        return !IsSameSide(attackerTeam, targetTeam);
     }
+
+    private static bool IsPlayerSide(Team team) =>
+        team == Team.Player || team == Team.Ally;
+
+    private static bool IsSameSide(Team a, Team b) =>
+        a == b || (IsPlayerSide(a) && IsPlayerSide(b));
 
     public bool CanAttack()
     {

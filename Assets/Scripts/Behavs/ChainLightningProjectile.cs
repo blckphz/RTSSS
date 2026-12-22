@@ -91,7 +91,9 @@ public class ChainLightningProjectile : MonoBehaviour
 
     private void Update()
     {
-        if (currentTarget == null)
+        // A dead unit is only switched off, not destroyed: skip it
+        // instead of flying on and "hitting" (and stunning) the corpse.
+        if (currentTarget == null || !currentTarget.activeInHierarchy)
         {
             StartNextTarget();
             return;

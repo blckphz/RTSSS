@@ -648,8 +648,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6a82be661003a55408b38546ff5f42d8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EggBehav
-  arcHeight: 3
-  arcSamples: 50
+  flightDuration: 1
+  arcHeight: 4
+  arcHeightPerTile: 0.35
+  cameraFollowsEgg: 1
+  landingClip: {fileID: 8300000, guid: e8afa8ac34fa5704684b2be3605e2c6a, type: 3}
+  landingVolume: 0.8
   roundsToHatch: 3
   hatchEnemyPrefab: {fileID: 3672387048786953020, guid: 6e00f55d2c6a7db47b62e33575cb0e37, type: 3}
   hatchCharacter: {fileID: 11400000, guid: 8a447fb6e71e8cf42b0ecbeb262a0310, type: 2}

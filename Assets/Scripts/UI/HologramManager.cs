@@ -35,6 +35,9 @@ public class HologramManager : MonoBehaviour
     [Tooltip("On: only during your setup phase. Off: also during the enemy turn.")]
     [SerializeField] private bool onlyDuringPlayerTurn = false;
 
+    [Tooltip("Only show the ghost and line of the enemy under the mouse.")]
+    [SerializeField] private bool onlyHoveredEnemy = true;
+
     [Tooltip("Hide the ghosts while an ability is selected.")]
     [SerializeField] private bool hideWhenAbilitySelected = true;
 
@@ -144,6 +147,16 @@ public class HologramManager : MonoBehaviour
 
         refreshTimer -= Time.unscaledDeltaTime;
 
+        // Hovering another enemy (or none) switches the ghost at once.
+        AttackUnit hovered = GetHoveredEnemy();
+
+        if (hovered != lastHoveredEnemy)
+        {
+            lastHoveredEnemy = hovered;
+            refreshTimer = refreshInterval;
+            RefreshHologram();
+        }
+
         // While one of your units walks, the ghosts keep showing what
         // they showed before the walk; they update when it stops.
         if (refreshTimer <= 0f && !IsNonEnemyWalking())
@@ -233,6 +246,28 @@ public class HologramManager : MonoBehaviour
         refreshTimer = 0f;
     }
 
+    private AttackUnit lastHoveredEnemy;
+
+    // The AI-controlled unit under the mouse, or null.
+    private static AttackUnit GetHoveredEnemy()
+    {
+        HoverInfoTrigger hovered = HoverInfoTrigger.CurrentHovered;
+
+        if (hovered == null)
+            return null;
+
+        AttackUnit unit = hovered.GetAttackUnit();
+
+        if (unit == null || unit.IsDead())
+            return null;
+
+        UnitMoveBrain moveBrain = unit.GetComponent<UnitMoveBrain>();
+
+        return moveBrain != null && moveBrain.CanUseAIMovement()
+            ? unit
+            : null;
+    }
+
     private bool IsNonEnemyWalking()
     {
         walkingNonEnemies.RemoveWhere(unit => unit == null || !unit.IsMoving());
@@ -254,6 +289,8 @@ public class HologramManager : MonoBehaviour
 
         seen.Clear();
 
+        AttackUnit hoveredEnemy = onlyHoveredEnemy ? GetHoveredEnemy() : null;
+
         List<AttackUnit> enemies = CombatUtility.GetUnitsByTeam(Team.Enemy);
 
         if (enemies != null)
@@ -271,6 +308,15 @@ public class HologramManager : MonoBehaviour
                     continue;
 
                 seen.Add(enemy);
+
+                // Not the hovered enemy: no ghost.
+                if (onlyHoveredEnemy && enemy != hoveredEnemy)
+                {
+                    if (ghosts.TryGetValue(enemy, out Ghost hidden))
+                        HideGhost(hidden);
+
+                    continue;
+                }
 
                 Ghost ghost = GetGhost(enemy, moveBrain);
 
@@ -315,12 +361,10 @@ public class HologramManager : MonoBehaviour
             return true;
         }
 
-        BossLobsterBrain bossBrain = enemy.GetComponent<BossLobsterBrain>();
-
-        bool predicted =
-            bossBrain != null && bossBrain.IsRetreating()
-                ? TryGetRetreatPrediction(bossBrain, moveBrain, out tile)
-                : moveBrain.TryGetPredictedMoveTile(out tile, true);
+        // A boss with its own walk (the lobster retreating) is asked by
+        // the move brain itself (ICustomMovePreview), so the ghost shows
+        // the same tile the boss will really walk to.
+        bool predicted = moveBrain.TryGetPredictedMoveTile(out tile, true);
 
         if (!predicted)
             return false;
@@ -328,41 +372,6 @@ public class HologramManager : MonoBehaviour
         // Staying on its own tile is not a walk.
         return !moveBrain.TryGetCurrentTile(out Vector2Int current) ||
                current != tile;
-    }
-
-    private bool TryGetRetreatPrediction(
-        BossLobsterBrain bossBrain,
-        UnitMoveBrain moveBrain,
-        out Vector2Int predictedTile)
-    {
-        predictedTile = Vector2Int.zero;
-
-        if (!moveBrain.TryGetCurrentTile(out Vector2Int currentTile))
-            return false;
-
-        Vector2Int spawnTile = bossBrain.GetSpawnTile();
-
-        if (currentTile == spawnTile)
-        {
-            predictedTile = currentTile;
-            return true;
-        }
-
-        int movementRange = moveBrain.GetMoveRange();
-
-        if (movementRange <= 0)
-            return false;
-
-        retreatPath.Clear();
-
-        if (!moveBrain.GetPreviewPath(spawnTile, retreatPath) ||
-            retreatPath.Count < 2)
-            return false;
-
-        predictedTile = retreatPath[
-            Mathf.Min(movementRange, retreatPath.Count - 1)];
-
-        return true;
     }
 
     // ------------------------------------------------------------

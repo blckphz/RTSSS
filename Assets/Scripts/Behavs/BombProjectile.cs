@@ -2,6 +2,12 @@ using UnityEngine;
 
 public class BombProjectile : MonoBehaviour
 {
+    [Header("Height")]
+    [Tooltip("Grows with its height in the air and casts a shadow on the ground, so it looks like it comes up towards the camera.")]
+    [SerializeField] private FlightShadow.Settings heightJuice = new FlightShadow.Settings();
+
+    private readonly FlightShadow flightShadow = new FlightShadow();
+
     private GameObject user;
     private AbilitySO sourceAbility;
 
@@ -128,6 +134,13 @@ public class BombProjectile : MonoBehaviour
         elapsedTime = 0f;
         hasExploded = false;
         initialized = true;
+
+        flightShadow.Begin(transform, startPosition, heightJuice);
+    }
+
+    private void OnDestroy()
+    {
+        flightShadow.End();
     }
 
     private void Update()
@@ -144,7 +157,12 @@ public class BombProjectile : MonoBehaviour
             targetPosition,
             t);
 
-        position.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
+        float height = Mathf.Sin(t * Mathf.PI);
+
+        // Ground point first: that's where the shadow goes.
+        flightShadow.Update(height, position);
+
+        position.y += height * arcHeight;
 
         transform.position = position;
         transform.rotation = originalRotation;
@@ -160,6 +178,8 @@ public class BombProjectile : MonoBehaviour
 
         hasExploded = true;
         initialized = false;
+
+        flightShadow.End();
 
         if (explosionPrefab == null)
         {

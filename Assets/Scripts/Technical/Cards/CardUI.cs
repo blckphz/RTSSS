@@ -174,6 +174,10 @@ public class CardUI :
 
         transform.localScale = originalScale * hoverScale;
 
+        // On top of the other cards in the hand while hovered.
+        hoverSiblingIndex = transform.GetSiblingIndex();
+        transform.SetAsLastSibling();
+
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCardHover();
     }
@@ -186,6 +190,20 @@ public class CardUI :
             return;
 
         transform.localScale = originalScale;
+        RestoreHoverSibling();
+    }
+
+    private int hoverSiblingIndex = -1;
+
+    private void RestoreHoverSibling()
+    {
+        if (hoverSiblingIndex < 0)
+            return;
+
+        if (transform.parent != null)
+            transform.SetSiblingIndex(Mathf.Min(hoverSiblingIndex, transform.parent.childCount - 1));
+
+        hoverSiblingIndex = -1;
     }
 
     public void OnBeginDrag(PointerEventData eventData)
@@ -195,6 +213,9 @@ public class CardUI :
 
         dragging = true;
         validPlacement = false;
+
+        // The hand puts the cards back in order when the drag ends.
+        hoverSiblingIndex = -1;
 
         hasLastHoveredGridPosition = false;
 

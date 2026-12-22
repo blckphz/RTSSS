@@ -26,6 +26,8 @@ public class UnitSelectorManager : MonoBehaviour
 
     private readonly List<HoverInfoTrigger> selectableObjects = new();
 
+    private GridManager gridManager;
+
     private void OnEnable()
     {
         EnableAction(upAction);
@@ -76,6 +78,10 @@ public class UnitSelectorManager : MonoBehaviour
         {
             return;
         }
+
+        // Paused: the arrow keys must not change the selection behind the menu.
+        if (EscManager.isPaused)
+            return;
 
         if (IsNavigationBlocked())
         {
@@ -138,18 +144,15 @@ public class UnitSelectorManager : MonoBehaviour
         Vector2Int desiredDirection =
             RotateDirectionForBoard(inputDirection);
 
-        HoverInfoTrigger[] allTriggers =
-            FindObjectsByType<HoverInfoTrigger>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
+        // Every trigger registers itself; inactive ones are skipped below.
+        IReadOnlyList<HoverInfoTrigger> allTriggers = HoverInfoTrigger.All;
 
         selectableObjects.Clear();
 
-        foreach (HoverInfoTrigger trigger in allTriggers)
+        for (int i = 0; i < allTriggers.Count; i++)
         {
-            if (IsValidSelectable(trigger))
-                selectableObjects.Add(trigger);
+            if (IsValidSelectable(allTriggers[i]))
+                selectableObjects.Add(allTriggers[i]);
         }
 
         HoverInfoTrigger bestTarget = null;
@@ -228,7 +231,8 @@ public class UnitSelectorManager : MonoBehaviour
         }
 
         // Obstacles without AttackUnit use their world position.
-        GridManager gridManager = FindFirstObjectByType<GridManager>();
+        if (gridManager == null)
+            gridManager = FindFirstObjectByType<GridManager>();
 
         if (gridManager != null)
         {

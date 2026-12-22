@@ -117,9 +117,22 @@ public class UnitMoveBrainManager : MonoBehaviour
     {
         movingUnitBlockedCache.Clear();
         cachedMovingUnit = movingUnit;
+
+        // Looked up once per search instead of for every cell.
+        cachedMovingUnitIsFlying = IsFlyingUnitUncached(movingUnit);
     }
 
+    private bool cachedMovingUnitIsFlying;
+
     private bool IsFlyingUnit(GameObject unit)
+    {
+        if (unit != null && unit == cachedMovingUnit)
+            return cachedMovingUnitIsFlying;
+
+        return IsFlyingUnitUncached(unit);
+    }
+
+    private bool IsFlyingUnitUncached(GameObject unit)
     {
         if (unit == null)
             return false;
@@ -336,6 +349,7 @@ public class UnitMoveBrainManager : MonoBehaviour
         bfsQueueCache.Clear();
         visitedCache.Clear();
         distanceCache.Clear();
+        cameFromCache.Clear();
 
         BeginBlockedCellCache(movingUnit);
     }
@@ -411,6 +425,23 @@ public class UnitMoveBrainManager : MonoBehaviour
         return count;
     }
 
+    // Distance between two units, edge to edge (big units count their
+    // whole body). "a" and "b" are the units' anchor tiles.
+    public int GetFootprintDistance(
+        Vector2Int a,
+        GameObject unitA,
+        Vector2Int b,
+        GameObject unitB,
+        bool diagonal)
+    {
+        EnsureGridManager();
+
+        if (gridManager == null)
+            return GetMovementDistance(a, b, diagonal);
+
+        return GetDistanceBetweenFootprints(a, unitA, b, unitB, diagonal);
+    }
+
     private int GetDistanceBetweenFootprints(
         Vector2Int a,
         GameObject unitA,
@@ -442,14 +473,16 @@ public class UnitMoveBrainManager : MonoBehaviour
         return diagonal ? Mathf.Max(dx, dy) : dx + dy;
     }
 
+    private readonly List<AttackUnit> targetBuffer = new List<AttackUnit>(32);
+
     private bool IsMainPlayer(AttackUnit unit)
     {
         if (unit == null)
             return false;
 
-        return unit.GetComponent<PlayerSpriteAimController>() != null
-            || unit.GetComponentInParent<PlayerSpriteAimController>() != null
-            || unit.GetComponentInChildren<PlayerSpriteAimController>() != null;
+        // InChildren and InParent both include the unit itself.
+        return unit.GetComponentInChildren<PlayerSpriteAimController>() != null
+            || unit.GetComponentInParent<PlayerSpriteAimController>() != null;
     }
 
     public AttackUnit FindBestTarget(
@@ -464,20 +497,36 @@ public class UnitMoveBrainManager : MonoBehaviour
         if (gridManager == null || currentUnit == null)
             return null;
 
-        AttackUnit[] targets = FindObjectsByType<AttackUnit>(
-            FindObjectsInactive.Exclude,
-            FindObjectsSortMode.None);
+        // The registry instead of searching the whole scene, and logical
+        // tiles instead of where the sprite happens to be (mid-walk, big
+        // units).
+        List<AttackUnit> targets = targetBuffer;
+        targets.Clear();
 
-        Vector2Int myPosition =
-            gridManager.WorldToGridPosition(currentUnit.transform.position);
-
+        IReadOnlyList<AttackUnit> registry = AttackUnit.Registry;
         Team myTeam = currentUnit.GetTeam();
+
+        for (int i = 0; i < registry.Count; i++)
+        {
+            AttackUnit unit = registry[i];
+
+            if (unit == null || !unit.isActiveAndEnabled)
+                continue;
+
+            // Enemies never chase what they may not attack.
+            if (myTeam == Team.Enemy && unit.IsIgnoredByEnemies())
+                continue;
+
+            targets.Add(unit);
+        }
+
+        Vector2Int myPosition = currentUnit.GetLogicalGridPosition();
 
         AttackUnit mainPlayer = null;
         int mainPlayerDistance = int.MaxValue;
 
         // First pass: find the main player, if this unit can see them.
-        for (int i = 0; i < targets.Length; i++)
+        for (int i = 0; i < targets.Count; i++)
         {
             AttackUnit other = targets[i];
 
@@ -496,7 +545,7 @@ public class UnitMoveBrainManager : MonoBehaviour
                 continue;
 
             Vector2Int playerPosition =
-                gridManager.WorldToGridPosition(other.transform.position);
+                other.GetLogicalGridPosition();
 
             mainPlayerDistance = GetDistanceBetweenFootprints(
                 myPosition,
@@ -513,7 +562,7 @@ public class UnitMoveBrainManager : MonoBehaviour
         // as the main player, the main player wins the tie.
         if (mainPlayer != null)
         {
-            for (int i = 0; i < targets.Length; i++)
+            for (int i = 0; i < targets.Count; i++)
             {
                 AttackUnit other = targets[i];
 
@@ -530,7 +579,7 @@ public class UnitMoveBrainManager : MonoBehaviour
                     continue;
 
                 Vector2Int enemyPosition =
-                    gridManager.WorldToGridPosition(other.transform.position);
+                    other.GetLogicalGridPosition();
 
                 int distance = GetDistanceBetweenFootprints(
                     myPosition,
@@ -549,7 +598,7 @@ public class UnitMoveBrainManager : MonoBehaviour
         AttackUnit bestTarget = null;
         float bestScore = float.MaxValue;
 
-        for (int i = 0; i < targets.Length; i++)
+        for (int i = 0; i < targets.Count; i++)
         {
             AttackUnit other = targets[i];
 
@@ -565,7 +614,7 @@ public class UnitMoveBrainManager : MonoBehaviour
                 continue;
 
             Vector2Int enemyPosition =
-                gridManager.WorldToGridPosition(other.transform.position);
+                other.GetLogicalGridPosition();
 
             int distance = GetDistanceBetweenFootprints(
                 myPosition,

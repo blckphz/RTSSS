@@ -17,7 +17,12 @@ MonoBehaviour:
   BackSprite: {fileID: 0}
   spawnSound: {fileID: 0}
   Desc: 
-  Songs: []
+  Songs:
+  - 'I''ve got a bone to pick with you!'
+  - 'Rattle ''em, boys!'
+  - 'No skin off my back!'
+  - 'I''m dying to meet you. Again.'
+  - 'Sticks and stones... mostly bones!'
   prefabToSpawn: {fileID: 0}
   team: 2
   isPlayerCharacter: 0

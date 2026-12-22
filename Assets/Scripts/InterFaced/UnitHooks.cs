@@ -49,3 +49,24 @@ public interface IStatBonusSource
 {
     float GetStatBonus(string stat, AbilitySO ability);
 }
+
+// A unit (usually a boss) that falls back to a home spot now and then:
+// the lobster to its pond. Abilities and the AI ask this instead of
+// knowing the boss's own script, so a new boss only implements it.
+public interface IRetreatingUnit
+{
+    bool IsRetreating();
+
+    // Where it falls back to (its spawn tile, for the lobster).
+    UnityEngine.Vector2Int GetHomeTile();
+}
+
+// A unit whose own turn walks somewhere else than the normal enemy AI
+// (the lobster retreating to the water). The move preview asks it.
+public interface ICustomMovePreview
+{
+    bool OverridesMovePreview();
+
+    // Where it will stand after walking "steps" tiles. False = no move.
+    bool TryGetPredictedMoveTile(int steps, out UnityEngine.Vector2Int tile);
+}

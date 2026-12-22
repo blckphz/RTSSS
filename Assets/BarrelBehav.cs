@@ -46,14 +46,22 @@ public class BarrelBehav : MonoBehaviour
         if (Random.value > spawnChance)
             return;
 
-        Vector3 spawnPosition =
-            transform.position + spawnOffset;
+        // Spawned like any wave enemy: placed on the grid, counted for
+        // victory, kills and the tally. A plain Instantiate left it off
+        // the grid (it could be walked through and never counted).
+        GameObject spawnedEnemy = SpawnOnGrid();
 
-        GameObject spawnedEnemy = Instantiate(
-            enemyPrefab,
-            spawnPosition,
-            Quaternion.identity
-        );
+        if (spawnedEnemy == null)
+        {
+            Vector3 spawnPosition =
+                transform.position + spawnOffset;
+
+            spawnedEnemy = Instantiate(
+                enemyPrefab,
+                spawnPosition,
+                Quaternion.identity
+            );
+        }
 
         if (spawnedEnemy == null)
             return;
@@ -67,5 +75,53 @@ public class BarrelBehav : MonoBehaviour
         {
             spawnedHealth.SetProtectedAttackId(killingAttackId);
         }
+    }
+
+    private static readonly Vector2Int[] SpawnOffsets =
+    {
+        Vector2Int.zero,
+        Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right,
+        new Vector2Int(1, 1), new Vector2Int(-1, 1),
+        new Vector2Int(1, -1), new Vector2Int(-1, -1)
+    };
+
+    // On the barrel's tile, or the first free tile next to it.
+    private GameObject SpawnOnGrid()
+    {
+        EncounterSpawner spawner = FindFirstObjectByType<EncounterSpawner>();
+        GridManager grid = FindFirstObjectByType<GridManager>();
+
+        if (spawner == null || grid == null)
+            return null;
+
+        AttackUnit unit = GetComponent<AttackUnit>();
+
+        Vector2Int tile = unit != null
+            ? unit.GetLogicalGridPosition()
+            : grid.WorldToGridPosition(transform.position);
+
+        // The barrel is still on its tile while it dies: free it first
+        // (Die removes it again, which is harmless).
+        grid.RemoveUnit(gameObject);
+
+        for (int i = 0; i < SpawnOffsets.Length; i++)
+        {
+            Vector2Int cell = tile + SpawnOffsets[i];
+
+            if (!grid.IsInsideGrid(cell) || grid.IsCellOccupied(cell))
+                continue;
+
+            GameObject spawned = spawner.SpawnUnitDuringFight(
+                enemyPrefab,
+                null,
+                cell,
+                null,
+                false);
+
+            if (spawned != null)
+                return spawned;
+        }
+
+        return null;
     }
 }

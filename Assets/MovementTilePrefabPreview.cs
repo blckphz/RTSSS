@@ -46,6 +46,7 @@ public class MovementTilePrefabPreview : MonoBehaviour
     private Camera previewCamera;
     private GameObject lastSelectedObject;
     private CharacterSO lastCharacter;
+    private BoardViewController boardView;
 
     private Vector3 previewBaseScale;
     private Coroutine effectsCoroutine;
@@ -60,6 +61,16 @@ public class MovementTilePrefabPreview : MonoBehaviour
     private void Update()
     {
         if (!ReferencesAreValid())
+        {
+            HidePreview();
+            return;
+        }
+
+        // Hidden while the board turns.
+        if (boardView == null)
+            boardView = FindFirstObjectByType<BoardViewController>();
+
+        if (boardView != null && boardView.IsRotating())
         {
             HidePreview();
             return;

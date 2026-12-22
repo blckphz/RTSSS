@@ -15,6 +15,17 @@ public class EnemyIntentIcons : MonoBehaviour
         Idle
     }
 
+    // Where the icon goes. Next to the health bar keeps it off the bar;
+    // above the head is the old spot (it falls back to that when an
+    // enemy has no health bar).
+    public enum IconPlacement
+    {
+        LeftOfHealthBar,
+        RightOfHealthBar,
+        BelowHealthBar,
+        AboveHead
+    }
+
     [Header("Icons")]
     [SerializeField] private Sprite attackIcon;
     [SerializeField] private Sprite advanceIcon;
@@ -23,7 +34,18 @@ public class EnemyIntentIcons : MonoBehaviour
     [SerializeField] private Sprite targetMarker;
 
     [Header("Look")]
+    [SerializeField] private IconPlacement placement = IconPlacement.LeftOfHealthBar;
+    [Tooltip("Gap between the health bar and the icon, in world units.")]
+    [SerializeField] private float healthBarGap = 0.05f;
     [SerializeField] private float iconScale = 0.6f;
+    [Tooltip("Overall opacity of the intent icons (1 = solid).")]
+    [SerializeField, Range(0f, 1f)] private float iconOpacity = 0.75f;
+    [Tooltip("How much the icons grow and shrink while breathing (0.1 = 10%).")]
+    [SerializeField, Range(0f, 0.5f)] private float breathAmount = 0.1f;
+    [Tooltip("Breaths per second.")]
+    [SerializeField, Min(0f)] private float breathSpeed = 0.8f;
+    [Tooltip("Extra fade at the bottom of each breath (0 = none).")]
+    [SerializeField, Range(0f, 1f)] private float breathFade = 0.25f;
     [Tooltip("Gap between the top of the enemy's sprite and the icon.")]
     [SerializeField] private float iconHeadroom = 0.3f;
     [SerializeField] private float targetMarkerScale = 1f;
@@ -46,14 +68,15 @@ public class EnemyIntentIcons : MonoBehaviour
     {
         public AttackUnit enemy;
         public Intent intent;
-        public AttackUnit target;
+        // Whatever it will hit: a unit, but also a barrel or the beacon.
+        public GameObject target;
         public float alpha;
     }
 
     private readonly List<Forecast> forecasts = new List<Forecast>();
     private readonly List<SpriteRenderer> iconPool = new List<SpriteRenderer>();
     private readonly List<SpriteRenderer> markerPool = new List<SpriteRenderer>();
-    private readonly Dictionary<AttackUnit, float> targetAlpha = new Dictionary<AttackUnit, float>();
+    private readonly Dictionary<GameObject, float> targetAlpha = new Dictionary<GameObject, float>();
 
     private EncounterManager encounterManager;
     private RoundManager roundManager;
@@ -119,6 +142,7 @@ public class EnemyIntentIcons : MonoBehaviour
     private void Refresh()
     {
         forecasts.Clear();
+        mainSprites.Clear();
 
         List<AttackUnit> enemies = CombatUtility.GetUnitsByTeam(Team.Enemy);
 
@@ -130,7 +154,8 @@ public class EnemyIntentIcons : MonoBehaviour
         for (int i = 0; i < enemies.Count; i++)
         {
             if (enemies[i] != null && !enemies[i].IsDead() &&
-                enemies[i].GetComponent<UnitAttackBrain>() != null)
+                enemies[i].GetComponent<UnitAttackBrain>() != null &&
+                HasAbility(enemies[i]))
             {
                 acting++;
             }
@@ -147,7 +172,8 @@ public class EnemyIntentIcons : MonoBehaviour
 
             UnitAttackBrain brain = enemy.GetComponent<UnitAttackBrain>();
 
-            if (brain == null)
+            // Barrels and other props have no abilities: no icon.
+            if (brain == null || !HasAbility(enemy))
                 continue;
 
             Forecast forecast = Predict(enemy, brain, out bool afterMove);
@@ -174,7 +200,8 @@ public class EnemyIntentIcons : MonoBehaviour
         if (brain.PeekBestAttack(out GameObject targetObject) != null && targetObject != null)
         {
             forecast.intent = Intent.Attack;
-            forecast.target = targetObject.GetComponentInParent<AttackUnit>();
+            AttackUnit targetUnit = targetObject.GetComponentInParent<AttackUnit>();
+            forecast.target = targetUnit != null ? targetUnit.gameObject : targetObject;
             return forecast;
         }
 
@@ -192,11 +219,27 @@ public class EnemyIntentIcons : MonoBehaviour
         if (reachable != null)
         {
             forecast.intent = Intent.Attack;
-            forecast.target = reachable;
+            forecast.target = reachable.gameObject;
             afterMove = true;
         }
 
         return forecast;
+    }
+
+    private static bool HasAbility(AttackUnit unit)
+    {
+        List<AbilitySO> abilities = unit.GetAbilities();
+
+        if (abilities == null)
+            return false;
+
+        for (int i = 0; i < abilities.Count; i++)
+        {
+            if (abilities[i] != null)
+                return true;
+        }
+
+        return false;
     }
 
     private static AttackUnit FindTargetAfterMove(AttackUnit enemy, int moveRange)
@@ -285,13 +328,17 @@ public class EnemyIntentIcons : MonoBehaviour
 
             SpriteRenderer icon = Get(iconPool, icons++, "Intent Icon");
             icon.sprite = sprite;
-            icon.color = new Color(1f, 1f, 1f, forecast.alpha * visibility);
-            icon.transform.localScale = Vector3.one * iconScale;
-            icon.transform.position = AboveHead(forecast.enemy) +
+            // Slow breath: in and out, a little fainter when small. Each
+            // enemy breathes a bit out of step with the others.
+            float breath = 0.5f + 0.5f * Mathf.Sin((time * breathSpeed + i * 0.37f) * Mathf.PI * 2f);
+            float breathAlpha = 1f - breathFade * (1f - breath);
+
+            icon.color = new Color(1f, 1f, 1f, forecast.alpha * visibility * iconOpacity * breathAlpha);
+            icon.transform.localScale = Vector3.one * iconScale * (1f + breathAmount * (breath - 0.5f) * 2f);
+            icon.transform.position = IconPosition(forecast.enemy, icon) +
                 Vector3.up * (Mathf.Sin(time * bobSpeed + i) * bobAmount);
 
-            if (forecast.intent == Intent.Attack && forecast.target != null &&
-                !forecast.target.IsDead())
+            if (forecast.intent == Intent.Attack && !IsGone(forecast.target))
             {
                 targetAlpha.TryGetValue(forecast.target, out float current);
                 targetAlpha[forecast.target] = Mathf.Max(current, forecast.alpha);
@@ -307,7 +354,7 @@ public class EnemyIntentIcons : MonoBehaviour
         {
             float pulse = 0.85f + 0.15f * Mathf.Sin(time * targetPulseSpeed);
 
-            foreach (KeyValuePair<AttackUnit, float> pair in targetAlpha)
+            foreach (KeyValuePair<GameObject, float> pair in targetAlpha)
             {
                 if (pair.Key == null)
                     continue;
@@ -316,7 +363,7 @@ public class EnemyIntentIcons : MonoBehaviour
                 marker.sprite = targetMarker;
                 marker.color = new Color(1f, 1f, 1f, pair.Value * visibility);
                 marker.transform.localScale = Vector3.one * targetMarkerScale * pulse;
-                marker.transform.position = CentreOf(pair.Key);
+                marker.transform.position = CentreOf(pair.Key.transform);
             }
         }
 
@@ -352,6 +399,57 @@ public class EnemyIntentIcons : MonoBehaviour
         return result;
     }
 
+    private readonly Vector3[] barCorners = new Vector3[4];
+
+    private Vector3 IconPosition(AttackUnit unit, SpriteRenderer icon)
+    {
+        HealthManager health = placement != IconPlacement.AboveHead
+            ? unit.GetHealthManager()
+            : null;
+
+        RectTransform bar = health != null ? health.GetHealthBarRect() : null;
+
+        if (bar == null)
+            return AboveHead(unit);
+
+        // Corners: bottom-left, top-left, top-right, bottom-right. Worked
+        // out from them, so it still fits when the board is turned.
+        bar.GetWorldCorners(barCorners);
+
+        Vector3 iconSize = icon.sprite != null
+            ? icon.sprite.bounds.extents * iconScale
+            : Vector3.zero;
+
+        Vector3 from;
+        Vector3 outwards;
+        float halfIcon;
+
+        switch (placement)
+        {
+            case IconPlacement.RightOfHealthBar:
+                from = (barCorners[2] + barCorners[3]) * 0.5f;
+                outwards = barCorners[3] - barCorners[0];
+                halfIcon = iconSize.x;
+                break;
+
+            case IconPlacement.BelowHealthBar:
+                from = (barCorners[0] + barCorners[3]) * 0.5f;
+                outwards = barCorners[0] - barCorners[1];
+                halfIcon = iconSize.y;
+                break;
+
+            default:
+                from = (barCorners[0] + barCorners[1]) * 0.5f;
+                outwards = barCorners[0] - barCorners[3];
+                halfIcon = iconSize.x;
+                break;
+        }
+
+        Vector3 position = from + outwards.normalized * (healthBarGap + halfIcon);
+        position.z = unit.transform.position.z;
+        return position;
+    }
+
     private Vector3 AboveHead(AttackUnit unit)
     {
         SpriteRenderer body = MainSprite(unit);
@@ -363,7 +461,16 @@ public class EnemyIntentIcons : MonoBehaviour
         return new Vector3(bounds.center.x, bounds.max.y + iconHeadroom, unit.transform.position.z);
     }
 
-    private static Vector3 CentreOf(AttackUnit unit)
+    private static bool IsGone(GameObject target)
+    {
+        if (target == null || !target.activeInHierarchy)
+            return true;
+
+        HealthManager health = target.GetComponentInParent<HealthManager>();
+        return health != null && health.IsDead();
+    }
+
+    private static Vector3 CentreOf(Component unit)
     {
         SpriteRenderer body = MainSprite(unit);
 
@@ -372,12 +479,21 @@ public class EnemyIntentIcons : MonoBehaviour
             : unit.transform.position;
     }
 
-    private static SpriteRenderer MainSprite(AttackUnit unit)
+    // The biggest sprite of each enemy, so it isn't searched for again
+    // every frame. Emptied on every Refresh.
+    private static readonly Dictionary<Component, SpriteRenderer> mainSprites =
+        new Dictionary<Component, SpriteRenderer>();
+
+    private static SpriteRenderer MainSprite(Component unit)
     {
         SpriteRenderer own = unit.GetComponent<SpriteRenderer>();
 
         if (own != null && own.enabled)
             return own;
+
+        if (mainSprites.TryGetValue(unit, out SpriteRenderer cached) &&
+            cached != null && cached.enabled && cached.sprite != null)
+            return cached;
 
         SpriteRenderer best = null;
         float bestArea = 0f;
@@ -396,6 +512,7 @@ public class EnemyIntentIcons : MonoBehaviour
             }
         }
 
+        mainSprites[unit] = best;
         return best;
     }
 }

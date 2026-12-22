@@ -64,6 +64,9 @@ public class ExplosionAttack : MonoBehaviour
     private readonly HashSet<GameObject> damagedEnemies =
         new HashSet<GameObject>();
 
+    private readonly List<KeyValuePair<Vector2Int, int>> blastTiles =
+        new List<KeyValuePair<Vector2Int, int>>();
+
     private void Awake()
     {
         cachedAnimator = GetComponent<Animator>();
@@ -96,6 +99,29 @@ public class ExplosionAttack : MonoBehaviour
     public void SetSourceAbility(AbilitySO ability)
     {
         sourceAbility = ability;
+    }
+
+    // Who caused this explosion (for a barrel: who shot it). When it is
+    // an enemy, "Knockback Player Without Damage" does not protect the
+    // hero: a skeleton blowing up a barrel next to you hurts.
+    private GameObject instigator;
+
+    public void SetInstigator(GameObject cause)
+    {
+        instigator = cause;
+    }
+
+    private bool IsCausedByEnemy()
+    {
+        if (instigator == null)
+            return false;
+
+        HealthManager health = instigator.GetComponent<HealthManager>();
+
+        if (health == null)
+            health = instigator.GetComponentInParent<HealthManager>();
+
+        return health != null && health.GetTeam() == Team.Enemy;
     }
 
     public void SetExplosionDelay(float delay)
@@ -335,6 +361,12 @@ public class ExplosionAttack : MonoBehaviour
 
         damagedEnemies.Clear();
 
+        // Closest tiles first: a big unit (3x3 boss) is hit once, at
+        // the tile nearest the centre. Scanning row by row used to hit
+        // it at whichever of its tiles came first, often the far edge,
+        // so it took edge (falloff) damage from a direct hit.
+        blastTiles.Clear();
+
         for (int x = -radius; x <= radius; x++)
         {
             for (int y = -radius; y <= radius; y++)
@@ -350,21 +382,30 @@ public class ExplosionAttack : MonoBehaviour
                 if (!gridManager.IsInsideGrid(position))
                     continue;
 
-                int tileDamage = CalculateDamageAtDistance(distance);
-
-                AttackTile(
-                    position,
-                    hasOwnerTeam,
-                    ownerTeam,
-                    tileDamage,
-                    center,
-                    knockbackUnlocked,
-                    damagedEnemies
-                );
-
-                if (animateTiles && highlightManager != null)
-                    highlightManager.FlashExplosionTile(position);
+                blastTiles.Add(new KeyValuePair<Vector2Int, int>(position, distance));
             }
+        }
+
+        blastTiles.Sort((a, b) => a.Value.CompareTo(b.Value));
+
+        for (int i = 0; i < blastTiles.Count; i++)
+        {
+            Vector2Int position = blastTiles[i].Key;
+
+            int tileDamage = CalculateDamageAtDistance(blastTiles[i].Value);
+
+            AttackTile(
+                position,
+                hasOwnerTeam,
+                ownerTeam,
+                tileDamage,
+                center,
+                knockbackUnlocked,
+                damagedEnemies
+            );
+
+            if (animateTiles && highlightManager != null)
+                highlightManager.FlashExplosionTile(position);
         }
 
         if (destroyAfterExplosion)
@@ -507,7 +548,7 @@ public class ExplosionAttack : MonoBehaviour
         if (!isPlayer && targetHealth == null)
             return;
 
-        if (isPlayer && knockbackPlayerWithoutDamage)
+        if (isPlayer && knockbackPlayerWithoutDamage && !IsCausedByEnemy())
             return;
 
         if (!isPlayer &&

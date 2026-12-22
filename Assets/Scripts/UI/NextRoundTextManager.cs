@@ -17,11 +17,13 @@ public class NextRoundTextManager : MonoBehaviour
     [SerializeField] private string enemyTurnText = "ENEMY TURN";
     [SerializeField] private string playerTurnText = "PLAYER TURN";
     [SerializeField] private string victoryText = "VICTORY";
+    [SerializeField] private string environmentTurnText = "ENVIRONMENT TURN";
 
     [Header("Text Colors")]
     [SerializeField] private Color playerTurnColor = Color.white;
     [SerializeField] private Color enemyTurnColor = Color.red;
     [SerializeField] private Color victoryColor = new Color(1f, 0.84f, 0.35f);
+    [SerializeField] private Color environmentTurnColor = new Color(0.45f, 0.85f, 0.95f);
 
     [Header("Victory")]
     [Tooltip("How long VICTORY stays on screen before it fades out.")]
@@ -40,6 +42,11 @@ public class NextRoundTextManager : MonoBehaviour
 
     [SerializeField, Range(0f, 1f)]
     private float playerRoundStartVolume = 0.8f;
+
+    [SerializeField] private AudioClip environmentRoundStartClip;
+
+    [SerializeField, Range(0f, 1f)]
+    private float environmentRoundStartVolume = 0.8f;
 
     [Header("Timing")]
     [SerializeField] private float fadeInDuration = 0.18f;
@@ -181,13 +188,17 @@ public class NextRoundTextManager : MonoBehaviour
         if (roundManager != null)
         {
             roundManager.OnEnemyTurnStarted += ShowEnemyTurn;
+            roundManager.OnEnvironmentTurnStarted += ShowEnvironmentTurn;
         }
     }
 
     private void OnDestroy()
     {
         if (roundManager != null)
+        {
             roundManager.OnEnemyTurnStarted -= ShowEnemyTurn;
+            roundManager.OnEnvironmentTurnStarted -= ShowEnvironmentTurn;
+        }
     }
 
     private void Update()
@@ -207,6 +218,22 @@ public class NextRoundTextManager : MonoBehaviour
             enemyTurnText,
             true,
             enemyTurnColor
+        );
+    }
+
+    // The map's turn (tide...). Same banner, own text and colour; the
+    // cinematic bars come in and stay for the enemy turn after it.
+    public void ShowEnvironmentTurn()
+    {
+        if (environmentRoundStartClip != null && roundAudioSource != null)
+            roundAudioSource.PlayOneShot(environmentRoundStartClip, environmentRoundStartVolume);
+        else
+            PlayEnemyRoundStartSound();
+
+        ShowTurnBanner(
+            environmentTurnText,
+            true,
+            environmentTurnColor
         );
     }
 

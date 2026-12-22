@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using System;
 using System.Collections;
 
 public class CanvasJuiceManager : MonoBehaviour
@@ -453,6 +454,12 @@ public class CanvasJuiceManager : MonoBehaviour
 
     private IEnumerator FollowUnitCoroutine(Transform unit)
     {
+        // Let the glide to the unit finish first. Before, the glide and
+        // the follow both moved the camera every frame and fought (jitter
+        // at the start of every enemy's turn).
+        while (cameraMoveCoroutine != null && currentFollowTarget == unit)
+            yield return null;
+
         while (
             currentFollowTarget == unit &&
             currentSelectedUnit == unit &&
@@ -486,6 +493,65 @@ public class CanvasJuiceManager : MonoBehaviour
             StopCoroutine(followCoroutine);
             followCoroutine = null;
         }
+
+        if (followWhileCoroutine != null)
+        {
+            StopCoroutine(followWhileCoroutine);
+            followWhileCoroutine = null;
+        }
+    }
+
+    // ------------------------------------------------------------
+    // Follow something for a while (a thrown egg, a projectile)
+    // ------------------------------------------------------------
+
+    private Coroutine followWhileCoroutine;
+
+    // When the camera is locked (not free mode): follows "target" while
+    // "keepFollowing" says so, then goes back to the unit it was on.
+    public void FollowWhile(Transform target, Func<bool> keepFollowing)
+    {
+        if (!inspectMode || target == null || cameraTarget == null || keepFollowing == null)
+            return;
+
+        Transform returnTo = currentSelectedUnit;
+
+        StopFollowingUnit();
+
+        if (cameraMoveCoroutine != null)
+        {
+            StopCoroutine(cameraMoveCoroutine);
+            cameraMoveCoroutine = null;
+        }
+
+        DisableFreeCamera();
+
+        followWhileCoroutine = StartCoroutine(FollowWhileCoroutine(target, keepFollowing, returnTo));
+    }
+
+    private IEnumerator FollowWhileCoroutine(Transform target, Func<bool> keepFollowing, Transform returnTo)
+    {
+        while (inspectMode && target != null && cameraTarget != null && keepFollowing())
+        {
+            Vector3 targetPosition = target.position + unitCameraOffset;
+            targetPosition.z = cameraTarget.position.z;
+
+            cameraTarget.position = Vector3.Lerp(
+                cameraTarget.position,
+                targetPosition,
+                unitFollowSpeed * Time.deltaTime);
+
+            yield return null;
+        }
+
+        followWhileCoroutine = null;
+
+        if (!inspectMode)
+            yield break;
+
+        // Back to the unit the camera was on (the thrower).
+        if (returnTo != null && returnTo.gameObject.activeInHierarchy)
+            MoveCameraToUnit(returnTo);
     }
 
     public void ClearSelectedUnit()
@@ -634,7 +700,8 @@ public class CanvasJuiceManager : MonoBehaviour
             return;
         }
 
-        MoveCameraToNormalPosition();
+        // Free mode: the player put the camera where they want it.
+        // Deselecting a unit used to pull it back to the middle.
     }
 
     private IEnumerator MoveCameraCoroutine(Vector3 targetPosition)

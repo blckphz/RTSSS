@@ -40,6 +40,10 @@ public class CardManager : MonoBehaviour
     private readonly List<CardUI> hand = new List<CardUI>();
 
     private Coroutine rippleCoroutine;
+
+    // The per-card slides of the current wave, so stopping the ripple
+    // stops them too (otherwise they slide cards back to old slots).
+    private readonly List<Coroutine> cardRipples = new List<Coroutine>();
     private bool cardBeingDragged;
 
     private void Awake()
@@ -320,6 +324,14 @@ public class CardManager : MonoBehaviour
             rippleCoroutine = null;
         }
 
+        for (int i = 0; i < cardRipples.Count; i++)
+        {
+            if (cardRipples[i] != null)
+                StopCoroutine(cardRipples[i]);
+        }
+
+        cardRipples.Clear();
+
         foreach (CardUI card in hand)
         {
             if (card == null)
@@ -364,6 +376,8 @@ public class CardManager : MonoBehaviour
             if (cards.Count == 0)
                 break;
 
+            cardRipples.Clear();
+
             for (int i = 0; i < cards.Count; i++)
             {
                 if (cardBeingDragged)
@@ -377,13 +391,13 @@ public class CardManager : MonoBehaviour
                 Vector2 leftPosition =
                     original + Vector2.left * rippleDistance;
 
-                StartCoroutine(
+                cardRipples.Add(StartCoroutine(
                     AnimateCardRipple(
                         cards[i],
                         original,
                         leftPosition
                     )
-                );
+                ));
 
                 if (rippleDelay > 0f)
                     yield return new WaitForSeconds(rippleDelay);

@@ -38,6 +38,7 @@ MonoBehaviour:
   range: 7
   minDistance: 4
   rangeShape: 2
+  aiShootsExplosiveBarrels: 1
   arrowPrefab: {fileID: 3485395872008448894, guid: 4762bc949bebf974aa457acf9109384d, type: 3}
   arrowSpeed: 14
   maxTargets: 1

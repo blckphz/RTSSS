@@ -17,7 +17,12 @@ MonoBehaviour:
   BackSprite: {fileID: 0}
   spawnSound: {fileID: 0}
   Desc: 
-  Songs: []
+  Songs:
+  - 'Splish... SPLASH!'
+  - 'Gurgle gurgle... GRAAH!'
+  - 'WAAAAAH!'
+  - 'Come play in the water!'
+  - 'Bubbles! BUBBLES!'
   prefabToSpawn: {fileID: 0}
   team: 2
   isPlayerCharacter: 0

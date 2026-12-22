@@ -519,12 +519,59 @@ public class EncounterSpawner : MonoBehaviour
         );
     }
 
+    // Spawns one unit on a tile during a fight, set up exactly like a
+    // wave enemy: character, passives, encounter id, particles. It then
+    // counts as a normal unit (turns, kills, victory, tally). Used by
+    // SpawnUnitAbility. Returns null when the tile can't take it.
+    public GameObject SpawnUnitDuringFight(
+        GameObject prefab,
+        CharacterSO character,
+        Vector2Int position,
+        string enemyId,
+        bool lockForCurrentRound)
+    {
+        FindReferences();
+
+        EnemySpawnData spawnData = new EnemySpawnData
+        {
+            prefab = prefab,
+            character = character,
+            enemyId = enemyId
+        };
+
+        return SpawnUnitAtPosition(
+            spawnData,
+            lockForCurrentRound,
+            position,
+            true,
+            out GameObject unit)
+            ? unit
+            : null;
+    }
+
     private bool SpawnUnitAtPosition(
         EnemySpawnData spawnData,
         bool lockForCurrentRound,
         Vector2Int position,
         bool spawnParticles)
     {
+        return SpawnUnitAtPosition(
+            spawnData,
+            lockForCurrentRound,
+            position,
+            spawnParticles,
+            out _);
+    }
+
+    private bool SpawnUnitAtPosition(
+        EnemySpawnData spawnData,
+        bool lockForCurrentRound,
+        Vector2Int position,
+        bool spawnParticles,
+        out GameObject spawnedUnit)
+    {
+        spawnedUnit = null;
+
         if (spawnData == null ||
             spawnData.prefab == null ||
             gridManager == null)
@@ -595,6 +642,8 @@ public class EncounterSpawner : MonoBehaviour
                 );
             }
         }
+
+        spawnedUnit = unit;
 
         return true;
     }

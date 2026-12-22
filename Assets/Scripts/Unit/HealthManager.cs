@@ -121,6 +121,9 @@ public class HealthManager : MonoBehaviour
 
     public long LastDamageAttackId { get; private set; }
 
+    // Who dealt the last damage (the unit, or the barrel/trap/...).
+    public GameObject LastDamageSource { get; private set; }
+
     public void SetProtectedAttackId(long attackId)
     {
         if (attackId != 0 &&
@@ -201,6 +204,16 @@ public class HealthManager : MonoBehaviour
     {
         if (gridManager != null)
             gridManager.UnregisterHealthManager(this);
+    }
+
+    // The health bar's rectangle (null if this unit has none, or it is
+    // hidden). Used to place other icons next to it.
+    public RectTransform GetHealthBarRect()
+    {
+        if (healthBarFill == null || !healthBarFill.gameObject.activeInHierarchy)
+            return null;
+
+        return healthBarFill.rectTransform;
     }
 
     public void SetHealthBarVisible(bool visible)
@@ -364,6 +377,7 @@ public class HealthManager : MonoBehaviour
         // Remember the attack that dealt this damage.
         // This is set before death can invoke OnDie.
         LastDamageAttackId = attackId;
+        LastDamageSource = source;
 
         int originalDamage = damage;
 

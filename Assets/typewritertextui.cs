@@ -31,6 +31,9 @@ public class typewritertextui : MonoBehaviour
 
     private float lastSoundTime;
 
+    // Every hero has one of these: only one of them talks at a time.
+    private static typewritertextui talking;
+
     private void Start()
     {
         if (Mouse.current != null)
@@ -62,7 +65,8 @@ public class typewritertextui : MonoBehaviour
         // Mouse is idle.
         idleTimer += Time.deltaTime;
 
-        if (idleTimer >= idleTime && !dialogueStarted)
+        if (idleTimer >= idleTime && !dialogueStarted &&
+            (talking == null || !talking.isActiveAndEnabled))
         {
             CharacterSO character = GetRandomCharacter();
 
@@ -75,6 +79,7 @@ public class typewritertextui : MonoBehaviour
                 return;
 
             dialogueStarted = true;
+            talking = this;
             dialogueCoroutine = StartCoroutine(ShowDialogue(song));
         }
     }
@@ -83,6 +88,19 @@ public class typewritertextui : MonoBehaviour
     {
         if (!chooseRandomCharacter)
             return specificCharacter;
+
+        // The hero this box belongs to sings its own songs (both heroes
+        // use the same prefab, so a random squad member could end up
+        // singing over the other one's head).
+        AttackUnit owner = GetComponentInParent<AttackUnit>();
+
+        if (owner != null)
+        {
+            CharacterSO own = owner.GetCharacterData();
+
+            if (own != null && own.Songs != null && own.Songs.Length > 0)
+                return own;
+        }
 
         if (GameSession.Instance == null)
             return null;
@@ -165,8 +183,16 @@ public class typewritertextui : MonoBehaviour
         dialogueStarted = false;
     }
 
+    private void OnDisable()
+    {
+        StopDialogue();
+    }
+
     private void HideDialogue()
     {
+        if (talking == this)
+            talking = null;
+
         if (background != null)
             background.SetActive(false);
 

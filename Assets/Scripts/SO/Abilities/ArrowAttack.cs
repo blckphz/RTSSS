@@ -48,6 +48,28 @@ public class ArrowAttack : AbilitySO
         return base.CanTargetObject(user, target);
     }
 
+    // Barrels follow this ability's barrel rule (Target Type Neutral or
+    // Any), whatever team they are on. Lets an enemy shoot a barrel,
+    // which is on the enemy team too.
+    public override bool TryOverrideTargetValidity(
+        AttackUnit user,
+        GameObject target,
+        Team userTeam,
+        Team targetTeam,
+        out bool isValid)
+    {
+        isValid = false;
+
+        if (target == null ||
+            target.GetComponentInParent<ExplosiveBarrel>() == null)
+        {
+            return false;
+        }
+
+        isValid = user != null && CanTargetObject(user.gameObject, target);
+        return true;
+    }
+
     // Use
     public override bool Use(GameObject user, GameObject target)
     {

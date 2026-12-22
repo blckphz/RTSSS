@@ -11,6 +11,12 @@ public class PlayerSpriteAimController : MonoBehaviour
     [Header("Settings")]
     [SerializeField] private Camera aimCamera;
 
+    [Tooltip("The front and back sprites face left. Aiming to the right of the hero mirrors them.")]
+    [SerializeField] private bool mirrorWhenAimingRight = true;
+
+    [Tooltip("How far (world units) the mouse must be left or right of the hero before it turns, so it doesn't flicker when aiming straight up or down.")]
+    [SerializeField, Min(0f)] private float turnDeadZone = 0.05f;
+
     private HoverInfoTrigger hoverInfoTrigger;
     private bool isAiming;
 
@@ -25,6 +31,21 @@ public class PlayerSpriteAimController : MonoBehaviour
 
         if (holding && spriteRenderer != null)
             spriteRenderer.sprite = facingUp ? backSprite : frontSprite;
+    }
+
+    // Same, and also turned left or right (a sideways swing).
+    public void HoldSpriteUntilGone(GameObject effect, bool facingUp, bool facingRight)
+    {
+        HoldSpriteUntilGone(effect, facingUp);
+
+        if (holding)
+            SetFacingRight(facingRight);
+    }
+
+    private void SetFacingRight(bool right)
+    {
+        if (spriteRenderer != null)
+            spriteRenderer.flipX = mirrorWhenAimingRight && right;
     }
 
     private void Awake()
@@ -80,12 +101,13 @@ public class PlayerSpriteAimController : MonoBehaviour
             spriteHold = null;
         }
 
-        // Normal gameplay: front sprite.
+        // Normal gameplay: front sprite, facing its base way (left).
         if (!shouldAim)
         {
             if (spriteRenderer != null)
                 spriteRenderer.sprite = frontSprite;
 
+            SetFacingRight(false);
             return;
         }
 
@@ -116,6 +138,13 @@ public class PlayerSpriteAimController : MonoBehaviour
 
         spriteRenderer.sprite =
             mouseIsNorth ? backSprite : frontSprite;
+
+        // Down-left / up-left are the sprites as drawn; to the right they
+        // are mirrored. Straight above or below keeps the last side.
+        float sideways = mouseWorldPosition.x - transform.position.x;
+
+        if (Mathf.Abs(sideways) > turnDeadZone)
+            SetFacingRight(sideways > 0f);
     }
 
     private void UpdateHealthBarVisibility(bool visible)
@@ -145,6 +174,7 @@ public class PlayerSpriteAimController : MonoBehaviour
         if (spriteRenderer != null)
             spriteRenderer.sprite = frontSprite;
 
+        SetFacingRight(false);
         isAiming = false;
     }
 }

@@ -54,8 +54,8 @@ public class EggAbil : AbilitySO
             return false;
         }
 
-        BossLobsterBrain boss =
-            user.GetComponent<BossLobsterBrain>();
+        IRetreatingUnit boss =
+            user.GetComponent<IRetreatingUnit>();
 
         bool isRetreating =
             boss != null && boss.IsRetreating();
@@ -157,8 +157,9 @@ public class EggAbil : AbilitySO
             return false;
         }
 
-        BossLobsterBrain boss =
-            lobster.GetComponent<BossLobsterBrain>();
+        // Any boss with a home spot (IRetreatingUnit), not only the lobster.
+        IRetreatingUnit boss =
+            lobster.GetComponent<IRetreatingUnit>();
 
         bool isRetreating =
             boss != null && boss.IsRetreating();
@@ -166,7 +167,7 @@ public class EggAbil : AbilitySO
         Vector2Int pondTile = Vector2Int.zero;
 
         if (boss != null)
-            pondTile = boss.GetSpawnTile();
+            pondTile = boss.GetHomeTile();
 
         Vector2Int lobsterTile =
             gridManager.WorldToGridPosition(
@@ -214,10 +215,10 @@ public class EggAbil : AbilitySO
                 continue;
             }
 
+            // The tile the player is on (or walking to), not where the
+            // sprite happens to be mid-step.
             Vector2Int playerTile =
-                gridManager.WorldToGridPosition(
-                    player.transform.position
-                );
+                player.GetLogicalGridPosition();
 
             Vector2 directionToPlayer = new Vector2(
                 playerTile.x - lobsterTile.x,
@@ -258,6 +259,13 @@ public class EggAbil : AbilitySO
                 }
 
                 if (gridManager.IsCellOccupied(candidate))
+                {
+                    continue;
+                }
+
+                // Barrels, props, and eggs still in the air.
+                if (gridManager.HasHealthManagerObstacle(candidate) ||
+                    IsEggHeadingTo(gridManager, candidate))
                 {
                     continue;
                 }
@@ -339,6 +347,23 @@ public class EggAbil : AbilitySO
         selectedTile = candidates[selectedIndex];
 
         return true;
+    }
+
+    private static bool IsEggHeadingTo(GridManager gridManager, Vector2Int tile)
+    {
+        EggBehav[] eggs = FindObjectsByType<EggBehav>(FindObjectsSortMode.None);
+
+        for (int i = 0; i < eggs.Length; i++)
+        {
+            if (eggs[i] != null &&
+                eggs[i].IsInFlight() &&
+                gridManager.WorldToGridPosition(eggs[i].GetTargetPosition()) == tile)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int CountAdjacentObstacles(

@@ -150,6 +150,57 @@ public class GameSession : MonoBehaviour
         return SelectedSquad;
     }
 
+    // Every class the main menu offers. The game scene looks a saved
+    // run's class up here too, so a new class only has to be added to
+    // the main menu's list.
+    private static readonly System.Collections.Generic.List<SquadSO> knownSquads =
+        new System.Collections.Generic.List<SquadSO>();
+
+    public static void RegisterSquads(SquadSO[] squads)
+    {
+        if (squads == null)
+            return;
+
+        for (int i = 0; i < squads.Length; i++)
+        {
+            SquadSO squad = squads[i];
+
+            if (squad == null || knownSquads.Contains(squad))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(squad.squadId))
+            {
+                Debug.LogWarning("Squad \"" + squad.name + "\" has no Squad Id: saved runs and the class unlock won't work for it.", squad);
+            }
+            else
+            {
+                for (int j = 0; j < knownSquads.Count; j++)
+                {
+                    if (knownSquads[j] != null && knownSquads[j].squadId == squad.squadId)
+                    {
+                        Debug.LogWarning("Squads \"" + knownSquads[j].name + "\" and \"" + squad.name + "\" share the Squad Id \"" + squad.squadId + "\". Every class needs its own.", squad);
+                    }
+                }
+            }
+
+            knownSquads.Add(squad);
+        }
+    }
+
+    public static SquadSO FindSquad(string squadId)
+    {
+        if (string.IsNullOrEmpty(squadId))
+            return null;
+
+        for (int i = 0; i < knownSquads.Count; i++)
+        {
+            if (knownSquads[i] != null && knownSquads[i].squadId == squadId)
+                return knownSquads[i];
+        }
+
+        return null;
+    }
+
     // Start new run
     public void StartNewRun()
     {

@@ -16,5 +16,7 @@ MonoBehaviour:
   squadMembers:
   - {fileID: 11400000, guid: 272638e81450b984e9b3cd1cbe0a848d, type: 2}
   - {fileID: 11400000, guid: 167a59118c67cd44b9c74b9e75b2182e, type: 2}
+  selectSting: {fileID: 8300000, guid: 84efa4e238b54d9280deec2fe0a2e8b4, type: 3}
+  selectStingVolume: 0.8
   alternateCompanion: {fileID: 0}
   alternateFirstAbility: {fileID: 0}

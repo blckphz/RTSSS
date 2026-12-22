@@ -315,6 +315,10 @@ public class FrontAttack : AbilitySO
         if (gridManager == null || user == null || target == null)
             return false;
 
+        // The day/night restriction was skipped for melee swings.
+        if (!CanUseDuringCurrentTime())
+            return false;
+
         GameObject userRoot = GetUnitRoot(user);
         GameObject targetRoot = GetUnitRoot(target);
 
@@ -468,11 +472,8 @@ public class FrontAttack : AbilitySO
 
         // Also catch units the grid lookup can miss (big units whose
         // anchor tile is outside the hitbox, units still moving).
-        AttackUnit[] allUnits =
-            Object.FindObjectsByType<AttackUnit>(
-                FindObjectsInactive.Exclude,
-                FindObjectsSortMode.None
-            );
+        // From the unit registry instead of searching the scene.
+        List<AttackUnit> allUnits = CombatUtility.GetAllAliveUnits();
 
         foreach (AttackUnit unit in allUnits)
         {
@@ -791,8 +792,14 @@ public class FrontAttack : AbilitySO
             PlayerSpriteAimController facing =
                 user.GetComponentInChildren<PlayerSpriteAimController>();
 
+            // A sideways swing also turns the hero to that side.
             if (facing != null)
-                facing.HoldSpriteUntilGone(effect, worldDirection.y > 0);
+            {
+                if (Mathf.Abs(worldDirection.x) > 0.01f)
+                    facing.HoldSpriteUntilGone(effect, worldDirection.y > 0, worldDirection.x > 0);
+                else
+                    facing.HoldSpriteUntilGone(effect, worldDirection.y > 0);
+            }
         }
     }
 

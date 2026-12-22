@@ -314,8 +314,7 @@ public class tooltipManager : MonoBehaviour
         if (linkIndex < 0 ||
             linkIndex >= tooltipText.textInfo.linkCount)
         {
-            lastPassiveLinkIndex = -1;
-            HideSecondTooltip();
+            LeavePassiveLink();
             return;
         }
 
@@ -421,8 +420,7 @@ public class tooltipManager : MonoBehaviour
         // Passive name
         if (!linkId.StartsWith("passive"))
         {
-            lastPassiveLinkIndex = -1;
-            HideSecondTooltip();
+            LeavePassiveLink();
             return;
         }
 
@@ -454,6 +452,19 @@ public class tooltipManager : MonoBehaviour
         }
 
         ShowSecondPassiveTooltip(passive);
+    }
+
+    // The mouse left a link in tooltip 1. Only closes a second tooltip
+    // that one of those links opened: one opened from somewhere else
+    // (a range link in the ability panel, say) stays, and nothing is
+    // hidden again every frame.
+    private void LeavePassiveLink()
+    {
+        if (lastPassiveLinkIndex < 0)
+            return;
+
+        lastPassiveLinkIndex = -1;
+        HideSecondTooltip();
     }
 
     private string BuildPassiveDescription(PassiveSO passive)

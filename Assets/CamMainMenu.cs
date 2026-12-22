@@ -51,6 +51,17 @@ public class CamMainMenu : MonoBehaviour
     [SerializeField, Range(0.5f, 1f)] private float scaleAmount = 0.94f;
     [SerializeField, Range(1f, 1.3f)] private float zoomUIStartScale = 1.06f;
 
+    [Header("UI Entrance (pieces pop in one by one)")]
+    [Tooltip("Delay between one piece and the next.")]
+    [SerializeField, Min(0f)] private float entranceStagger = 0.07f;
+    [SerializeField, Min(0.01f)] private float entranceDuration = 0.5f;
+    [Tooltip("How far each piece drops in from, as a share of its own height.")]
+    [SerializeField] private float entranceDrop = 0.6f;
+    [Tooltip("Start tilt of each piece (alternates left / right), degrees.")]
+    [SerializeField] private float entranceTilt = 9f;
+    [Tooltip("Seconds for the whole canvas to fade in under the pop.")]
+    [SerializeField, Min(0.01f)] private float entranceFade = 0.15f;
+
     [Header("UI Floating Animation")]
     [SerializeField] private bool enableFloating = true;
     [SerializeField] private float floatHeight = 8f;
@@ -74,6 +85,22 @@ public class CamMainMenu : MonoBehaviour
     private Coroutine _uiCoroutine;
     private Coroutine _floatCoroutine;
 
+    // Each pop-in piece's resting place, read once at Start so an
+    // interrupted animation can never become the new "rest".
+    private struct RestPose
+    {
+        public RectTransform rect;
+        public Vector2 position;
+        public Vector3 scale;
+        public Quaternion rotation;
+    }
+
+    private readonly System.Collections.Generic.List<RestPose> _menuPieces =
+        new System.Collections.Generic.List<RestPose>();
+
+    private readonly System.Collections.Generic.List<RestPose> _zoomPieces =
+        new System.Collections.Generic.List<RestPose>();
+
     private void Awake()
     {
         if (mainCamera == null)
@@ -96,7 +123,10 @@ public class CamMainMenu : MonoBehaviour
         ApplyZoomImmediate(_targetZoomValue);
 
         if (menuObject != null)
+        {
             _menuOriginalScale = menuObject.transform.localScale;
+            CapturePieces(menuObject, _menuPieces);
+        }
 
         if (zoomActiveObject != null)
         {
@@ -104,6 +134,8 @@ public class CamMainMenu : MonoBehaviour
 
             _zoomObjectOriginalPosition =
                 zoomActiveObject.transform.localPosition;
+
+            CapturePieces(zoomActiveObject, _zoomPieces);
 
             zoomActiveObject.SetActive(false);
         }
@@ -318,6 +350,10 @@ public class CamMainMenu : MonoBehaviour
         if (_uiCoroutine != null)
             StopCoroutine(_uiCoroutine);
 
+        // A pop-in cut short must not leave pieces small or tilted.
+        RestorePieces(_menuPieces);
+        RestorePieces(_zoomPieces);
+
         _uiCoroutine = StartCoroutine(routine);
     }
 
@@ -332,18 +368,16 @@ public class CamMainMenu : MonoBehaviour
         );
 
         if (transitionPause > 0f)
-            yield return new WaitForSeconds(transitionPause);
+            yield return new WaitForSecondsRealtime(transitionPause);
 
         if (zoomActiveObject != null)
         {
-            zoomActiveObject.SetActive(true);
-
-            yield return AnimateUI(
+            yield return PopIn(
                 zoomActiveObject,
                 zoomCanvasGroup,
                 _zoomOriginalScale,
                 zoomUIStartScale,
-                targetAlpha: 1f
+                _zoomPieces
             );
 
             if (enableFloating)
@@ -366,19 +400,22 @@ public class CamMainMenu : MonoBehaviour
         );
 
         if (transitionPause > 0f)
-            yield return new WaitForSeconds(transitionPause);
+            yield return new WaitForSecondsRealtime(transitionPause);
 
         if (menuObject != null)
         {
-            menuObject.SetActive(true);
-
-            yield return AnimateUI(
+            yield return PopIn(
                 menuObject,
                 menuCanvasGroup,
                 _menuOriginalScale,
                 scaleAmount,
-                targetAlpha: 1f
+                _menuPieces
             );
+
+            // Whatever happened on the way, the menu ends fully back.
+            menuObject.SetActive(true);
+            menuObject.transform.localScale = _menuOriginalScale;
+            ConfigureCanvasGroup(menuCanvasGroup, 1f, true, true);
         }
 
         _uiCoroutine = null;
@@ -394,9 +431,16 @@ public class CamMainMenu : MonoBehaviour
         if (obj == null)
             yield break;
 
-        Vector3 startScale = obj.transform.localScale;
+        // Showing: starts at the scaled size and settles at its own size.
+        // Hiding: goes from where it is to the scaled size. (Both used to
+        // end on the scaled size, so the menu came back 5% smaller.)
+        bool showing = targetAlpha > 0.01f;
 
-        Vector3 endScale = originalScale * scaleFactor;
+        Vector3 startScale = showing && (group == null || group.alpha <= 0.01f)
+            ? originalScale * scaleFactor
+            : obj.transform.localScale;
+
+        Vector3 endScale = showing ? originalScale : originalScale * scaleFactor;
 
         float startAlpha = group != null
             ? group.alpha
@@ -414,7 +458,7 @@ public class CamMainMenu : MonoBehaviour
 
         while (elapsed < duration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
             float t = Mathf.SmoothStep(
                 0f,
@@ -455,6 +499,123 @@ public class CamMainMenu : MonoBehaviour
 
         if (!isVisible)
             obj.SetActive(false);
+    }
+
+    // The direct children of a UI root. The Field notes page is left out:
+    // it has its own open / close juice.
+    private static void CapturePieces(GameObject root, System.Collections.Generic.List<RestPose> pieces)
+    {
+        pieces.Clear();
+
+        foreach (Transform child in root.transform)
+        {
+            if (child is RectTransform rect && child.GetComponent<FieldNotesPanel>() == null)
+            {
+                pieces.Add(new RestPose
+                {
+                    rect = rect,
+                    position = rect.anchoredPosition,
+                    scale = rect.localScale,
+                    rotation = rect.localRotation
+                });
+            }
+        }
+    }
+
+    private static void RestorePieces(System.Collections.Generic.List<RestPose> pieces)
+    {
+        foreach (RestPose pose in pieces)
+        {
+            if (pose.rect == null)
+                continue;
+
+            pose.rect.anchoredPosition = pose.position;
+            pose.rect.localScale = pose.scale;
+            pose.rect.localRotation = pose.rotation;
+        }
+    }
+
+    // Juicy entrance: the canvas fades in fast while its pieces drop in
+    // one after another, each popping past full size with a little tilt
+    // (left, right, left...) and springing back, and the whole canvas
+    // settles from a slightly bigger size.
+    private IEnumerator PopIn(
+        GameObject root,
+        CanvasGroup group,
+        Vector3 originalScale,
+        float startScaleFactor,
+        System.Collections.Generic.List<RestPose> pieces)
+    {
+        if (root == null)
+            yield break;
+
+        root.SetActive(true);
+        ConfigureCanvasGroup(group, 0f, false, false);
+
+        Transform rootTransform = root.transform;
+        Vector3 rootStart = originalScale * Mathf.Max(startScaleFactor, 1f / Mathf.Max(0.01f, startScaleFactor));
+
+        // Only pieces that are switched on take part, and they keep
+        // their order on screen in the cascade.
+        var active = new System.Collections.Generic.List<RestPose>();
+
+        foreach (RestPose pose in pieces)
+        {
+            if (pose.rect != null && pose.rect.gameObject.activeSelf)
+            {
+                active.Add(pose);
+                pose.rect.localScale = Vector3.zero;
+            }
+        }
+
+        float total = entranceDuration + entranceStagger * Mathf.Max(0, active.Count - 1);
+        float elapsed = 0f;
+
+        while (elapsed < total)
+        {
+            elapsed += Time.unscaledDeltaTime;
+
+            if (group != null)
+                group.alpha = Mathf.Clamp01(elapsed / entranceFade);
+
+            float rootT = EaseOutCubic(Mathf.Clamp01(elapsed / total));
+            rootTransform.localScale = Vector3.LerpUnclamped(rootStart, originalScale, rootT);
+
+            for (int i = 0; i < active.Count; i++)
+            {
+                RestPose pose = active[i];
+                float t = Mathf.Clamp01((elapsed - i * entranceStagger) / entranceDuration);
+
+                float pop = EaseOutBack(t);
+                float settle = 1f - EaseOutCubic(t);
+                float side = i % 2 == 0 ? 1f : -1f;
+                float height = pose.rect.rect.height * Mathf.Abs(pose.scale.y) * entranceDrop;
+
+                pose.rect.localScale = pose.scale * Mathf.Max(0f, pop);
+                pose.rect.anchoredPosition = pose.position + new Vector2(0f, height * settle);
+                pose.rect.localRotation = pose.rotation * Quaternion.Euler(0f, 0f, entranceTilt * side * settle);
+            }
+
+            yield return null;
+        }
+
+        RestorePieces(active);
+        rootTransform.localScale = originalScale;
+        ConfigureCanvasGroup(group, 1f, true, true);
+    }
+
+    private static float EaseOutBack(float t)
+    {
+        const float c1 = 1.70158f;
+        const float c3 = c1 + 1f;
+        float u = t - 1f;
+        return 1f + c3 * u * u * u + c1 * u * u;
+    }
+
+    private static float EaseOutCubic(float t)
+    {
+        float u = 1f - t;
+        return 1f - u * u * u;
     }
 
     private static void ConfigureCanvasGroup(

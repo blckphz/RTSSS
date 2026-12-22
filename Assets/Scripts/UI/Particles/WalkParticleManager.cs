@@ -19,6 +19,22 @@ public class WalkParticleManager : MonoBehaviour
     private readonly List<GameObject> activeParticles =
         new List<GameObject>();
 
+    // The particle systems of each pooled effect, looked up once instead
+    // of every frame.
+    private readonly Dictionary<GameObject, ParticleSystem[]> systemsOf =
+        new Dictionary<GameObject, ParticleSystem[]>();
+
+    private ParticleSystem[] SystemsOf(GameObject particle)
+    {
+        if (!systemsOf.TryGetValue(particle, out ParticleSystem[] systems))
+        {
+            systems = particle.GetComponentsInChildren<ParticleSystem>(true);
+            systemsOf[particle] = systems;
+        }
+
+        return systems;
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -180,10 +196,7 @@ public class WalkParticleManager : MonoBehaviour
             return;
         }
 
-        ParticleSystem[] systems =
-            particle.GetComponentsInChildren<ParticleSystem>(
-                true
-            );
+        ParticleSystem[] systems = SystemsOf(particle);
 
         if (systems.Length == 0)
         {
@@ -227,10 +240,7 @@ public class WalkParticleManager : MonoBehaviour
                 continue;
             }
 
-            ParticleSystem[] systems =
-                particle.GetComponentsInChildren<ParticleSystem>(
-                    true
-                );
+            ParticleSystem[] systems = SystemsOf(particle);
 
             if (systems.Length == 0)
             {
@@ -321,10 +331,7 @@ public class WalkParticleManager : MonoBehaviour
                 continue;
             }
 
-            ParticleSystem[] systems =
-                particle.GetComponentsInChildren<ParticleSystem>(
-                    true
-                );
+            ParticleSystem[] systems = SystemsOf(particle);
 
             for (int j = 0;
                  j < systems.Length;

@@ -12,6 +12,13 @@ public class RoundUIManager : MonoBehaviour
     [SerializeField]
     private TextMeshProUGUI currentRoundText;
 
+    [Tooltip("The line under the round: what this level asks of you.")]
+    [SerializeField]
+    private TextMeshProUGUI goalText;
+
+    [SerializeField]
+    private EncounterManager encounterManager;
+
     [Header("Display")]
 
     [SerializeField]
@@ -139,8 +146,8 @@ public class RoundUIManager : MonoBehaviour
             return;
         }
 
-        currentRoundText.text =
-            roundPrefix + round;
+        roundNumber = round;
+        RefreshRoundAndGoal();
 
         // Do not play the effect while Unity
         // is simply initializing the UI.
@@ -152,6 +159,101 @@ public class RoundUIManager : MonoBehaviour
         PlayRoundChangeJuice();
     }
 
+    // ------------------------------------------------------------
+    // Round + goal
+    // ------------------------------------------------------------
+
+    private int roundNumber = 1;
+    private EncounterDefinition shownEncounter;
+    private int shownAltarHealth = -1;
+
+    // The goal line follows the level and the altar's health.
+    private void LateUpdate()
+    {
+        if (goalText == null)
+            return;
+
+        if (encounterManager == null)
+            encounterManager = FindFirstObjectByType<EncounterManager>();
+
+        bool show = encounterManager != null &&
+                    encounterManager.IsEncounterRunning() &&
+                    encounterManager.CurrentEncounter != null;
+
+        if (goalText.enabled != show)
+            goalText.enabled = show;
+
+        if (!show)
+            return;
+
+        if (shownEncounter != encounterManager.CurrentEncounter ||
+            shownAltarHealth != GetAltarHealth())
+            RefreshRoundAndGoal();
+    }
+
+    private static int GetAltarHealth()
+    {
+        BeaconBehav beacon = BeaconBehav.Instance;
+
+        return beacon != null && beacon.Health != null
+            ? beacon.Health.GetHealth()
+            : -1;
+    }
+
+    private void RefreshRoundAndGoal()
+    {
+        if (encounterManager == null)
+            encounterManager = FindFirstObjectByType<EncounterManager>();
+
+        shownEncounter = encounterManager != null
+            ? encounterManager.CurrentEncounter
+            : null;
+
+        shownAltarHealth = GetAltarHealth();
+
+        bool timed = shownEncounter != null &&
+            (shownEncounter.victoryCondition == VictoryCondition.SurviveRounds ||
+             shownEncounter.victoryCondition == VictoryCondition.ProtectObject);
+
+        // "Round 3 / 8" when the level lasts a set number of rounds.
+        if (currentRoundText != null)
+        {
+            currentRoundText.text = timed
+                ? $"{roundPrefix}{roundNumber} / {Mathf.Max(1, shownEncounter.roundsToSurvive)}"
+                : roundPrefix + roundNumber;
+        }
+
+        if (goalText == null)
+            return;
+
+        if (shownEncounter == null)
+        {
+            goalText.text = "";
+            return;
+        }
+
+        switch (shownEncounter.victoryCondition)
+        {
+            case VictoryCondition.SurviveRounds:
+                goalText.text = "Survive the waves";
+                break;
+
+            case VictoryCondition.ProtectObject:
+                goalText.text = shownAltarHealth < 0
+                    ? "Protect the altar"
+                    : $"Protect the altar   {shownAltarHealth} HP";
+                break;
+
+            case VictoryCondition.DefeatSpecificEnemy:
+                goalText.text = "Defeat " + shownEncounter.encounterName;
+                break;
+
+            default:
+                goalText.text = "Defeat all enemies";
+                break;
+        }
+    }
+
     private void PlayRoundChangeJuice()
     {
         if (juiceCoroutine != null)
@@ -159,23 +261,35 @@ public class RoundUIManager : MonoBehaviour
             StopCoroutine(juiceCoroutine);
         }
 
+        if (indicatorJuice == null && currentRoundText != null)
+            indicatorJuice = currentRoundText.GetComponentInParent<roundindicatorJuice>();
+
+        // The indicator's juice moves the text every frame. It does the
+        // punch itself; here only the gold flash and glow, so the two
+        // don't fight over the text's position and size.
+        if (indicatorJuice != null && indicatorJuice.isActiveAndEnabled)
+            indicatorJuice.PlayRoundPunch();
+
         juiceCoroutine =
             StartCoroutine(RoundChangeAnimation());
     }
+
+    private roundindicatorJuice indicatorJuice;
+
+    private bool JuiceMovesText =>
+        indicatorJuice != null && indicatorJuice.isActiveAndEnabled;
 
     private IEnumerator RoundChangeAnimation()
     {
         Transform textTransform =
             currentRoundText.transform;
 
-        textTransform.localScale =
-            originalScale;
-
-        textTransform.localPosition =
-            originalPosition;
-
-        textTransform.localRotation =
-            originalRotation;
+        if (!JuiceMovesText)
+        {
+            textTransform.localScale = originalScale;
+            textTransform.localPosition = originalPosition;
+            textTransform.localRotation = originalRotation;
+        }
 
         currentRoundText.color =
             originalColor;
@@ -186,7 +300,7 @@ public class RoundUIManager : MonoBehaviour
 
         while (elapsed < impactDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
             float t =
                 Mathf.Clamp01(
@@ -197,35 +311,17 @@ public class RoundUIManager : MonoBehaviour
             float eased =
                 1f - Mathf.Pow(1f - t, 3f);
 
-            // Scale
-            textTransform.localScale =
-                Vector3.Lerp(
-                    originalScale,
-                    originalScale * popScale,
-                    eased
-                );
+            if (!JuiceMovesText)
+            {
+                textTransform.localScale =
+                    Vector3.Lerp(originalScale, originalScale * popScale, eased);
 
-            // Float up
-            textTransform.localPosition =
-                Vector3.Lerp(
-                    originalPosition,
-                    originalPosition +
-                    Vector3.up * floatHeight,
-                    eased
-                );
+                textTransform.localPosition =
+                    Vector3.Lerp(originalPosition, originalPosition + Vector3.up * floatHeight, eased);
 
-            // Slight rotation
-            textTransform.localRotation =
-                Quaternion.Euler(
-                    0f,
-                    0f,
-                    Mathf.Lerp(
-                        0f,
-                        rotationAmount,
-                        eased
-                    )
-                ) *
-                originalRotation;
+                textTransform.localRotation =
+                    Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, rotationAmount, eased)) * originalRotation;
+            }
 
             // Golden color
             float colorT =
@@ -279,7 +375,7 @@ public class RoundUIManager : MonoBehaviour
 
         while (elapsed < settleDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.unscaledDeltaTime;
 
             float t =
                 Mathf.Clamp01(
@@ -292,29 +388,12 @@ public class RoundUIManager : MonoBehaviour
                     t * Mathf.PI * 0.5f
                 );
 
-            // Scale
-            textTransform.localScale =
-                Vector3.Lerp(
-                    peakScale,
-                    originalScale,
-                    eased
-                );
-
-            // Float back down
-            textTransform.localPosition =
-                Vector3.Lerp(
-                    peakPosition,
-                    originalPosition,
-                    eased
-                );
-
-            // Rotation back
-            textTransform.localRotation =
-                Quaternion.Lerp(
-                    peakRotation,
-                    originalRotation,
-                    eased
-                );
+            if (!JuiceMovesText)
+            {
+                textTransform.localScale = Vector3.Lerp(peakScale, originalScale, eased);
+                textTransform.localPosition = Vector3.Lerp(peakPosition, originalPosition, eased);
+                textTransform.localRotation = Quaternion.Lerp(peakRotation, originalRotation, eased);
+            }
 
             // Color back to normal
             currentRoundText.color =
@@ -344,14 +423,12 @@ public class RoundUIManager : MonoBehaviour
             yield return null;
         }
 
-        textTransform.localScale =
-            originalScale;
-
-        textTransform.localPosition =
-            originalPosition;
-
-        textTransform.localRotation =
-            originalRotation;
+        if (!JuiceMovesText)
+        {
+            textTransform.localScale = originalScale;
+            textTransform.localPosition = originalPosition;
+            textTransform.localRotation = originalRotation;
+        }
 
         currentRoundText.color =
             originalColor;

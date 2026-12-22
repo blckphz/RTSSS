@@ -39,50 +39,44 @@ public static class CombatUtility
 
     public static List<AttackUnit> GetAllUnits()
     {
-        List<AttackUnit> units =
-            new List<AttackUnit>();
-
-        AttackUnit[] foundUnits =
-            Object.FindObjectsOfType<AttackUnit>();
-
-        for (int i = 0; i < foundUnits.Length; i++)
-        {
-            AttackUnit unit =
-                foundUnits[i];
-
-            if (IsValidUnit(unit))
-            {
-                units.Add(unit);
-            }
-        }
-
-        return units;
+        return CollectUnits(false);
     }
 
     public static List<AttackUnit> GetAllAliveUnits()
     {
+        return CollectUnits(true);
+    }
+
+    // Reads AttackUnit.Registry instead of searching the scene.
+    // Sorted by instance id, the same order FindObjectsOfType gave,
+    // so the turn order of units doesn't change.
+    private static List<AttackUnit> CollectUnits(bool aliveOnly)
+    {
+        IReadOnlyList<AttackUnit> registry = AttackUnit.Registry;
+
         List<AttackUnit> units =
-            new List<AttackUnit>();
+            new List<AttackUnit>(registry.Count);
 
-        AttackUnit[] foundUnits =
-            Object.FindObjectsOfType<AttackUnit>();
-
-        for (int i = 0; i < foundUnits.Length; i++)
+        for (int i = 0; i < registry.Count; i++)
         {
-            AttackUnit unit =
-                foundUnits[i];
+            AttackUnit unit = registry[i];
 
-            if (
-                IsValidUnit(unit) &&
-                !unit.IsDead()
-            )
-            {
-                units.Add(unit);
-            }
+            if (!IsValidUnit(unit))
+                continue;
+
+            if (aliveOnly && unit.IsDead())
+                continue;
+
+            units.Add(unit);
         }
+
+        units.Sort(CompareInstanceId);
 
         return units;
     }
+
+    private static readonly System.Comparison<AttackUnit> CompareInstanceId =
+        (a, b) => a.GetEntityId().CompareTo(b.GetEntityId());
 
     public static List<GameObject> GetAllUnitObjects()
     {

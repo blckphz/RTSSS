@@ -202,8 +202,10 @@ public class RadiusAttack : AbilitySO
         if (!CanHit(gridManager, userRoot, targetRoot))
             return false;
 
+        // The ability's damage includes upgrades, status effects and
+        // day/night bonuses (GetDamage alone ignored all of them).
         int damage = useAbilityDamage
-            ? GetDamage()
+            ? GetEffectiveDamage(userRoot)
             : explosionDamage;
 
         if (explosionPrefab != null)
@@ -243,13 +245,23 @@ public class RadiusAttack : AbilitySO
 
         bool hitSomething = false;
 
-        Vector2Int center =
-            gridManager.WorldToGridPosition(
-                targetRoot.transform.position
-            );
+        // The target's grid tile, not its world position (a unit that
+        // is still walking, or a big unit, can sit between tiles).
+        AttackUnit targetUnit = targetRoot.GetComponent<AttackUnit>();
+
+        Vector2Int center = targetUnit != null
+            ? targetUnit.GetLogicalGridPosition()
+            : gridManager.WorldToGridPosition(targetRoot.transform.position);
 
         HealthManager userHealth =
             GetHealthManager(userRoot);
+
+        // One crit roll per use, like the melee swing.
+        int finalDamage = CalculateDamage(userRoot, damage, out _);
+
+        // A big unit covers several tiles of the blast: hit it once.
+        System.Collections.Generic.HashSet<GameObject> alreadyHit =
+            new System.Collections.Generic.HashSet<GameObject>();
 
         for (int x = -explosionRadius; x <= explosionRadius; x++)
         {
@@ -277,6 +289,9 @@ public class RadiusAttack : AbilitySO
                 if (unitRoot == null || unitRoot == userRoot)
                     continue;
 
+                if (!alreadyHit.Add(unitRoot))
+                    continue;
+
                 HealthManager health =
                     GetHealthManager(unitRoot);
 
@@ -290,7 +305,7 @@ public class RadiusAttack : AbilitySO
                 }
 
                 health.TakeDamage(
-         damage,
+         finalDamage,
          GetDamageType(),
          GetAttackType(),
          userRoot

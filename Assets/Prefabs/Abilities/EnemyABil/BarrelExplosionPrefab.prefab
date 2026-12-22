@@ -113,7 +113,7 @@ MonoBehaviour:
   allowFriendlyFire: 1
   applyKnockback: 1
   knockbackStepDuration: 0.08
-  knockbackPlayerWithoutDamage: 1
+  knockbackPlayerWithoutDamage: 0
   playerTag: Player
   explodeOnStart: 1
   destroyAfterExplosion: 1

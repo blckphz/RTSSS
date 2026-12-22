@@ -117,9 +117,10 @@ public class LineWalkPreview : MonoBehaviour
 
     private void Update()
     {
-        if (playerWalkPreviewDisabled)
+        if (playerWalkPreviewDisabled || IsBoardRotating())
         {
             HideLine();
+            hasHoveredCell = false;
             return;
         }
 
@@ -837,6 +838,17 @@ public class LineWalkPreview : MonoBehaviour
         }
 
         return moveBrain.GetMoveRange();
+    }
+
+    private BoardViewController boardView;
+
+    // While the board turns, the line would point at the old tiles.
+    private bool IsBoardRotating()
+    {
+        if (boardView == null)
+            boardView = FindFirstObjectByType<BoardViewController>();
+
+        return boardView != null && boardView.IsRotating();
     }
 
     private void HideLine()

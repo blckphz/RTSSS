@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using Unity.Cinemachine;
 
@@ -20,6 +21,12 @@ public class cameraMoveScript : MonoBehaviour
 
     [Header("Free Camera Movement")]
     [SerializeField] private float moveSpeed = 15f;
+
+    [Tooltip("Pan faster when zoomed out (speed scales with the zoom).")]
+    [SerializeField] private bool scaleSpeedWithZoom = true;
+
+    [Tooltip("Zoom the speed above is meant for.")]
+    [SerializeField, Min(0.1f)] private float referenceZoom = 10f;
 
     [SerializeField, Range(0.01f, 0.5f)]
     private float edgeSize = 0.1f;
@@ -104,11 +111,16 @@ public class cameraMoveScript : MonoBehaviour
 
     private void Update()
     {
-        if (!freeMode || cameraTarget == null)
+        if (cameraTarget == null)
+            return;
+
+        // Zoom works in both camera modes (it doesn't move the camera).
+        HandleZoom();
+
+        if (!freeMode)
             return;
 
         HandleEdgeScrolling();
-        HandleZoom();
     }
 
     public void SetCameraTarget(Transform newTarget)
@@ -139,11 +151,22 @@ public class cameraMoveScript : MonoBehaviour
         if (Mouse.current == null)
             return;
 
+        // Alt-tabbed away or the mouse left the window: before, the
+        // camera kept drifting toward wherever the mouse left.
+        if (!Application.isFocused)
+            return;
+
         Vector2 mousePosition =
             Mouse.current.position.ReadValue();
 
         float screenWidth = Screen.width;
         float screenHeight = Screen.height;
+
+        if (mousePosition.x < 0f || mousePosition.y < 0f ||
+            mousePosition.x > screenWidth || mousePosition.y > screenHeight)
+        {
+            return;
+        }
 
         Vector3 movement = Vector3.zero;
 
@@ -166,9 +189,14 @@ public class cameraMoveScript : MonoBehaviour
 
         movement.Normalize();
 
+        float speed = moveSpeed;
+
+        if (scaleSpeedWithZoom && cinemachineCamera != null)
+            speed *= cinemachineCamera.Lens.OrthographicSize / referenceZoom;
+
         Vector3 newPosition =
             cameraTarget.position +
-            movement * moveSpeed * Time.deltaTime;
+            movement * speed * Time.deltaTime;
 
         if (useBounds)
         {
@@ -197,6 +225,10 @@ public class cameraMoveScript : MonoBehaviour
         Vector2 scroll = Mouse.current.scroll.ReadValue();
 
         if (Mathf.Abs(scroll.y) < 0.01f)
+            return;
+
+        // Scrolling a list or panel shouldn't zoom the map.
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
             return;
 
         // The player scrolling takes over from the map zoom-out.

@@ -108,12 +108,13 @@ public class TalleyManager : MonoBehaviour
 
     private void SaveTotalKills()
     {
+        // Only set here: Unity writes PlayerPrefs to disk when the game
+        // quits (and GameSaverScript flushes them too). Writing the
+        // whole PlayerPrefs to disk on every kill caused hitches.
         PlayerPrefs.SetInt(
             TotalEnemiesKilledKey,
             totalEnemiesKilled
         );
-
-        PlayerPrefs.Save();
     }
 
     private void LoadTotalKills()

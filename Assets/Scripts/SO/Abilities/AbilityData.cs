@@ -181,6 +181,32 @@ public class AbilityData
         chargeCooldowns.Add(0);
     }
 
+    // Takes back one use given with AddUse (never below the ability's
+    // normal uses per turn). A ready charge is removed first.
+    public void RemoveExtraUse()
+    {
+        if (abilitySO == null)
+        {
+            return;
+        }
+
+        int baseUses = abilitySO.GetUsesPerTurn();
+
+        if (baseUses <= 0 || chargeCooldowns.Count <= baseUses)
+        {
+            return;
+        }
+
+        int index = chargeCooldowns.FindIndex(c => c <= 0);
+
+        if (index < 0)
+        {
+            index = chargeCooldowns.Count - 1;
+        }
+
+        chargeCooldowns.RemoveAt(index);
+    }
+
     public void ResetUses()
     {
         if (abilitySO == null)
@@ -231,9 +257,13 @@ public class AbilityData
             return true;
         }
 
+        // At least 1: a used charge comes back next round. With 0 the
+        // charge stayed ready, so the unit could use it again and again
+        // in the same turn (an enemy kept attacking until its target
+        // died).
         int abilityCooldown =
             Mathf.Max(
-                0,
+                1,
                 abilitySO.GetCooldown()
             );
 

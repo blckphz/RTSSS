@@ -118,8 +118,19 @@ public class BushBehav : MonoBehaviour
         SubscribeToRoundManager();
     }
 
+    // The hero's see-through look and the enter/exit sound are handled
+    // by one bush only (the first one). Before, every bush did it each
+    // frame with its own "was hidden" flag, so entering a bush played
+    // the sound once per bush in the level.
+    private static bool wasHeroHidden;
+    private static float appliedHeroOpacity = -1f;
+    private static GameObject appliedHeroObject;
+
     private void Update()
     {
+        if (activeBushes.Count == 0 || activeBushes[0] != this)
+            return;
+
         AttackUnit player =
             GetHero();
 
@@ -182,6 +193,7 @@ public class BushBehav : MonoBehaviour
             hiddenTurns = 0;
             lastProcessedRound = -1;
             wasHidden = false;
+            wasHeroHidden = false;
 
             RestoreBushOpacity();
 
@@ -300,58 +312,56 @@ public class BushBehav : MonoBehaviour
         bool hidden =
             IsHidden(playerObject);
 
-        if (hidden != wasHidden)
+        BushBehav occupiedBush = GetBushAt(player.GetCurrentGridPosition());
+
+        if (hidden != wasHeroHidden)
         {
+            // From the bush the hero is in (or just left).
+            BushBehav soundBush = occupiedBush != null ? occupiedBush : this;
+
             if (hidden)
             {
-                PlayBushSound(
-                    enterBushSound
+                soundBush.PlayBushSound(
+                    soundBush.enterBushSound
                 );
             }
             else
             {
-                PlayBushSound(
-                    exitBushSound
+                soundBush.PlayBushSound(
+                    soundBush.exitBushSound
                 );
             }
 
-            wasHidden = hidden;
+            wasHeroHidden = hidden;
         }
 
-        if (hidden)
+        float opacity = hidden && occupiedBush != null
+            ? occupiedBush.hiddenOpacity
+            : 1f;
+
+        // Only when it changes, so other effects on the hero's sprites
+        // are not overwritten every frame.
+        if (!Mathf.Approximately(opacity, appliedHeroOpacity) ||
+            appliedHeroObject != playerObject)
         {
-            System.Collections.Generic.List<BushBehav> bushes =
-                activeBushes;
+            SetPlayerOpacity(playerObject, opacity);
 
-            foreach (
-                BushBehav bush
-                in bushes
-            )
-            {
-                if (bush == null)
-                {
-                    continue;
-                }
+            appliedHeroOpacity = opacity;
+            appliedHeroObject = playerObject;
+        }
+    }
 
-                if (
-                    player.GetCurrentGridPosition() ==
-                    bush.GetBushGridPosition()
-                )
-                {
-                    SetPlayerOpacity(
-                        playerObject,
-                        bush.hiddenOpacity
-                    );
+    private static BushBehav GetBushAt(Vector2Int tile)
+    {
+        for (int i = 0; i < activeBushes.Count; i++)
+        {
+            BushBehav bush = activeBushes[i];
 
-                    return;
-                }
-            }
+            if (bush != null && bush.GetBushGridPosition() == tile)
+                return bush;
         }
 
-        SetPlayerOpacity(
-            playerObject,
-            1f
-        );
+        return null;
     }
 
     private void SetExhaustedBushOpacity()

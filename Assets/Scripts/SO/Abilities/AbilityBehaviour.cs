@@ -83,6 +83,10 @@ public class AbilityBehaviour
         "Limited",
         "Only a few can be out at once.");
 
+    public static AbilityBehaviour Summon() => new AbilityBehaviour(
+        "Summon",
+        "Calls a unit onto the closest free tile. It fights like any other unit.");
+
     public static AbilityBehaviour Transform() => new AbilityBehaviour(
         "Transform",
         "Turns into another unit for a while: new abilities, health and passives.");

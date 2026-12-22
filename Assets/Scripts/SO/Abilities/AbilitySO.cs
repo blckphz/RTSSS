@@ -118,6 +118,17 @@ public abstract class AbilitySO : ScriptableObject
     [SerializeField, Min(0)] private int minDistance = 0;
     [SerializeField] private RangeShape rangeShape = RangeShape.Diamond;
 
+    [Header("Smart AI")]
+    [Tooltip(
+        "Enemy AI only. Shoots an explosive barrel when its blast would " +
+        "hit the player side (hero, allies, the beacon), never when it " +
+        "would hit the user itself, and walks to a spot to shoot one " +
+        "from while staying out of blast range. The ability must be " +
+        "able to hit barrels (Target Type Any or Neutral).")]
+    [SerializeField] private bool aiShootsExplosiveBarrels = false;
+
+    public bool AIShootsExplosiveBarrels => aiShootsExplosiveBarrels;
+
     public string GetAbilityName() => abilityName;
     public Sprite GetAbilityIcon() => abilityIcon;
     public string GetDescription() => description;
@@ -450,11 +461,11 @@ public abstract class AbilitySO : ScriptableObject
 
     protected static DayNightManager FindDayNightManager()
     {
-        if (cachedDayNightManager == null)
-        {
-            cachedDayNightManager =
-                FindFirstObjectByType<DayNightManager>();
-        }
+        // The registered manager first: no scene search on every check.
+        if (DayNightManager.Instance != null)
+            cachedDayNightManager = DayNightManager.Instance;
+        else if (cachedDayNightManager == null)
+            cachedDayNightManager = FindFirstObjectByType<DayNightManager>();
 
         return cachedDayNightManager;
     }
@@ -599,12 +610,26 @@ public abstract class AbilitySO : ScriptableObject
         GridManager gridManager,
         GameObject user)
     {
+        if (gridManager == null || user == null)
+            return new List<Vector2Int>();
+
+        return GetRangeTilesFrom(
+            gridManager,
+            user,
+            GetUserGridPosition(gridManager, user));
+    }
+
+    // The range tiles as if the user stood on "origin". The AI uses it
+    // to look for a tile to shoot from.
+    public List<Vector2Int> GetRangeTilesFrom(
+        GridManager gridManager,
+        GameObject user,
+        Vector2Int origin)
+    {
         List<Vector2Int> tiles = new List<Vector2Int>();
 
         if (gridManager == null || user == null)
             return tiles;
-
-        Vector2Int origin = GetUserGridPosition(gridManager, user);
 
         int abilityRange = Mathf.Max(1, GetEffectiveRange(user));
         int minimumDistance = Mathf.Clamp(minDistance, 0, abilityRange);

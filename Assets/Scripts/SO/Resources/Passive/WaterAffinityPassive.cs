@@ -57,34 +57,9 @@ public class WaterAffinityPassive : PassiveSO
             health.Heal(amount);
     }
 
+    // Kept for older callers; the check itself lives on TideManager / TerrainManager.
     public static bool IsOnWater(AttackUnit unit)
     {
-        if (unit == null || unit.IsDead())
-            return false;
-
-        WaterManager water = Object.FindFirstObjectByType<WaterManager>();
-
-        if (water == null)
-            return false;
-
-        Vector2Int tile;
-        UnitTilePin pin = unit.GetComponent<UnitTilePin>();
-        UnitMoveBrain move = unit.GetComponent<UnitMoveBrain>();
-
-        if (pin != null && pin.HasTile())
-        {
-            tile = pin.GetTile();
-        }
-        else if (move == null || !move.TryGetCurrentTile(out tile))
-        {
-            GridManager grid = unit.GetGridManager();
-
-            if (grid == null)
-                return false;
-
-            tile = grid.WorldToGridPosition(unit.transform.position);
-        }
-
-        return water.IsGridPositionInWater(tile);
+        return TideManager.IsUnitInWater(unit);
     }
 }

@@ -3,6 +3,21 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Runs one round when the Next Round button is pressed:
+//
+//   1. Round start  - movement reset, cooldowns tick, IRoundStartListener.
+//   2. Player turn  - player and ally units take their turn.
+//   3. Environment  - only when a map system wants it (IEnvironmentTurn,
+//      turn          e.g. the tide): ENVIRONMENT TURN banner, then each
+//                     step runs (the tide moves, units get pushed).
+//   4. Enemy turn   - OnBeforeEnemyTurn, then
+//                     OnEnemyTurnStarted (banner, cinematic bars), then
+//                     every enemy acts in turn.
+//   5. Round end    - victory check, IRoundEndListener, round number + 1.
+//
+// Systems that want to do something each round hook into the events
+// below instead of being called from here (the tide, for example,
+// listens to OnBeforeEnemyTurn).
 public class RoundManager : MonoBehaviour
 {
     [Header("Round State")]
@@ -13,7 +28,8 @@ public class RoundManager : MonoBehaviour
     {
         Setup,
         PlayerAndAllyTurn,
-        EnemyTurn
+        EnemyTurn,
+        EnvironmentTurn
     }
 
     [Serializable]
@@ -24,9 +40,20 @@ public class RoundManager : MonoBehaviour
         public string abilityName;
     }
 
+    // The round number changed (after a round, or on reset).
     public event Action<int> OnRoundChanged;
+
     public event Action<RoundState> OnRoundStateChanged;
+
+    // Start of the enemy turn, before the banner. Board changes go here
+    // (the tide comes in or goes out).
+    public event Action OnBeforeEnemyTurn;
+
+    // Start of the enemy turn: the banner and cinematic bars.
     public event Action OnEnemyTurnStarted;
+
+    // Start of the environment turn (the map's turn): its banner.
+    public event Action OnEnvironmentTurnStarted;
 
     [Header("References")]
     [SerializeField] private CombatManager combatManager;
@@ -37,7 +64,6 @@ public class RoundManager : MonoBehaviour
     [SerializeField] private NextRoundTextManager nextRoundTextManager;
     [SerializeField] private GridHighlightManager gridHighlightManager;
     [SerializeField] private LineWalkPreview lineWalkPreview;
-    [SerializeField] private WaterManager waterManager;
 
     [Header("Settings")]
     [SerializeField] private float delayBetweenUnits = 0.1f;
@@ -53,12 +79,44 @@ public class RoundManager : MonoBehaviour
     private readonly List<IRoundEndListener> roundEndListeners =
         new List<IRoundEndListener>();
 
-    private readonly List<AttackUnit> cachedUnits =
-        new List<AttackUnit>();
-
     private bool roundRunning;
 
+    // ------------------------------------------------------------
+    // Unity
+    // ------------------------------------------------------------
+
     private void Awake()
+    {
+        FindReferences();
+        BuildUnitDelay();
+
+        SetAllInfoTriggersDisabled(false);
+        EnablePlayerTurnInteraction();
+    }
+
+    private void OnValidate()
+    {
+        BuildUnitDelay();
+    }
+
+    private void OnDisable()
+    {
+        // Switching this off stops the round coroutine. Without this the
+        // round stayed "running" and Next Round never worked again.
+        if (roundRunning)
+        {
+            roundRunning = false;
+            SetRoundState(RoundState.Setup);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        SetAllInfoTriggersDisabled(false);
+        EnablePlayerTurnInteraction();
+    }
+
+    private void FindReferences()
     {
         if (combatManager == null)
             combatManager = FindAnyObjectByType<CombatManager>();
@@ -83,57 +141,25 @@ public class RoundManager : MonoBehaviour
 
         if (lineWalkPreview == null)
             lineWalkPreview = FindAnyObjectByType<LineWalkPreview>();
-
-        if (waterManager == null)
-            waterManager = FindAnyObjectByType<WaterManager>();
-
-        unitDelay = new WaitForSeconds(
-            Mathf.Max(0f, delayBetweenUnits)
-        );
-
-        SetAllInfoTriggersDisabled(false);
-        EnablePlayerTurnInteraction();
     }
 
-    private void OnDestroy()
+    private void BuildUnitDelay()
     {
-        SetAllInfoTriggersDisabled(false);
-        EnablePlayerTurnInteraction();
+        unitDelay = delayBetweenUnits > 0f
+            ? new WaitForSeconds(delayBetweenUnits)
+            : null;
     }
 
-    private void SetAllInfoTriggersDisabled(bool disabled)
-    {
-        HoverInfoTrigger[] triggers =
-            FindObjectsByType<HoverInfoTrigger>(
-                FindObjectsSortMode.None
-            );
-
-        foreach (HoverInfoTrigger trigger in triggers)
-        {
-            if (trigger != null)
-                trigger.SetInteractionDisabled(disabled);
-        }
-    }
+    // ------------------------------------------------------------
+    // Round flow
+    // ------------------------------------------------------------
 
     public void StartRound()
     {
-        if (roundRunning)
-        {
-            return;
-        }
-
-        if (currentState != RoundState.Setup)
-        {
-            return;
-        }
-
-        if (!IsPlayerOnField())
-        {
-            return;
-        }
-
-        if (encounterManager != null &&
-            encounterManager.IsFinished())
+        if (roundRunning ||
+            currentState != RoundState.Setup ||
+            !IsPlayerOnField() ||
+            IsEncounterFinished())
         {
             return;
         }
@@ -152,9 +178,7 @@ public class RoundManager : MonoBehaviour
         if (lineWalkPreview != null)
             lineWalkPreview.SetPlayerWalkPreviewDisabled(false);
 
-        RefreshCachedUnits();
-        ResetAllUnitMovement();
-        UpdateAllUnitCooldowns();
+        StartUnitsRound();
 
         StartCoroutine(RunRoundPipeline());
     }
@@ -166,7 +190,7 @@ public class RoundManager : MonoBehaviour
 
         EnsureEnemiesExist();
 
-        // PLAYER + ALLY TURN
+        // Player + ally turn
         SetRoundState(RoundState.PlayerAndAllyTurn);
         SetAllInfoTriggersDisabled(false);
 
@@ -182,137 +206,130 @@ public class RoundManager : MonoBehaviour
 
         EnablePlayerTurnInteraction();
 
-        yield return StartCoroutine(
-            ExecutePlayerAndAllyTurn()
-        );
+        yield return StartCoroutine(ExecutePlayerAndAllyTurn());
 
-        if (encounterManager != null &&
-            encounterManager.IsFinished())
+        if (IsEncounterFinished())
         {
             EndRound();
             yield break;
         }
 
-        // Enemy turn
-        SetRoundState(RoundState.EnemyTurn);
         SetAllInfoTriggersDisabled(true);
-
         DisablePlayerTurnInteraction();
 
-        if (waterManager != null)
-            waterManager.AdvanceTide();
-
-        OnEnemyTurnStarted?.Invoke();
-
-        if (nextRoundTextManager != null)
+        // Environment turn (the map's turn): tide and other hazards.
+        if (EnvironmentTurn.AnyWantsTurn())
         {
-            while (nextRoundTextManager.IsAnimating)
-                yield return null;
+            yield return StartCoroutine(ExecuteEnvironmentTurn());
+
+            if (IsEncounterFinished() || !IsPlayerOnField())
+            {
+                yield return FinishEnemyTurn(false);
+                EndRound();
+                yield break;
+            }
         }
 
-        yield return StartCoroutine(ExecuteEnemyTurn());
+        // Enemy turn
+        SetRoundState(RoundState.EnemyTurn);
 
-        EnablePlayerTurnInteraction();
+        OnBeforeEnemyTurn?.Invoke();
+        OnEnemyTurnStarted?.Invoke();
+
+        yield return WaitForBanner();
+
+        yield return StartCoroutine(ExecuteEnemyTurn());
 
         EndRound();
     }
 
     private IEnumerator ExecutePlayerAndAllyTurn()
     {
-        RefreshCachedUnits();
+        List<AttackUnit> units = CombatUtility.GetAllAliveUnits();
 
-        for (int i = 0; i < cachedUnits.Count; i++)
+        for (int i = 0; i < units.Count; i++)
         {
-            AttackUnit unit = cachedUnits[i];
+            AttackUnit unit = units[i];
 
-            if (!IsValidUnit(unit))
+            if (!CombatUtility.IsAlive(unit))
                 continue;
 
             Team team = unit.GetTeam();
 
-            if (team != Team.Player &&
-                team != Team.Ally)
-            {
+            if (team != Team.Player && team != Team.Ally)
                 continue;
-            }
 
             if (!HasAnyAbility(unit))
                 continue;
 
             yield return StartCoroutine(
-                CombatUtility.ExecuteUnitTurnCoroutine(
-                    unit,
-                    gridManager)
+                CombatUtility.ExecuteUnitTurnCoroutine(unit, gridManager)
             );
 
-            if (delayBetweenUnits > 0f)
+            if (unitDelay != null)
                 yield return unitDelay;
 
-            if (encounterManager != null &&
-                encounterManager.IsFinished())
-            {
+            if (IsEncounterFinished())
                 yield break;
-            }
         }
+    }
+
+    private IEnumerator ExecuteEnvironmentTurn()
+    {
+        SetRoundState(RoundState.EnvironmentTurn);
+
+        if (canvasJuiceManager != null)
+            canvasJuiceManager.MoveCameraToNormalPosition();
+
+        OnEnvironmentTurnStarted?.Invoke();
+
+        yield return WaitForBanner();
+
+        // Copy: a step may register or unregister something while it runs.
+        List<IEnvironmentTurn> steps = new List<IEnvironmentTurn>(EnvironmentTurn.Steps);
+
+        for (int i = 0; i < steps.Count; i++)
+        {
+            IEnvironmentTurn step = steps[i];
+
+            if (step == null || !step.WantsEnvironmentTurn())
+                continue;
+
+            IEnumerator routine = step.RunEnvironmentTurn();
+
+            if (routine != null)
+                yield return StartCoroutine(routine);
+
+            if (IsEncounterFinished())
+                yield break;
+        }
+
+        if (gridManager != null)
+            gridManager.CleanupDeadUnits();
     }
 
     private IEnumerator ExecuteEnemyTurn()
     {
-        List<AttackUnit> enemies =
-            CombatUtility.GetUnitsByTeam(Team.Enemy);
-
-        if (enemies == null || enemies.Count == 0)
-        {
-            if (nextRoundTextManager != null)
-            {
-                yield return StartCoroutine(
-                    nextRoundTextManager.HideCinematicBars()
-                );
-
-                nextRoundTextManager.ShowPlayerTurn();
-
-                while (nextRoundTextManager.IsAnimating)
-                    yield return null;
-            }
-
-            if (combatManager != null)
-                combatManager.ClearEnemyTurnLocks();
-
-            yield break;
-        }
-
-        if (combatManager == null)
-            yield break;
+        // Taken once: units spawned during this turn (summons, hatched
+        // eggs) start acting next round.
+        List<AttackUnit> enemies = CombatUtility.GetUnitsByTeam(Team.Enemy);
 
         for (int i = 0; i < enemies.Count; i++)
         {
             AttackUnit enemy = enemies[i];
 
-            if (enemy == null ||
-                !CombatUtility.IsAlive(enemy))
-            {
-                continue;
-            }
-
-            if (!enemy.CompareTag("Enemy"))
-                continue;
-
-            if (enemy.GetComponent<ISkipsEnemyTurn>() != null)
-                continue;
-
-            if (combatManager.IsEnemyLocked(enemy))
+            if (!CanTakeEnemyTurn(enemy))
                 continue;
 
             if (StatusEffectManager.PreventsActing(enemy))
             {
-                if (delayBetweenUnits > 0f)
+                if (unitDelay != null)
                     yield return unitDelay;
 
                 continue;
             }
 
-            ICustomEnemyTurn customTurn =
-                enemy.GetComponent<ICustomEnemyTurn>();
+            ICustomEnemyTurn customTurn = enemy.GetComponent<ICustomEnemyTurn>();
 
             bool usesCustomTurn =
                 customTurn != null &&
@@ -322,22 +339,20 @@ public class RoundManager : MonoBehaviour
                 continue;
 
             if (canvasJuiceManager != null)
-                canvasJuiceManager.MoveCameraToUnit(
-                    enemy.transform);
+                canvasJuiceManager.MoveCameraToUnit(enemy.transform);
 
             yield return null;
 
             if (usesCustomTurn)
             {
-                yield return StartCoroutine(
-                    customTurn.RunCustomTurn()
-                );
+                yield return StartCoroutine(customTurn.RunCustomTurn());
             }
             else
             {
                 yield return StartCoroutine(
                     CombatUtility.ExecuteEnemyTurn(
                         enemy,
+                        combatManager == null ||
                         !combatManager.EnemiesMoveAfterRound
                     )
                 );
@@ -345,60 +360,66 @@ public class RoundManager : MonoBehaviour
 
             yield return null;
 
-            if (encounterManager != null &&
-                encounterManager.IsFinished())
+            // Won, or every player is down: the rest don't need to act.
+            if (IsEncounterFinished() || !IsPlayerOnField())
             {
-                combatManager.ClearEnemyTurnLocks();
-
-                if (nextRoundTextManager != null)
-                {
-                    yield return StartCoroutine(
-                        nextRoundTextManager.HideCinematicBars()
-                    );
-                }
-
+                yield return FinishEnemyTurn(false);
                 yield break;
             }
 
-            if (delayBetweenUnits > 0f)
+            if (unitDelay != null)
                 yield return unitDelay;
         }
 
-        if (nextRoundTextManager != null)
-        {
-            yield return StartCoroutine(
-                nextRoundTextManager.HideCinematicBars()
-            );
-
-            nextRoundTextManager.ShowPlayerTurn();
-
-            while (nextRoundTextManager.IsAnimating)
-                yield return null;
-        }
-
-        combatManager.ClearEnemyTurnLocks();
+        yield return FinishEnemyTurn(true);
     }
 
-    private void DisablePlayerTurnInteraction()
+    private bool CanTakeEnemyTurn(AttackUnit enemy)
     {
-        CombatUtility.SetPlayerInputLocked(true);
+        if (!CombatUtility.IsAlive(enemy))
+            return false;
 
-        if (gridHighlightManager != null)
-            gridHighlightManager.SetPlayerHighlightsDisabled(true);
+        // Barrels are on the enemy team too: only units tagged Enemy act.
+        if (!enemy.CompareTag("Enemy"))
+            return false;
 
-        if (lineWalkPreview != null)
-            lineWalkPreview.SetPlayerWalkPreviewDisabled(true);
+        // Eggs and other objects on the enemy team that never act.
+        if (enemy.GetComponent<ISkipsEnemyTurn>() != null)
+            return false;
+
+        if (combatManager != null && combatManager.IsEnemyLocked(enemy))
+            return false;
+
+        return true;
     }
 
-    private void EnablePlayerTurnInteraction()
+    // Always runs at the end of the enemy turn, whichever way it ended:
+    // the bars slide away and the locks are cleared.
+    private IEnumerator FinishEnemyTurn(bool showPlayerTurn)
     {
-        CombatUtility.SetPlayerInputLocked(false);
+        if (combatManager != null)
+            combatManager.ClearEnemyTurnLocks();
 
-        if (gridHighlightManager != null)
-            gridHighlightManager.SetPlayerHighlightsDisabled(false);
+        if (nextRoundTextManager == null)
+            yield break;
 
-        if (lineWalkPreview != null)
-            lineWalkPreview.SetPlayerWalkPreviewDisabled(false);
+        yield return StartCoroutine(nextRoundTextManager.HideCinematicBars());
+
+        if (!showPlayerTurn)
+            yield break;
+
+        nextRoundTextManager.ShowPlayerTurn();
+
+        yield return WaitForBanner();
+    }
+
+    private IEnumerator WaitForBanner()
+    {
+        if (nextRoundTextManager == null)
+            yield break;
+
+        while (nextRoundTextManager.IsAnimating)
+            yield return null;
     }
 
     private void EndRound()
@@ -409,27 +430,23 @@ public class RoundManager : MonoBehaviour
             canvasJuiceManager.MoveCameraToNormalPosition();
 
         if (encounterManager != null)
-        {
             encounterManager.CheckVictoryAfterRound();
 
-            if (encounterManager.IsFinished())
-            {
-                roundRunning = false;
-                SetRoundState(RoundState.Setup);
-                SetAllInfoTriggersDisabled(false);
-                return;
-            }
+        bool finished = IsEncounterFinished();
+
+        if (!finished)
+        {
+            NotifyRoundEnd();
+            currentRound++;
         }
 
-        NotifyRoundEnd();
-
-        currentRound++;
         roundRunning = false;
 
         SetRoundState(RoundState.Setup);
         SetAllInfoTriggersDisabled(false);
 
-        OnRoundChanged?.Invoke(currentRound);
+        if (!finished)
+            OnRoundChanged?.Invoke(currentRound);
     }
 
     public void ResetRounds()
@@ -441,13 +458,11 @@ public class RoundManager : MonoBehaviour
         roundRunning = false;
 
         roundAbilityLogs.Clear();
-        cachedUnits.Clear();
 
         if (combatManager != null)
             combatManager.ClearEnemyTurnLocks();
 
         SetAllInfoTriggersDisabled(false);
-
         EnablePlayerTurnInteraction();
 
         if (gridHighlightManager != null)
@@ -463,45 +478,31 @@ public class RoundManager : MonoBehaviour
         OnRoundStateChanged?.Invoke(currentState);
     }
 
-    private void RefreshCachedUnits()
+    // ------------------------------------------------------------
+    // Units
+    // ------------------------------------------------------------
+
+    // Movement back, cooldowns tick, round-start hooks.
+    private void StartUnitsRound()
     {
-        cachedUnits.Clear();
-
-        List<AttackUnit> units =
-            CombatUtility.GetAllAliveUnits();
-
-        if (units == null)
-            return;
+        List<AttackUnit> units = CombatUtility.GetAllAliveUnits();
 
         for (int i = 0; i < units.Count; i++)
         {
-            if (units[i] != null)
-                cachedUnits.Add(units[i]);
-        }
-    }
-
-    private void ResetAllUnitMovement()
-    {
-        for (int i = 0; i < cachedUnits.Count; i++)
-        {
-            AttackUnit unit = cachedUnits[i];
+            AttackUnit unit = units[i];
 
             if (unit == null)
                 continue;
 
-            UnitMoveBrain moveBrain =
-                unit.GetComponent<UnitMoveBrain>();
+            UnitMoveBrain moveBrain = unit.GetComponent<UnitMoveBrain>();
 
             if (moveBrain != null)
                 moveBrain.ResetMovement();
         }
-    }
 
-    private void UpdateAllUnitCooldowns()
-    {
-        for (int i = 0; i < cachedUnits.Count; i++)
+        for (int i = 0; i < units.Count; i++)
         {
-            AttackUnit unit = cachedUnits[i];
+            AttackUnit unit = units[i];
 
             if (unit == null)
                 continue;
@@ -531,9 +532,6 @@ public class RoundManager : MonoBehaviour
     {
         List<AttackUnit> units = CombatUtility.GetAllAliveUnits();
 
-        if (units == null)
-            return;
-
         for (int i = 0; i < units.Count; i++)
         {
             AttackUnit unit = units[i];
@@ -553,57 +551,73 @@ public class RoundManager : MonoBehaviour
         }
     }
 
-    private bool EnsureEnemiesExist()
+    // Outside an encounter (test scenes), asks the combat manager to
+    // bring enemies when there are none.
+    private void EnsureEnemiesExist()
     {
         if (encounterManager != null &&
             encounterManager.IsEncounterRunning())
         {
-            return false;
+            return;
         }
 
-        if (combatManager == null)
-            return false;
-
-        if (CombatUtility.GetUnitCount(Team.Enemy) == 0)
+        if (combatManager != null &&
+            CombatUtility.GetUnitCount(Team.Enemy) == 0)
         {
             combatManager.CheckForEnemies();
-            return true;
         }
-
-        return false;
     }
 
     private bool IsPlayerOnField()
     {
-        List<AttackUnit> players =
-            CombatUtility.GetUnitsByTeam(Team.Player);
+        return CombatUtility.GetUnitCount(Team.Player) > 0;
+    }
 
-        if (players == null || players.Count == 0)
-            return false;
+    private bool IsEncounterFinished()
+    {
+        return encounterManager != null && encounterManager.IsFinished();
+    }
 
-        for (int i = 0; i < players.Count; i++)
+    private static bool HasAnyAbility(AttackUnit unit)
+    {
+        return unit != null && unit.GetAbilityCount() > 0;
+    }
+
+    // ------------------------------------------------------------
+    // Player input
+    // ------------------------------------------------------------
+
+    private static void SetAllInfoTriggersDisabled(bool disabled)
+    {
+        IReadOnlyList<HoverInfoTrigger> triggers = HoverInfoTrigger.All;
+
+        for (int i = 0; i < triggers.Count; i++)
         {
-            AttackUnit player = players[i];
-
-            if (player != null &&
-                CombatUtility.IsAlive(player))
-            {
-                return true;
-            }
+            if (triggers[i] != null)
+                triggers[i].SetInteractionDisabled(disabled);
         }
-
-        return false;
     }
 
-    private bool IsValidUnit(AttackUnit unit)
+    private void DisablePlayerTurnInteraction()
     {
-        return CombatUtility.IsAlive(unit);
+        CombatUtility.SetPlayerInputLocked(true);
+
+        if (gridHighlightManager != null)
+            gridHighlightManager.SetPlayerHighlightsDisabled(true);
+
+        if (lineWalkPreview != null)
+            lineWalkPreview.SetPlayerWalkPreviewDisabled(true);
     }
 
-    private bool HasAnyAbility(AttackUnit unit)
+    private void EnablePlayerTurnInteraction()
     {
-        return unit != null &&
-               unit.GetAbilityCount() > 0;
+        CombatUtility.SetPlayerInputLocked(false);
+
+        if (gridHighlightManager != null)
+            gridHighlightManager.SetPlayerHighlightsDisabled(false);
+
+        if (lineWalkPreview != null)
+            lineWalkPreview.SetPlayerWalkPreviewDisabled(false);
     }
 
     private void SetRoundState(RoundState newState)
@@ -615,60 +629,43 @@ public class RoundManager : MonoBehaviour
         OnRoundStateChanged?.Invoke(currentState);
     }
 
-    public bool IsSetupPhase()
+    // ------------------------------------------------------------
+    // Queries
+    // ------------------------------------------------------------
+
+    public bool IsSetupPhase() => currentState == RoundState.Setup;
+
+    public bool IsRoundRunning() => roundRunning;
+
+    public int GetCurrentRound() => currentRound;
+
+    public RoundState GetCurrentState() => currentState;
+
+    public bool IsEnemyTurn() => currentState == RoundState.EnemyTurn;
+
+    public bool HasPlayerOnField() => IsPlayerOnField();
+
+    // ------------------------------------------------------------
+    // Ability log
+    // ------------------------------------------------------------
+
+    public void LogAbilityUse(string unitName, string abilityName)
     {
-        return currentState == RoundState.Setup;
+        roundAbilityLogs.Add(new AbilityLogEntry
+        {
+            round = currentRound,
+            unitName = unitName,
+            abilityName = abilityName
+        });
     }
 
-    public bool IsRoundRunning()
+    public List<AbilityLogEntry> GetAbilityLogsForRound(int round)
     {
-        return roundRunning;
-    }
-
-    public int GetCurrentRound()
-    {
-        return currentRound;
-    }
-
-    public RoundState GetCurrentState()
-    {
-        return currentState;
-    }
-
-    public bool IsEnemyTurn()
-    {
-        return currentState == RoundState.EnemyTurn;
-    }
-
-    public bool HasPlayerOnField()
-    {
-        return IsPlayerOnField();
-    }
-
-    public void LogAbilityUse(
-        string unitName,
-        string abilityName)
-    {
-        roundAbilityLogs.Add(
-            new AbilityLogEntry
-            {
-                round = currentRound,
-                unitName = unitName,
-                abilityName = abilityName
-            }
-        );
-    }
-
-    public List<AbilityLogEntry> GetAbilityLogsForRound(
-        int round)
-    {
-        return roundAbilityLogs.FindAll(
-            log => log.round == round);
+        return roundAbilityLogs.FindAll(log => log.round == round);
     }
 
     public List<AbilityLogEntry> GetAllAbilityLogs()
     {
-        return new List<AbilityLogEntry>(
-            roundAbilityLogs);
+        return new List<AbilityLogEntry>(roundAbilityLogs);
     }
 }

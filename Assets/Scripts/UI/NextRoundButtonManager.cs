@@ -535,13 +535,11 @@ public class NextRoundButtonManager : MonoBehaviour, IPointerEnterHandler, IPoin
                 : new Vector2(moveX, moveY);
         }
 
-        float firstProgress = isHovering
-            ? CalculateOvershoot(hoverProgress)
-            : hoverProgress;
+        // The same curve on the way in and out: switching to a straight
+        // line on hover exit made the sprites jump.
+        float firstProgress = CalculateOvershoot(hoverProgress);
 
-        float secondProgress = isHovering
-            ? CalculateOvershoot(secondHoverProgress)
-            : secondHoverProgress;
+        float secondProgress = CalculateOvershoot(secondHoverProgress);
 
         Vector2 firstTarget =
             firstOriginalPos + firstMoveDir * firstProgress;

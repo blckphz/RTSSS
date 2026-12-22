@@ -7,6 +7,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+// The unit info panel: name, perks / conditions, and every ability
+// with its numbers. Ability names are links: hover shows the range,
+// click (or 1-9) selects. The other links open tooltips.
 public class CanvasInfoManager : MonoBehaviour
 {
     [Header("UI References")]
@@ -41,9 +44,6 @@ public class CanvasInfoManager : MonoBehaviour
 
     [Tooltip("Colour of the [Behaviour] link under an ability.")]
     [SerializeField] private Color behaviourColor = new Color(0.62f, 0.83f, 1f);
-
-    private readonly Dictionary<int, List<AbilityBehaviour>> displayedBehaviours =
-        new Dictionary<int, List<AbilityBehaviour>>();
 
     [Header("Icon Pop Juice")]
     [SerializeField] private bool enableIconPop = true;
@@ -93,6 +93,13 @@ public class CanvasInfoManager : MonoBehaviour
     [SerializeField] private GridManager gridManager;
     [SerializeField] private GridHighlightManager highlightManager;
 
+    // A hero's ability was picked in the info panel (the tutorial
+    // listens to this).
+    public static event Action<AttackUnit, AbilitySO> AbilitySelected;
+
+    private readonly Dictionary<int, List<AbilityBehaviour>> displayedBehaviours =
+        new Dictionary<int, List<AbilityBehaviour>>();
+
     private InputActionReference[] abilityActions;
     private Action<InputAction.CallbackContext>[] abilityCallbacks;
 
@@ -132,27 +139,23 @@ public class CanvasInfoManager : MonoBehaviour
     private string lastRenderedText;
     private string lastConditionSnapshot = "";
 
-    private AttackUnit cachedLobsterUnit;
-    private BossLobsterBrain cachedLobsterBrain;
-
     private AttackUnit cachedMovementOwner;
     private UnitMoveBrain cachedMovementBrain;
+
+    private static AttackUnit SelectedUnit => UIManager.CurrentSelection?.GetAttackUnit();
+
+    // ---------------------------------------------------------------
+    // Lifetime
 
     private void Awake()
     {
         SetupReferences();
 
-        if (backgroundPulseObject != null)
-        {
-            backgroundPulseRect = backgroundPulseObject.GetComponent<RectTransform>();
-            backgroundPulseGraphic = backgroundPulseObject.GetComponent<Graphic>();
+        if (backgroundPulseRect != null)
+            initialBackgroundScale = backgroundPulseRect.localScale;
 
-            if (backgroundPulseRect != null)
-                initialBackgroundScale = backgroundPulseRect.localScale;
-
-            if (backgroundPulseGraphic != null)
-                defaultOpacity = backgroundPulseGraphic.color.a;
-        }
+        if (backgroundPulseGraphic != null)
+            defaultOpacity = backgroundPulseGraphic.color.a;
 
         if (characterIcon != null)
             initialCharacterIconScale = characterIcon.rectTransform.localScale;
@@ -164,7 +167,7 @@ public class CanvasInfoManager : MonoBehaviour
             ability7Action, ability8Action, ability9Action
         };
 
-        abilityCallbacks = new Action<InputAction.CallbackContext>[9];
+        abilityCallbacks = new Action<InputAction.CallbackContext>[abilityActions.Length];
 
         for (int i = 0; i < abilityCallbacks.Length; i++)
         {
@@ -178,12 +181,18 @@ public class CanvasInfoManager : MonoBehaviour
         AttackUnit.OnAbilityUsed += HandleAbilityUsed;
         UnitMoveBrain.OnMovementActionsChanged += HandleMovementActionsChanged;
         StatusEffectManager.OnEffectsChanged += HandleStatusEffectsChanged;
+        DayNightManager.Changed += HandleDayNightChanged;
 
-        if (abilityActions == null || abilityCallbacks == null)
-            return;
+        for (int i = 0; abilityActions != null && i < abilityActions.Length; i++)
+        {
+            InputAction action = abilityActions[i]?.action;
 
-        for (int i = 0; i < abilityActions.Length; i++)
-            RegisterInputAction(abilityActions[i], abilityCallbacks[i]);
+            if (action == null)
+                continue;
+
+            action.performed += abilityCallbacks[i];
+            action.Enable();
+        }
     }
 
     private void OnDisable()
@@ -191,15 +200,45 @@ public class CanvasInfoManager : MonoBehaviour
         AttackUnit.OnAbilityUsed -= HandleAbilityUsed;
         UnitMoveBrain.OnMovementActionsChanged -= HandleMovementActionsChanged;
         StatusEffectManager.OnEffectsChanged -= HandleStatusEffectsChanged;
+        DayNightManager.Changed -= HandleDayNightChanged;
 
-        if (abilityActions != null && abilityCallbacks != null)
+        for (int i = 0; abilityActions != null && i < abilityActions.Length; i++)
         {
-            for (int i = 0; i < abilityActions.Length; i++)
-                UnregisterInputAction(abilityActions[i], abilityCallbacks[i]);
+            InputAction action = abilityActions[i]?.action;
+
+            if (action == null)
+                continue;
+
+            action.performed -= abilityCallbacks[i];
+            action.Disable();
         }
 
         StopAllUIAnimations();
         HideAllTooltips();
+    }
+
+    private void SetupReferences()
+    {
+        if (gridManager == null)
+            gridManager = FindFirstObjectByType<GridManager>();
+
+        if (highlightManager == null && gridManager != null)
+            highlightManager = gridManager.GetHighlightManager();
+
+        if (highlightManager == null)
+            highlightManager = FindFirstObjectByType<GridHighlightManager>();
+
+        if (tooltipManager == null)
+            tooltipManager = FindFirstObjectByType<tooltipManager>();
+
+        if (infoText != null)
+            cachedCanvas = infoText.canvas;
+
+        if (backgroundPulseObject != null)
+        {
+            backgroundPulseRect = backgroundPulseObject.GetComponent<RectTransform>();
+            backgroundPulseGraphic = backgroundPulseObject.GetComponent<Graphic>();
+        }
     }
 
     private void Update()
@@ -207,7 +246,7 @@ public class CanvasInfoManager : MonoBehaviour
         CheckAbilityHover();
         AnimateBackgroundPulse();
 
-        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
+        AttackUnit activeUnit = SelectedUnit;
 
         if (activeUnit != lastStatusCheckedUnit)
         {
@@ -219,68 +258,34 @@ public class CanvasInfoManager : MonoBehaviour
             lastConditionSnapshot = "";
 
             if (activeUnit != null)
-            {
-                CharacterSO character = activeUnit.GetCharacterData();
-
-                if (character != null)
-                    RefreshCharacter(character);
-            }
+                RefreshUnit(activeUnit);
             else
-            {
                 displayedAttackUnit = null;
-            }
         }
 
         CheckStealthDisplay();
         CheckWaterDisplay();
-
         CheckConditionChanges();
 
-        if (selectedAbility != null &&
-            !selectedAbility.CanUseDuringCurrentTime())
-        {
+        if (selectedAbility != null && !selectedAbility.CanUseDuringCurrentTime())
             ClearSelectedAbility();
-        }
 
         if (CombatUtility.IsPlayerInputLocked() && selectedAbility != null)
             ClearSelectedAbilityForEnemyTurn();
     }
 
-    private void RegisterInputAction(
-        InputActionReference reference,
-        Action<InputAction.CallbackContext> callback)
-    {
-        if (reference?.action == null || callback == null)
-            return;
-
-        reference.action.performed += callback;
-        reference.action.Enable();
-    }
-
-    private void UnregisterInputAction(
-        InputActionReference reference,
-        Action<InputAction.CallbackContext> callback)
-    {
-        if (reference?.action == null || callback == null)
-            return;
-
-        reference.action.performed -= callback;
-        reference.action.Disable();
-    }
+    // ---------------------------------------------------------------
+    // Juice: background pulse, selection flash, icon pop
 
     private void AnimateBackgroundPulse()
     {
         if (!enablePulse || backgroundPulseRect == null)
             return;
 
-        float progress = (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f;
-        progress = Mathf.SmoothStep(0f, 1f, progress);
+        float progress = Mathf.SmoothStep(0f, 1f, (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f);
+        float offset = (Mathf.Lerp(minPulseScale, maxPulseScale, progress) - 1f) * currentPulseMultiplier;
 
-        float targetScale = Mathf.Lerp(minPulseScale, maxPulseScale, progress);
-        float offset = (targetScale - 1f) * currentPulseMultiplier;
-
-        backgroundPulseRect.localScale =
-            Vector3.Scale(initialBackgroundScale, Vector3.one * (1f + offset));
+        backgroundPulseRect.localScale = initialBackgroundScale * (1f + offset);
     }
 
     private void TriggerIconPop()
@@ -294,33 +299,14 @@ public class CanvasInfoManager : MonoBehaviour
 
     private IEnumerator IconPopRoutine()
     {
-        if (characterIcon == null)
-        {
-            iconPopCoroutine = null;
-            yield break;
-        }
-
         RectTransform iconTransform = characterIcon.rectTransform;
 
-        if (iconPopDuration <= 0f)
-        {
-            iconTransform.localScale = initialCharacterIconScale;
-            iconPopCoroutine = null;
-            yield break;
-        }
-
-        float elapsed = 0f;
-
-        while (elapsed < iconPopDuration)
+        for (float elapsed = 0f; iconPopDuration > 0f && elapsed < iconPopDuration;)
         {
             elapsed += Time.deltaTime;
 
-            float progress = Mathf.Clamp01(elapsed / iconPopDuration);
-            float curve = iconPopCurve.Evaluate(progress);
-
-            iconTransform.localScale =
-                initialCharacterIconScale *
-                Mathf.Lerp(1f, iconPopScale, curve);
+            float curve = iconPopCurve.Evaluate(Mathf.Clamp01(elapsed / iconPopDuration));
+            iconTransform.localScale = initialCharacterIconScale * Mathf.Lerp(1f, iconPopScale, curve);
 
             yield return null;
         }
@@ -335,53 +321,40 @@ public class CanvasInfoManager : MonoBehaviour
             return;
 
         StopCoroutineIfRunning(ref flashCoroutine);
-        flashCoroutine = StartCoroutine(OpacityFlashRoutine());
+        flashCoroutine = StartCoroutine(UpAndDown(
+            t => SetBackgroundOpacity(Mathf.Lerp(defaultOpacity, flashTargetOpacity, t)),
+            () => flashCoroutine = null));
     }
 
-    private IEnumerator OpacityFlashRoutine()
+    private void TriggerPulseBurst()
     {
-        if (backgroundPulseGraphic == null)
+        StopCoroutineIfRunning(ref pulseLerpCoroutine);
+        pulseLerpCoroutine = StartCoroutine(UpAndDown(
+            t => currentPulseMultiplier = Mathf.Lerp(1f, selectionPulseMultiplier, t),
+            () => pulseLerpCoroutine = null));
+    }
+
+    // 0 -> 1 over the first half of flashDuration, back to 0 over the
+    // second half, eased; ends on 0.
+    private IEnumerator UpAndDown(Action<float> apply, Action done)
+    {
+        float half = flashDuration * 0.5f;
+
+        for (int pass = 0; half > 0f && pass < 2; pass++)
         {
-            flashCoroutine = null;
-            yield break;
+            for (float elapsed = 0f; elapsed < half;)
+            {
+                elapsed += Time.deltaTime;
+
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / half));
+                apply(pass == 0 ? t : 1f - t);
+
+                yield return null;
+            }
         }
 
-        if (flashDuration <= 0f)
-        {
-            SetBackgroundOpacity(defaultOpacity);
-            flashCoroutine = null;
-            yield break;
-        }
-
-        float halfDuration = flashDuration * 0.5f;
-        float elapsed = 0f;
-
-        while (elapsed < halfDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
-
-            SetBackgroundOpacity(Mathf.Lerp(defaultOpacity, flashTargetOpacity, t));
-
-            yield return null;
-        }
-
-        elapsed = 0f;
-
-        while (elapsed < halfDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
-
-            SetBackgroundOpacity(Mathf.Lerp(flashTargetOpacity, defaultOpacity, t));
-
-            yield return null;
-        }
-
-        SetBackgroundOpacity(defaultOpacity);
-        flashCoroutine = null;
+        apply(0f);
+        done();
     }
 
     private void SetBackgroundOpacity(float opacity)
@@ -392,54 +365,6 @@ public class CanvasInfoManager : MonoBehaviour
         Color color = backgroundPulseGraphic.color;
         color.a = opacity;
         backgroundPulseGraphic.color = color;
-    }
-
-    private void TriggerPulseBurst()
-    {
-        StopCoroutineIfRunning(ref pulseLerpCoroutine);
-        pulseLerpCoroutine = StartCoroutine(PulseBurstRoutine());
-    }
-
-    private IEnumerator PulseBurstRoutine()
-    {
-        if (flashDuration <= 0f)
-        {
-            currentPulseMultiplier = 1f;
-            pulseLerpCoroutine = null;
-            yield break;
-        }
-
-        float halfDuration = flashDuration * 0.5f;
-        float elapsed = 0f;
-
-        while (elapsed < halfDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
-
-            currentPulseMultiplier =
-                Mathf.Lerp(1f, selectionPulseMultiplier, t);
-
-            yield return null;
-        }
-
-        elapsed = 0f;
-
-        while (elapsed < halfDuration)
-        {
-            elapsed += Time.deltaTime;
-
-            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / halfDuration));
-
-            currentPulseMultiplier =
-                Mathf.Lerp(selectionPulseMultiplier, 1f, t);
-
-            yield return null;
-        }
-
-        currentPulseMultiplier = 1f;
-        pulseLerpCoroutine = null;
     }
 
     private void StopCoroutineIfRunning(ref Coroutine coroutine)
@@ -468,38 +393,27 @@ public class CanvasInfoManager : MonoBehaviour
             characterIcon.rectTransform.localScale = initialCharacterIconScale;
     }
 
-    private void SetupReferences()
+    // ---------------------------------------------------------------
+    // Showing a unit
+
+    // Day / night bonuses, ranges and Day Only / Night Only abilities
+    // change with the time: show them fresh.
+    private void HandleDayNightChanged(DayNight dayNight)
     {
-        if (gridManager == null)
-            gridManager = FindFirstObjectByType<GridManager>();
+        if (selectedAbility != null && !selectedAbility.CanUseDuringCurrentTime())
+            ClearSelectedAbility();
 
-        if (highlightManager == null && gridManager != null)
-            highlightManager = gridManager.GetHighlightManager();
-
-        if (highlightManager == null)
-            highlightManager = FindFirstObjectByType<GridHighlightManager>();
-
-        if (tooltipManager == null)
-            tooltipManager = FindFirstObjectByType<tooltipManager>();
-
-        if (infoText != null)
-            cachedCanvas = infoText.canvas;
-
-        if (backgroundPulseObject != null)
-        {
-            backgroundPulseRect = backgroundPulseObject.GetComponent<RectTransform>();
-            backgroundPulseGraphic = backgroundPulseObject.GetComponent<Graphic>();
-        }
+        RefreshCurrentSelection();
     }
 
     public void RefreshCurrentSelection()
     {
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
+        RefreshUnit(SelectedUnit);
+    }
 
-        if (unit == null)
-            return;
-
-        CharacterSO character = unit.GetCharacterData();
+    private void RefreshUnit(AttackUnit unit)
+    {
+        CharacterSO character = unit != null ? unit.GetCharacterData() : null;
 
         if (character != null)
             RefreshCharacter(character);
@@ -521,25 +435,14 @@ public class CanvasInfoManager : MonoBehaviour
 
         HideAllTooltips();
 
-        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
+        AttackUnit activeUnit = SelectedUnit;
 
         lastStatusCheckedUnit = activeUnit;
 
-        if (activeUnit != null)
-        {
-            lastStealthState = IsStealthed(activeUnit);
-
-            BossLobsterBrain lobster = GetLobsterBrain(activeUnit);
-            lastWaterState = lobster != null && lobster.IsOnWater();
-
-            hasWaterState = true;
-        }
-        else
-        {
-            lastStealthState = false;
-            lastWaterState = false;
-            hasWaterState = false;
-        }
+        // Any unit standing on special ground (On Water...).
+        lastStealthState = activeUnit != null && IsStealthed(activeUnit);
+        lastWaterState = activeUnit != null && IsOnSpecialTerrain(activeUnit);
+        hasWaterState = activeUnit != null;
 
         RefreshCharacter(character);
     }
@@ -554,154 +457,35 @@ public class CanvasInfoManager : MonoBehaviour
 
         textBuilder.Clear();
 
-        AttackUnit activeUnit = UIManager.CurrentSelection?.GetAttackUnit();
+        AttackUnit activeUnit = SelectedUnit;
         displayedAttackUnit = activeUnit;
 
-        string teamColor = "white";
-
-        if (activeUnit != null)
-        {
-            teamColor = activeUnit.GetTeam() switch
-            {
-                Team.Enemy => "#FF4040",
-                Team.Player => "#55BFFF",
-                Team.Ally => "#55E68A",
-                _ => "white"
-            };
-        }
-
-        string movementText = string.Empty;
-
-        if (showMovementActions && activeUnit != null)
-        {
-            UnitMoveBrain movementBrain = GetMovementBrain(activeUnit);
-
-            if (movementBrain != null)
-            {
-                int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
-                int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
-
-                if (total > 0)
-                {
-                    movementText =
-                        $" <link=\"movement_action\"><color=#{ColorUtility.ToHtmlStringRGB(movementAvailableColor)}>({remaining}/{total})</color></link>";
-                }
-            }
-        }
-
-        textBuilder.AppendLine(
-            $"<link=\"character_name\"><size=120%><color={teamColor}><b>{(GameSession.Instance != null ? GameSession.Instance.DisplayName(character) : character.characterName)}</b></color></size></link>{movementText}");
-
-        if (IsStealthed(activeUnit))
-        {
-            textBuilder.AppendLine(
-                $"<color=#{ColorUtility.ToHtmlStringRGB(stealthColor)}><b>({stealthText})</b></color>");
-        }
-
-        AppendPassiveNames(activeUnit);
-
-        textBuilder.AppendLine();
-        textBuilder.AppendLine();
-
-        List<AbilitySO> abilities = character.GetAbilities();
+        AppendHeader(character, activeUnit);
 
         if (selectedAbility != null && !selectedAbility.CanUseDuringCurrentTime())
             ResetSelectedAbilityState();
 
-        bool hasAvailableAbilities = false;
-
         displayedBehaviours.Clear();
 
-        if (abilities != null)
+        bool hasAvailableAbilities = false;
+        List<AbilitySO> abilities = character.GetAbilities();
+
+        bool canSelectAbilities =
+            !CombatUtility.IsPlayerInputLocked() &&
+            activeUnit != null &&
+            IsPlayerSide(activeUnit.GetTeam());
+
+        for (int i = 0; abilities != null && i < abilities.Count; i++)
         {
-            bool canSelectAbilities =
-                !CombatUtility.IsPlayerInputLocked() &&
-                activeUnit != null &&
-                (activeUnit.GetTeam() == Team.Player ||
-                 activeUnit.GetTeam() == Team.Ally);
+            AbilitySO ability = abilities[i];
 
-            for (int i = 0; i < abilities.Count; i++)
-            {
-                AbilitySO ability = abilities[i];
+            if (ability == null || !ability.CanUseDuringCurrentTime())
+                continue;
 
-                if (ability == null || !ability.CanUseDuringCurrentTime())
-                    continue;
+            hasAvailableAbilities = true;
 
-                hasAvailableAbilities = true;
-
-                string selectedText = string.Empty;
-
-                if (canSelectAbilities &&
-                    selectedAbilityIndex == i &&
-                    selectedAbility == ability)
-                {
-                    selectedText =
-                        $" <color=#{ColorUtility.ToHtmlStringRGB(selectedAbilityColor)}><b>(Selected)</b></color>";
-                }
-
-                textBuilder.AppendLine(
-                    $"<link=\"ability_{i}\"><color=yellow><u><b>{ability.GetAbilityName()}</b></u></color></link>{selectedText}");
-
-                string description = AddAbilityIndexToStatusLinks(
-                    ability.GetDescription(), i);
-
-                if (!string.IsNullOrEmpty(description))
-                    textBuilder.AppendLine(description);
-
-                if (ability.TryGetCustomStatLine(
-                        activeUnit,
-                        out string customStatLine))
-                {
-                    textBuilder.AppendLine(customStatLine);
-                }
-                else
-                {
-                    int damage = activeUnit != null
-                        ? activeUnit.GetEffectiveDamage(ability)
-                        : ability.GetDamage();
-
-                    int range = activeUnit != null
-                        ? activeUnit.GetEffectiveRange(ability)
-                        : ability.GetRange();
-
-                    float critChance = ability.GetCriticalChance(
-                        activeUnit != null ? activeUnit.gameObject : null);
-
-                    textBuilder.AppendLine(
-                 $"<link=\"damage_{i}\">Damage: {damage}</link> | " +
-                 $"<link=\"range_{i}\">Range: {range}</link> | " +
-                 $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
-                }
-
-                AppendSpecialAbilityInfo(ability, activeUnit);
-
-                int usesPerTurn = ability.GetUsesPerTurn();
-
-                string usesText = usesPerTurn <= 0
-                    ? "Unlimited"
-                    : $"{(activeUnit != null ? activeUnit.GetAbilityUsesRemaining(ability) : usesPerTurn)}/{usesPerTurn}";
-
-                string cooldownText = "None";
-
-                if (usesPerTurn > 0)
-                {
-                    int cooldown = activeUnit != null
-                        ? activeUnit.GetAbilityCooldown(ability)
-                        : 0;
-
-                    cooldownText = activeUnit == null ||
-                                   usesText == $"{usesPerTurn}/{usesPerTurn}" ||
-                                   cooldown <= 0
-                        ? "Ready"
-                        : $"Next: {cooldown}";
-                }
-
-                textBuilder.AppendLine($"CD: {cooldownText} | Charges: {usesText}");
-
-                AppendBehaviours(ability, activeUnit, i);
-
-                textBuilder.AppendLine();
-            }
+            bool selected = canSelectAbilities && selectedAbilityIndex == i && selectedAbility == ability;
+            AppendAbility(ability, i, activeUnit, selected);
         }
 
         if (!hasAvailableAbilities)
@@ -713,143 +497,155 @@ public class CanvasInfoManager : MonoBehaviour
         lastConditionSnapshot = BuildConditionSnapshot(activeUnit);
     }
 
-    private void HandleStatusEffectsChanged(AttackUnit changedUnit)
+    // Name (team colour), steps left, stealth, perks / conditions.
+    private void AppendHeader(CharacterSO character, AttackUnit activeUnit)
     {
-        if (changedUnit == null ||
-            changedUnit != UIManager.CurrentSelection?.GetAttackUnit())
-            return;
-
-        bool conditionsTooltipWasOpen =
-            tooltipManager != null &&
-            tooltipManager.IsShowingConditionsTooltip();
-
-        CharacterSO character = changedUnit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-
-        if (conditionsTooltipWasOpen)
-            RefreshOpenConditionsTooltip(changedUnit);
-    }
-
-    private void CheckConditionChanges()
-    {
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null ||
-            unit != displayedAttackUnit ||
-            displayedCharacter == null)
-            return;
-
-        string currentSnapshot = BuildConditionSnapshot(unit);
-
-        if (currentSnapshot == lastConditionSnapshot)
-            return;
-
-        bool conditionsTooltipWasOpen =
-            tooltipManager != null &&
-            tooltipManager.IsShowingConditionsTooltip();
-
-        // Refresh the character UI when conditions are added, changed,
-        // or expire.
-        CharacterSO character = unit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-
-        // Also refresh the open tooltip so expired conditions disappear.
-        if (conditionsTooltipWasOpen)
-            RefreshOpenConditionsTooltip(unit);
-    }
-
-    private void RefreshOpenConditionsTooltip(AttackUnit unit)
-    {
-        if (unit == null || tooltipManager == null)
-            return;
-
-        List<StatusEffectManager.ActiveEffect> effects =
-            CollectStatusEffects(unit);
-
-        List<string> otherConditions =
-            CollectPullerConditions(unit);
-
-        tooltipManager.ShowConditionsTooltip(effects, otherConditions);
-        tooltipManager.SetTooltip1MovementFrozen(true);
-    }
-
-    private string BuildConditionSnapshot(AttackUnit unit)
-    {
-        if (unit == null)
-            return "";
-
-        List<string> conditions = CollectConditions(unit);
-
-        if (conditions == null || conditions.Count == 0)
-            return "";
-
-        return string.Join("\u001f", conditions);
-    }
-
-    private UnitMoveBrain GetMovementBrain(AttackUnit unit)
-    {
-        if (unit == null)
-            return null;
-
-        if (cachedMovementOwner == unit &&
-            cachedMovementBrain != null)
+        string teamColor = activeUnit == null ? "white" : activeUnit.GetTeam() switch
         {
-            return cachedMovementBrain;
+            Team.Enemy => "#FF4040",
+            Team.Player => "#55BFFF",
+            Team.Ally => "#55E68A",
+            _ => "white"
+        };
+
+        string movementText = string.Empty;
+        UnitMoveBrain movementBrain = showMovementActions ? GetMovementBrain(activeUnit) : null;
+
+        if (movementBrain != null)
+        {
+            int remaining = Mathf.Max(0, movementBrain.GetStepsRemaining());
+            int total = Mathf.Max(0, movementBrain.GetMoveActionsPerTurn());
+
+            if (total > 0)
+            {
+                movementText =
+                    $" <link=\"movement_action\"><color=#{Hex(movementAvailableColor)}>({remaining}/{total})</color></link>";
+            }
         }
 
-        cachedMovementOwner = unit;
+        string name = GameSession.Instance != null
+            ? GameSession.Instance.DisplayName(character)
+            : character.characterName;
 
-        cachedMovementBrain =
-            unit.GetComponent<UnitMoveBrain>()
-            ?? unit.GetComponentInParent<UnitMoveBrain>()
-            ?? unit.GetComponentInChildren<UnitMoveBrain>();
+        textBuilder.AppendLine(
+            $"<link=\"character_name\"><size=120%><color={teamColor}><b>{name}</b></color></size></link>{movementText}");
 
-        return cachedMovementBrain;
+        if (IsStealthed(activeUnit))
+            textBuilder.AppendLine($"<color=#{Hex(stealthColor)}><b>({stealthText})</b></color>");
+
+        AppendPassiveNames(activeUnit);
+
+        textBuilder.AppendLine();
+        textBuilder.AppendLine();
     }
 
-    private void HandleMovementActionsChanged(UnitMoveBrain movementBrain)
+    private void AppendAbility(AbilitySO ability, int i, AttackUnit activeUnit, bool selected)
     {
-        if (movementBrain == null)
-            return;
+        string selectedText = selected
+            ? $" <color=#{Hex(selectedAbilityColor)}><b>(Selected)</b></color>"
+            : string.Empty;
 
-        AttackUnit changedUnit =
-            movementBrain.GetComponent<AttackUnit>()
-            ?? movementBrain.GetComponentInParent<AttackUnit>()
-            ?? movementBrain.GetComponentInChildren<AttackUnit>();
+        textBuilder.AppendLine(
+            $"<link=\"ability_{i}\"><color=yellow><u><b>{ability.GetAbilityName()}</b></u></color></link>{selectedText}");
 
-        if (changedUnit == null)
-            return;
+        string description = AddAbilityIndexToStatusLinks(ability.GetDescription(), i);
 
-        AttackUnit selectedUnit =
-            UIManager.CurrentSelection?.GetAttackUnit();
+        if (!string.IsNullOrEmpty(description))
+            textBuilder.AppendLine(description);
 
-        if (selectedUnit != changedUnit)
-            return;
+        if (ability.TryGetCustomStatLine(activeUnit, out string customStatLine))
+        {
+            textBuilder.AppendLine(customStatLine);
+        }
+        else
+        {
+            int damage = activeUnit != null ? activeUnit.GetEffectiveDamage(ability) : ability.GetDamage();
+            int range = activeUnit != null ? activeUnit.GetEffectiveRange(ability) : ability.GetRange();
+            float critChance = ability.GetCriticalChance(activeUnit != null ? activeUnit.gameObject : null);
 
-        cachedMovementOwner = changedUnit;
-        cachedMovementBrain = movementBrain;
+            textBuilder.AppendLine(
+                $"<link=\"damage_{i}\">Damage: {damage}</link> | " +
+                $"<link=\"range_{i}\">Range: {range}</link> | " +
+                $"<link=\"status_crit_{i}\">Crit: {critChance:0.#}%</link>");
+        }
 
-        CharacterSO character = changedUnit.GetCharacterData();
+        ability.AppendTooltipLines(textBuilder, activeUnit);
 
-        if (character != null)
-            RefreshCharacter(character);
+        int usesPerTurn = ability.GetUsesPerTurn();
+        string usesText = "Unlimited";
+        string cooldownText = "None";
+
+        if (usesPerTurn > 0)
+        {
+            int remaining = activeUnit != null ? activeUnit.GetAbilityUsesRemaining(ability) : usesPerTurn;
+            int cooldown = activeUnit != null ? activeUnit.GetAbilityCooldown(ability) : 0;
+
+            usesText = $"{remaining}/{usesPerTurn}";
+            cooldownText = activeUnit == null || remaining == usesPerTurn || cooldown <= 0
+                ? "Ready"
+                : $"Next: {cooldown}";
+        }
+
+        textBuilder.AppendLine($"CD: {cooldownText} | Charges: {usesText}");
+
+        AppendBehaviours(ability, activeUnit, i);
+
+        textBuilder.AppendLine();
     }
 
-    private void ResetSelectedAbilityState()
+    private void AppendBehaviours(AbilitySO ability, AttackUnit activeUnit, int abilityIndex)
     {
-        selectedAbilityIndex = -1;
-        selectedAbility = null;
+        List<AbilityBehaviour> behaviours = new List<AbilityBehaviour>();
 
-        lastHoveredAbilityIndex = -1;
-        lastLinkIndex = -1;
+        ability.AddBehaviours(behaviours, activeUnit);
 
-        ClearAbilityHighlights();
-        HideAllTooltips();
-        UpdateCharacterIcon();
+        if (behaviours.Count == 0)
+            return;
+
+        displayedBehaviours[abilityIndex] = behaviours;
+
+        textBuilder.AppendLine(
+            $"<link=\"behaviours_{abilityIndex}\"><color=#{Hex(behaviourColor)}><u><b>[Behaviour]</b></u></color></link>");
+    }
+
+    // PERKS | CONDITIONS header links.
+    private void AppendPassiveNames(AttackUnit unit)
+    {
+        if (unit == null)
+            return;
+
+        List<PassiveSO> passives = showPassiveNames ? GetPassiveManager(unit)?.GetPassives() : null;
+
+        bool hasPassives = passives != null && passives.Count > 0;
+        bool hasConditions = showConditions && CollectConditions(unit).Count > 0;
+
+        if (!hasPassives && !hasConditions)
+            return;
+
+        if (hasPassives)
+            textBuilder.Append("<link=\"perks\"><b>PERKS</b></link>");
+
+        if (hasPassives && hasConditions)
+            textBuilder.Append("  |  ");
+
+        if (hasConditions)
+            textBuilder.Append($"<link=\"conditions\"><b>{conditionsHeader.ToUpper()}</b></link>");
+
+        textBuilder.AppendLine();
+    }
+
+    private static string Hex(Color color) => ColorUtility.ToHtmlStringRGB(color);
+
+    private static bool IsPlayerSide(Team team) => team == Team.Player || team == Team.Ally;
+
+    private string AddAbilityIndexToStatusLinks(string description, int index)
+    {
+        if (string.IsNullOrEmpty(description))
+            return description;
+
+        return description
+            .Replace("<link=\"status_stun\">", $"<link=\"status_stun_{index}\">")
+            .Replace("<link=\"status_crit\">", $"<link=\"status_crit_{index}\">");
     }
 
     private void UpdateInfoText()
@@ -869,86 +665,188 @@ public class CanvasInfoManager : MonoBehaviour
         LayoutRebuilder.ForceRebuildLayoutImmediate(infoText.rectTransform);
     }
 
-    private void AppendSpecialAbilityInfo(AbilitySO ability, AttackUnit activeUnit)
+    private void UpdateCharacterIcon()
     {
-        if (ability != null)
-            ability.AppendTooltipLines(textBuilder, activeUnit);
-    }
-
-    private void AppendBehaviours(AbilitySO ability, AttackUnit activeUnit, int abilityIndex)
-    {
-        if (ability == null)
+        if (characterIcon == null)
             return;
 
-        List<AbilityBehaviour> behaviours = new List<AbilityBehaviour>();
+        Sprite abilityIcon = selectedAbility != null ? selectedAbility.GetAbilityIcon() : null;
+        Sprite newSprite = abilityIcon != null ? abilityIcon : currentCharacterIcon;
 
-        ability.AddBehaviours(behaviours, activeUnit);
-
-        if (behaviours.Count == 0)
+        if (characterIcon.sprite == newSprite)
             return;
 
-        displayedBehaviours[abilityIndex] = behaviours;
+        characterIcon.sprite = newSprite;
+        characterIcon.enabled = newSprite != null;
 
-        string color = ColorUtility.ToHtmlStringRGB(behaviourColor);
-
-        textBuilder.AppendLine(
-            $"<link=\"behaviours_{abilityIndex}\"><color=#{color}><u><b>[Behaviour]</b></u></color></link>");
+        if (newSprite != null)
+            TriggerIconPop();
     }
 
-    private List<string> CollectConditions(AttackUnit unit)
+    // ---------------------------------------------------------------
+    // Redraw when the shown unit changes
+
+    private void HandleAbilityUsed(AttackUnit attackUnit, AbilitySO ability)
     {
-        if (unit == null)
-            return null;
+        if (attackUnit != null && SelectedUnit == attackUnit)
+            RefreshUnit(attackUnit);
+    }
 
-        List<string> combined = new List<string>();
-        HashSet<string> uniqueConditions =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    private void HandleStatusEffectsChanged(AttackUnit changedUnit)
+    {
+        if (changedUnit != null && changedUnit == SelectedUnit)
+            RefreshUnitKeepingConditionsTooltip(changedUnit);
+    }
 
-        IconditionsPuller[] pullers =
-            unit.GetComponents<IconditionsPuller>();
+    private void HandleMovementActionsChanged(UnitMoveBrain movementBrain)
+    {
+        if (movementBrain == null)
+            return;
 
-        for (int i = 0; i < pullers.Length; i++)
+        AttackUnit changedUnit =
+            movementBrain.GetComponent<AttackUnit>()
+            ?? movementBrain.GetComponentInParent<AttackUnit>()
+            ?? movementBrain.GetComponentInChildren<AttackUnit>();
+
+        if (changedUnit == null || SelectedUnit != changedUnit)
+            return;
+
+        cachedMovementOwner = changedUnit;
+        cachedMovementBrain = movementBrain;
+
+        RefreshUnit(changedUnit);
+    }
+
+    // Conditions were added, changed or expired.
+    private void CheckConditionChanges()
+    {
+        AttackUnit unit = SelectedUnit;
+
+        if (unit == null || unit != displayedAttackUnit || displayedCharacter == null)
+            return;
+
+        if (BuildConditionSnapshot(unit) != lastConditionSnapshot)
+            RefreshUnitKeepingConditionsTooltip(unit);
+    }
+
+    // Redraws, and refreshes an open conditions tooltip so expired
+    // conditions disappear from it too.
+    private void RefreshUnitKeepingConditionsTooltip(AttackUnit unit)
+    {
+        bool conditionsTooltipWasOpen =
+            tooltipManager != null && tooltipManager.IsShowingConditionsTooltip();
+
+        RefreshUnit(unit);
+
+        if (conditionsTooltipWasOpen)
         {
-            List<string> lines = pullers[i].GetConditions();
+            tooltipManager.ShowConditionsTooltip(CollectStatusEffects(unit), CollectPullerConditions(unit));
+            tooltipManager.SetTooltip1MovementFrozen(true);
+        }
+    }
 
-            if (lines == null)
+    private void CheckStealthDisplay()
+    {
+        if (!showStealthText)
+            return;
+
+        AttackUnit unit = SelectedUnit;
+        bool state = unit != null && IsStealthed(unit);
+
+        if (state == lastStealthState)
+            return;
+
+        lastStealthState = state;
+        RefreshUnit(unit);
+    }
+
+    private void CheckWaterDisplay()
+    {
+        if (!showWaterStatus)
+            return;
+
+        AttackUnit unit = SelectedUnit;
+
+        if (unit == null)
+        {
+            lastWaterState = false;
+            hasWaterState = false;
+            return;
+        }
+
+        bool state = IsOnSpecialTerrain(unit);
+
+        if (hasWaterState && state == lastWaterState)
+            return;
+
+        lastWaterState = state;
+        hasWaterState = true;
+
+        RefreshUnit(unit);
+    }
+
+    // True when the unit stands on a terrain (On Water...). The
+    // panel redraws when this changes so the status appears at once.
+    private static bool IsOnSpecialTerrain(AttackUnit unit)
+    {
+        if (TerrainManager.IsOnAnyTerrain(unit))
+            return true;
+
+        // No TerrainManager in the scene: the tide's own water check,
+        // for any unit (it used to ask the lobster boss only).
+        return TideManager.IsUnitInWater(unit);
+    }
+
+    private bool IsStealthed(AttackUnit unit)
+    {
+        return showStealthText &&
+               unit != null &&
+               (BushBehav.IsHidden(unit.gameObject) || StatusEffectManager.HidesUnit(unit));
+    }
+
+    // ---------------------------------------------------------------
+    // Conditions
+
+    private static void AddUnique(List<string> lines, HashSet<string> seen, List<string> result, HashSet<string> skip = null)
+    {
+        if (lines == null)
+            return;
+
+        foreach (string line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line) || (skip != null && skip.Contains(line)))
                 continue;
 
-            for (int j = 0; j < lines.Count; j++)
-            {
-                string line = lines[j];
-
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                if (uniqueConditions.Add(line))
-                    combined.Add(line);
-            }
+            if (seen.Add(line))
+                result.Add(line);
         }
+    }
+
+    // Lines from IconditionsPuller components, then status effects.
+    private List<string> CollectConditions(AttackUnit unit)
+    {
+        List<string> combined = new List<string>();
+
+        if (unit == null)
+            return combined;
+
+        HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (IconditionsPuller puller in unit.GetComponents<IconditionsPuller>())
+            AddUnique(puller.GetConditions(), seen, combined);
 
         if (unit.StatusEffects != null)
         {
             List<string> statusEffectLabels = new List<string>();
-
-            StatusEffectManager.AppendConditionLabels(
-                unit.gameObject,
-                statusEffectLabels);
-
-            for (int i = 0; i < statusEffectLabels.Count; i++)
-            {
-                string line = statusEffectLabels[i];
-
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                if (uniqueConditions.Add(line))
-                    combined.Add(line);
-            }
+            StatusEffectManager.AppendConditionLabels(unit.gameObject, statusEffectLabels);
+            AddUnique(statusEffectLabels, seen, combined);
         }
 
         return combined;
     }
 
+    // Only the puller lines that aren't also a status effect (those
+    // get their own rows in the conditions tooltip).
     private List<string> CollectPullerConditions(AttackUnit unit)
     {
         List<string> result = new List<string>();
@@ -956,94 +854,62 @@ public class CanvasInfoManager : MonoBehaviour
         if (unit == null)
             return result;
 
-        HashSet<string> statusEffectLabels =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
         List<string> generatedLabels = new List<string>();
+        StatusEffectManager.AppendConditionLabels(unit.gameObject, generatedLabels);
 
-        StatusEffectManager.AppendConditionLabels(
-            unit.gameObject,
-            generatedLabels);
+        HashSet<string> statusEffectLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        for (int i = 0; i < generatedLabels.Count; i++)
+        foreach (string label in generatedLabels)
         {
-            if (!string.IsNullOrWhiteSpace(generatedLabels[i]))
-                statusEffectLabels.Add(generatedLabels[i]);
+            if (!string.IsNullOrWhiteSpace(label))
+                statusEffectLabels.Add(label);
         }
 
-        HashSet<string> uniqueConditions =
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        IconditionsPuller[] pullers =
-            unit.GetComponents<IconditionsPuller>();
-
-        for (int i = 0; i < pullers.Length; i++)
-        {
-            List<string> lines = pullers[i].GetConditions();
-
-            if (lines == null)
-                continue;
-
-            for (int j = 0; j < lines.Count; j++)
-            {
-                string line = lines[j];
-
-                if (string.IsNullOrWhiteSpace(line))
-                    continue;
-
-                if (statusEffectLabels.Contains(line))
-                    continue;
-
-                if (uniqueConditions.Add(line))
-                    result.Add(line);
-            }
-        }
+        foreach (IconditionsPuller puller in unit.GetComponents<IconditionsPuller>())
+            AddUnique(puller.GetConditions(), seen, result, statusEffectLabels);
 
         return result;
     }
 
     private List<StatusEffectManager.ActiveEffect> CollectStatusEffects(AttackUnit unit)
     {
-        List<StatusEffectManager.ActiveEffect> result =
-            new List<StatusEffectManager.ActiveEffect>();
-
-        if (unit == null || unit.StatusEffects == null)
-            return result;
-
-        IReadOnlyList<StatusEffectManager.ActiveEffect> effects =
-            unit.StatusEffects.GetActiveEffects();
+        List<StatusEffectManager.ActiveEffect> result = new List<StatusEffectManager.ActiveEffect>();
+        IReadOnlyList<StatusEffectManager.ActiveEffect> effects = unit?.StatusEffects?.GetActiveEffects();
 
         if (effects == null)
             return result;
 
-        for (int i = 0; i < effects.Count; i++)
+        foreach (StatusEffectManager.ActiveEffect entry in effects)
         {
-            StatusEffectManager.ActiveEffect entry = effects[i];
-
-            if (entry == null || entry.effect == null)
-                continue;
-
-            result.Add(entry);
+            if (entry != null && entry.effect != null)
+                result.Add(entry);
         }
 
         return result;
     }
 
-    private BossLobsterBrain GetLobsterBrain(AttackUnit unit)
+    private string BuildConditionSnapshot(AttackUnit unit)
+    {
+        return unit == null ? "" : string.Join("\u001f", CollectConditions(unit));
+    }
+
+    private UnitMoveBrain GetMovementBrain(AttackUnit unit)
     {
         if (unit == null)
             return null;
 
-        if (cachedLobsterUnit == unit)
-            return cachedLobsterBrain;
+        if (cachedMovementOwner == unit && cachedMovementBrain != null)
+            return cachedMovementBrain;
 
-        cachedLobsterUnit = unit;
+        cachedMovementOwner = unit;
+        cachedMovementBrain =
+            unit.GetComponent<UnitMoveBrain>()
+            ?? unit.GetComponentInParent<UnitMoveBrain>()
+            ?? unit.GetComponentInChildren<UnitMoveBrain>();
 
-        cachedLobsterBrain = unit.GetComponent<BossLobsterBrain>()
-            ?? unit.GetComponentInParent<BossLobsterBrain>()
-            ?? unit.GetComponentInChildren<BossLobsterBrain>();
-
-        return cachedLobsterBrain;
+        return cachedMovementBrain;
     }
 
     private PassiveManager GetPassiveManager(AttackUnit unit)
@@ -1056,225 +922,49 @@ public class CanvasInfoManager : MonoBehaviour
             ?? unit.GetComponentInChildren<PassiveManager>();
     }
 
-private void AppendPassiveNames(AttackUnit unit)
-{
-    if (unit == null)
-        return;
+    // ---------------------------------------------------------------
+    // Links under the mouse
 
-    bool hasPassives = false;
-    bool hasConditions = false;
-
-    if (showPassiveNames)
+    private bool TryGetLinkUnderMouse(out int linkIndex, out string linkId)
     {
-        PassiveManager manager = GetPassiveManager(unit);
-        List<PassiveSO> passives =
-            manager != null ? manager.GetPassives() : null;
+        linkIndex = -1;
+        linkId = null;
 
-        hasPassives = passives != null && passives.Count > 0;
-    }
-
-    if (showConditions)
-    {
-        List<string> conditions = CollectConditions(unit);
-
-        if (conditions != null)
-        {
-            for (int i = 0; i < conditions.Count; i++)
-            {
-                if (!string.IsNullOrWhiteSpace(conditions[i]))
-                {
-                    hasConditions = true;
-                    break;
-                }
-            }
-        }
-    }
-
-    if (!hasPassives && !hasConditions)
-        return;
-
-    if (hasPassives)
-        textBuilder.Append("<link=\"perks\"><b>PERKS</b></link>");
-
-    if (hasPassives && hasConditions)
-        textBuilder.Append("  |  ");
-
-    if (hasConditions)
-        textBuilder.Append(
-            $"<link=\"conditions\"><b>{conditionsHeader.ToUpper()}</b></link>");
-
-    textBuilder.AppendLine();
-}
-
-    private void AppendLobsterWaterStatus(AttackUnit unit)
-    {
-        if (!showWaterStatus || unit == null)
-            return;
-
-        BossLobsterBrain lobster = GetLobsterBrain(unit);
-
-        if (lobster == null || !lobster.IsOnWater())
-            return;
-
-        textBuilder.AppendLine();
-        textBuilder.AppendLine(
-            $"<link=\"status_water\"><color=#{ColorUtility.ToHtmlStringRGB(waterStatusColor)}><u><b>{waterStatusText}</b></u></color></link>");
-    }
-
-    private void CheckStealthDisplay()
-    {
-        if (!showStealthText)
-            return;
-
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null)
-        {
-            lastStealthState = false;
-            return;
-        }
-
-        bool state = IsStealthed(unit);
-
-        if (state == lastStealthState)
-            return;
-
-        lastStealthState = state;
-
-        CharacterSO character = unit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-    }
-
-    private void CheckWaterDisplay()
-    {
-        if (!showWaterStatus)
-            return;
-
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null)
-        {
-            lastWaterState = false;
-            hasWaterState = false;
-            return;
-        }
-
-        BossLobsterBrain lobster = GetLobsterBrain(unit);
-        bool state = lobster != null && lobster.IsOnWater();
-
-        if (hasWaterState && state == lastWaterState)
-            return;
-
-        lastWaterState = state;
-        hasWaterState = true;
-
-        CharacterSO character = unit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
-    }
-
-    private bool IsStunned(AttackUnit unit)
-    {
-        if (!showStunText || unit == null)
+        if (infoText == null || !infoText.gameObject.activeInHierarchy || Mouse.current == null)
             return false;
 
-        List<string> conditions = CollectConditions(unit);
+        linkIndex = TMP_TextUtilities.FindIntersectingLink(
+            infoText,
+            Mouse.current.position.ReadValue(),
+            GetEventCamera());
 
-        if (conditions == null)
-            return false;
+        if (linkIndex < 0 || linkIndex >= infoText.textInfo.linkCount)
+            return true;
 
-        for (int i = 0; i < conditions.Count; i++)
+        linkId = infoText.textInfo.linkInfo[linkIndex].GetLinkID();
+        return true;
+    }
+
+    private static readonly string[] knownLinks =
+    {
+        "movement_action", "character_name", "perks", "conditions",
+        "damage_", "range_", "behaviours_"
+    };
+
+    private static bool IsKnownLink(string linkId)
+    {
+        foreach (string known in knownLinks)
         {
-            if (!string.IsNullOrEmpty(conditions[i]) &&
-                conditions[i].IndexOf("stun", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (linkId.StartsWith(known))
                 return true;
         }
 
         return false;
     }
 
-    private bool IsStealthed(AttackUnit unit)
-    {
-        return showStealthText &&
-               unit != null &&
-               (BushBehav.IsHidden(unit.gameObject) ||
-                StatusEffectManager.HidesUnit(unit));
-    }
-
-    private void AppendConditions(AttackUnit unit)
-    {
-        if (!showConditions || unit == null)
-            return;
-
-        List<string> conditions = CollectConditions(unit);
-
-        if (conditions == null || conditions.Count == 0)
-            return;
-
-        bool hasConditions = false;
-
-        for (int i = 0; i < conditions.Count; i++)
-        {
-            if (!string.IsNullOrWhiteSpace(conditions[i]))
-            {
-                hasConditions = true;
-                break;
-            }
-        }
-
-        if (!hasConditions)
-            return;
-
-        string color = ColorUtility.ToHtmlStringRGB(conditionColor);
-
-        textBuilder.AppendLine();
-        textBuilder.AppendLine(
-            $"<link=\"conditions\"><color=#{color}><u><b>[Condition]</b></u></color></link>");
-    }
-
-    private string AddAbilityIndexToStatusLinks(string description, int index)
-    {
-        if (string.IsNullOrEmpty(description))
-            return description;
-
-        return description
-            .Replace("<link=\"status_stun\">", $"<link=\"status_stun_{index}\">")
-            .Replace("<link=\"status_crit\">", $"<link=\"status_crit_{index}\">");
-    }
-
-    private void UpdateCharacterIcon()
-    {
-        if (characterIcon == null)
-            return;
-
-        Sprite newSprite = currentCharacterIcon;
-
-        if (selectedAbility != null)
-        {
-            Sprite abilityIcon = selectedAbility.GetAbilityIcon();
-
-            if (abilityIcon != null)
-                newSprite = abilityIcon;
-        }
-
-        if (characterIcon.sprite == newSprite)
-            return;
-
-        characterIcon.sprite = newSprite;
-        characterIcon.enabled = newSprite != null;
-
-        if (newSprite != null)
-            TriggerIconPop();
-    }
-
     private void CheckAbilityHover()
     {
-        if (infoText == null ||
-            !infoText.gameObject.activeInHierarchy ||
-            Mouse.current == null)
+        if (!TryGetLinkUnderMouse(out int linkIndex, out string linkId))
         {
             if (lastLinkIndex != -1)
             {
@@ -1285,15 +975,9 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        int linkIndex = TMP_TextUtilities.FindIntersectingLink(
-            infoText,
-            Mouse.current.position.ReadValue(),
-            GetEventCamera());
-
         if (linkIndex == -1)
         {
-            if (tooltipManager != null &&
-                tooltipManager.IsPointerOverPerkListTooltip())
+            if (tooltipManager != null && tooltipManager.IsPointerOverPerkListTooltip())
             {
                 tooltipManager.SetTooltip1MovementFrozen(true);
                 return;
@@ -1309,257 +993,139 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
-        TMP_TextInfo textInfo = infoText.textInfo;
-
-        if (linkIndex < 0 || linkIndex >= textInfo.linkCount)
+        if (linkId == null)
             return;
 
-        string linkId = textInfo.linkInfo[linkIndex].GetLinkID();
+        bool isNew = linkIndex != lastLinkIndex;
 
-        // Movement action tooltip
-        if (linkId == "movement_action")
+        if (linkId.StartsWith("ability_"))
         {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
+            HideAllTooltips();
+
+            if (!isNew)
+                return;
+
+            lastLinkIndex = linkIndex;
+
+            if (!int.TryParse(linkId.Substring(8), out int index))
                 ClearAbilityHover();
-
-                tooltipManager?.HideTooltip();
-                tooltipManager?.HideSecondTooltip();
-
-                tooltipManager?.ShowSecondTooltip("<b>Movement Action</b>");
+            else if (index != lastHoveredAbilityIndex)
+            {
+                lastHoveredAbilityIndex = index;
+                ShowAbilityRange(index);
             }
 
             return;
         }
 
-        // Character name tooltip
-        if (linkId == "character_name")
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (displayedAttackUnit != null)
-                {
-                    tooltipManager?.HideTooltip();
-                    tooltipManager?.HideSecondTooltip();
-
-                    tooltipManager?.ShowSecondTooltip(
-                        $"<b>{displayedAttackUnit.GetTeam()}</b>");
-                }
-                else
-                {
-                    HideAllTooltips();
-                }
-            }
-
-            return;
-        }
-
-        // Perks header
-        if (linkId == "perks")
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (displayedAttackUnit != null)
-                {
-                    PassiveManager manager =
-                        GetPassiveManager(displayedAttackUnit);
-
-                    List<PassiveSO> passives =
-                        manager != null ? manager.GetPassives() : null;
-
-                    tooltipManager?.SetTooltip1MovementFrozen(false);
-                    tooltipManager?.HideSecondTooltip();
-                    tooltipManager?.ShowPassivesTooltip(passives);
-                    tooltipManager?.SetTooltip1MovementFrozen(true);
-                }
-            }
-            else
-            {
-                tooltipManager?.SetTooltip1MovementFrozen(true);
-            }
-
-            return;
-        }
-
-        // Conditions header
-        if (linkId == "conditions")
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (displayedAttackUnit != null)
-                {
-                    List<StatusEffectManager.ActiveEffect> effects =
-                        CollectStatusEffects(displayedAttackUnit);
-
-                    List<string> otherConditions =
-                        CollectPullerConditions(displayedAttackUnit);
-
-                    tooltipManager?.SetTooltip1MovementFrozen(false);
-                    tooltipManager?.HideSecondTooltip();
-
-                    tooltipManager?.ShowConditionsTooltip(
-                        effects,
-                        otherConditions);
-
-                    tooltipManager?.SetTooltip1MovementFrozen(true);
-                }
-            }
-            else
-            {
-                tooltipManager?.SetTooltip1MovementFrozen(true);
-            }
-
-            return;
-        }
-
-        // Damage tooltip
-        if (linkId.StartsWith("damage_"))
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (int.TryParse(linkId.Substring(7), out int index) &&
-                    displayedCharacter != null)
-                {
-                    List<AbilitySO> abilities =
-                        displayedCharacter.GetAbilities();
-
-                    if (abilities != null &&
-                        index >= 0 &&
-                        index < abilities.Count &&
-                        abilities[index] != null)
-                    {
-                        tooltipManager?.SetTooltip1MovementFrozen(false);
-                        tooltipManager?.HideSecondTooltip();
-
-                        tooltipManager?.ShowDamageTypeTooltip(
-                            abilities[index].GetDamageType());
-                    }
-                }
-            }
-
-            return;
-        }
-
-        // Range / attack type tooltip
-        if (linkId.StartsWith("range_"))
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (int.TryParse(linkId.Substring(6), out int index) &&
-                    displayedCharacter != null)
-                {
-                    List<AbilitySO> abilities =
-                        displayedCharacter.GetAbilities();
-
-                    if (abilities != null &&
-                        index >= 0 &&
-                        index < abilities.Count &&
-                        abilities[index] != null)
-                    {
-                        tooltipManager?.SetTooltip1MovementFrozen(false);
-                        tooltipManager?.HideSecondTooltip();
-
-                        tooltipManager?.ShowSecondAttackTypeTooltip(
-                            abilities[index].GetAttackType());
-                    }
-                }
-            }
-
-            return;
-        }
-
-        // Behaviour list
-        if (linkId.StartsWith("behaviours_"))
-        {
-            if (linkIndex != lastLinkIndex)
-            {
-                lastLinkIndex = linkIndex;
-                ClearAbilityHover();
-
-                if (int.TryParse(
-                        linkId.Substring("behaviours_".Length),
-                        out int abilityIndex) &&
-                    displayedBehaviours.TryGetValue(
-                        abilityIndex,
-                        out List<AbilityBehaviour> behaviours))
-                {
-                    tooltipManager?.SetTooltip1MovementFrozen(false);
-                    tooltipManager?.HideSecondTooltip();
-                    tooltipManager?.ShowBehavioursTooltip(behaviours);
-                    tooltipManager?.SetTooltip1MovementFrozen(true);
-                }
-                else
-                {
-                    HideAllTooltips();
-                }
-            }
-            else
-            {
-                tooltipManager?.SetTooltip1MovementFrozen(true);
-            }
-
-            return;
-        }
-
-        // Status tooltip
         if (linkId.StartsWith("status_"))
         {
-            if (linkIndex != lastLinkIndex)
+            if (isNew)
             {
                 lastLinkIndex = linkIndex;
                 tooltipManager?.SetTooltip1MovementFrozen(false);
                 HideSecondTooltip();
-
                 ShowStatusTooltip(linkId.Substring(7));
             }
 
             return;
         }
 
-        // Ability hover
-        if (linkId.StartsWith("ability_"))
+        if (!IsKnownLink(linkId))
         {
             HideAllTooltips();
+            ClearAbilityHover();
+            return;
+        }
 
-            if (linkIndex == lastLinkIndex)
-                return;
-
-            lastLinkIndex = linkIndex;
-
-            if (int.TryParse(linkId.Substring(8), out int index))
-            {
-                if (index != lastHoveredAbilityIndex)
-                {
-                    lastHoveredAbilityIndex = index;
-                    ShowAbilityRange(index);
-                }
-            }
-            else
-            {
-                ClearAbilityHover();
-            }
+        if (!isNew)
+        {
+            // The list tooltips stay put so the mouse can reach them.
+            if (linkId == "perks" || linkId == "conditions" || linkId.StartsWith("behaviours_"))
+                tooltipManager?.SetTooltip1MovementFrozen(true);
 
             return;
         }
 
-        HideAllTooltips();
+        lastLinkIndex = linkIndex;
         ClearAbilityHover();
+
+        if (tooltipManager == null)
+            return;
+
+        if (linkId == "movement_action")
+        {
+            tooltipManager.HideTooltip();
+            tooltipManager.HideSecondTooltip();
+            tooltipManager.ShowSecondTooltip("<b>Movement Action</b>");
+        }
+        else if (linkId == "character_name")
+        {
+            if (displayedAttackUnit == null)
+            {
+                HideAllTooltips();
+                return;
+            }
+
+            tooltipManager.HideTooltip();
+            tooltipManager.HideSecondTooltip();
+            tooltipManager.ShowSecondTooltip($"<b>{displayedAttackUnit.GetTeam()}</b>");
+        }
+        else if (linkId == "perks" || linkId == "conditions")
+        {
+            if (displayedAttackUnit == null)
+                return;
+
+            tooltipManager.SetTooltip1MovementFrozen(false);
+            tooltipManager.HideSecondTooltip();
+
+            if (linkId == "perks")
+                tooltipManager.ShowPassivesTooltip(GetPassiveManager(displayedAttackUnit)?.GetPassives());
+            else
+                tooltipManager.ShowConditionsTooltip(
+                    CollectStatusEffects(displayedAttackUnit),
+                    CollectPullerConditions(displayedAttackUnit));
+
+            tooltipManager.SetTooltip1MovementFrozen(true);
+        }
+        else if (linkId.StartsWith("damage_") || linkId.StartsWith("range_"))
+        {
+            bool damage = linkId.StartsWith("damage_");
+            AbilitySO ability = GetDisplayedAbility(linkId.Substring(damage ? 7 : 6));
+
+            if (ability == null)
+                return;
+
+            tooltipManager.SetTooltip1MovementFrozen(false);
+            tooltipManager.HideSecondTooltip();
+
+            if (damage)
+                tooltipManager.ShowDamageTypeTooltip(ability.GetDamageType());
+            else
+                tooltipManager.ShowSecondAttackTypeTooltip(ability.GetAttackType());
+        }
+        else if (int.TryParse(linkId.Substring("behaviours_".Length), out int abilityIndex) &&
+                 displayedBehaviours.TryGetValue(abilityIndex, out List<AbilityBehaviour> behaviours))
+        {
+            tooltipManager.SetTooltip1MovementFrozen(false);
+            tooltipManager.HideSecondTooltip();
+            tooltipManager.ShowBehavioursTooltip(behaviours);
+            tooltipManager.SetTooltip1MovementFrozen(true);
+        }
+        else
+        {
+            HideAllTooltips();
+        }
+    }
+
+    private AbilitySO GetDisplayedAbility(string indexText)
+    {
+        List<AbilitySO> abilities = displayedCharacter?.GetAbilities();
+
+        if (abilities == null || !int.TryParse(indexText, out int index) || index < 0 || index >= abilities.Count)
+            return null;
+
+        return abilities[index];
     }
 
     public bool IsPointerOverAbilityLink() => CheckLinkPrefix("ability_");
@@ -1568,42 +1134,21 @@ private void AppendPassiveNames(AttackUnit unit)
 
     private bool CheckLinkPrefix(string prefix)
     {
-        if (CombatUtility.IsPlayerInputLocked() ||
-            infoText == null ||
-            !infoText.gameObject.activeInHierarchy ||
-            Mouse.current == null)
-            return false;
-
-        int index = TMP_TextUtilities.FindIntersectingLink(
-            infoText,
-            Mouse.current.position.ReadValue(),
-            GetEventCamera());
-
-        return index >= 0 &&
-               index < infoText.textInfo.linkCount &&
-               infoText.textInfo.linkInfo[index].GetLinkID().StartsWith(prefix);
+        return !CombatUtility.IsPlayerInputLocked() &&
+               TryGetLinkUnderMouse(out _, out string linkId) &&
+               linkId != null &&
+               linkId.StartsWith(prefix);
     }
 
     public bool TrySelectAbilityUnderMouse()
     {
         if (CombatUtility.IsPlayerInputLocked() ||
-            infoText == null ||
-            !infoText.gameObject.activeInHierarchy ||
-            Mouse.current == null)
+            !TryGetLinkUnderMouse(out _, out string linkId) ||
+            linkId == null ||
+            !linkId.StartsWith("ability_"))
+        {
             return false;
-
-        int index = TMP_TextUtilities.FindIntersectingLink(
-            infoText,
-            Mouse.current.position.ReadValue(),
-            GetEventCamera());
-
-        if (index < 0 || index >= infoText.textInfo.linkCount)
-            return false;
-
-        string linkId = infoText.textInfo.linkInfo[index].GetLinkID();
-
-        if (!linkId.StartsWith("ability_"))
-            return false;
+        }
 
         if (int.TryParse(linkId.Substring(8), out int abilityIndex))
             SelectAbility(abilityIndex);
@@ -1611,56 +1156,56 @@ private void AppendPassiveNames(AttackUnit unit)
         return true;
     }
 
+    private Camera GetEventCamera()
+    {
+        if (infoText == null)
+            return null;
+
+        if (cachedCanvas == null)
+            cachedCanvas = infoText.canvas;
+
+        if (cachedCanvas == null || cachedCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
+            return null;
+
+        if (eventCamera == null)
+            eventCamera = cachedCanvas.worldCamera;
+
+        return eventCamera;
+    }
+
+    // ---------------------------------------------------------------
+    // Selecting abilities
+
     private bool CanSelectAbilitiesForCurrentUnit()
     {
-        if (CombatUtility.IsPlayerInputLocked())
-            return false;
+        AttackUnit unit = SelectedUnit;
 
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null)
-            return false;
-
-        Team team = unit.GetTeam();
-
-        return team == Team.Player || team == Team.Ally;
+        return !CombatUtility.IsPlayerInputLocked() && unit != null && IsPlayerSide(unit.GetTeam());
     }
 
     private bool CanUseSelectedAbility(AbilitySO ability)
     {
+        AttackUnit unit = SelectedUnit;
+
         if (ability == null ||
             !ability.CanUseDuringCurrentTime() ||
-            CombatUtility.IsPlayerInputLocked())
-            return false;
-
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null ||
+            CombatUtility.IsPlayerInputLocked() ||
+            unit == null ||
             !ability.CanUseAfterMovement(unit.gameObject))
+        {
             return false;
+        }
 
-        int uses = ability.GetUsesPerTurn();
-
-        return uses <= 0 || unit.GetAbilityUsesRemaining(ability) > 0;
+        return ability.GetUsesPerTurn() <= 0 || unit.GetAbilityUsesRemaining(ability) > 0;
     }
 
     private bool SelectAbility(int index)
     {
-        if (CombatUtility.IsPlayerInputLocked())
+        if (!CanSelectAbilitiesForCurrentUnit())
             return false;
 
-        AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-        if (unit == null)
-            return false;
-
-        Team team = unit.GetTeam();
-
-        if (team != Team.Player && team != Team.Ally)
-            return false;
-
-        CharacterSO character = unit.GetCharacterData();
-        List<AbilitySO> abilities = character?.GetAbilities();
+        AttackUnit unit = SelectedUnit;
+        List<AbilitySO> abilities = unit.GetCharacterData()?.GetAbilities();
 
         if (abilities == null || index < 0 || index >= abilities.Count)
             return false;
@@ -1676,6 +1221,7 @@ private void AppendPassiveNames(AttackUnit unit)
         UpdateCharacterIcon();
 
         AudioFXManager.Instance?.PlayAbilitySelect();
+        AbilitySelected?.Invoke(unit, ability);
 
         TriggerOpacityFlash();
         TriggerPulseBurst();
@@ -1691,43 +1237,27 @@ private void AppendPassiveNames(AttackUnit unit)
 
     private void ShowAbilityRange(int index)
     {
-        if (CombatUtility.IsPlayerInputLocked() ||
-            gridManager == null ||
-            highlightManager == null ||
-            UIManager.CurrentSelection == null)
+        HoverInfoTrigger selection = UIManager.CurrentSelection;
+        List<AbilitySO> abilities = selection != null ? selection.GetCharacterData()?.GetAbilities() : null;
+
+        AbilitySO ability = abilities != null && index >= 0 && index < abilities.Count
+            ? abilities[index]
+            : null;
+
+        GameObject selectedObject = selection != null ? selection.gameObject : null;
+
+        List<Vector2Int> tiles = null;
+
+        if (!CombatUtility.IsPlayerInputLocked() &&
+            gridManager != null &&
+            highlightManager != null &&
+            ability != null &&
+            selectedObject != null &&
+            ability.CanUseDuringCurrentTime() &&
+            (!CanSelectAbilitiesForCurrentUnit() || CanUseSelectedAbility(ability)))
         {
-            ClearAbilityHighlights();
-            return;
+            tiles = ability.GetRangeTiles(gridManager, selectedObject);
         }
-
-        CharacterSO character = UIManager.CurrentSelection.GetCharacterData();
-        List<AbilitySO> abilities = character?.GetAbilities();
-
-        if (abilities == null || index < 0 || index >= abilities.Count)
-        {
-            ClearAbilityHighlights();
-            return;
-        }
-
-        AbilitySO ability = abilities[index];
-        GameObject selectedObject = UIManager.CurrentSelection.gameObject;
-
-        if (ability == null ||
-            selectedObject == null ||
-            !ability.CanUseDuringCurrentTime())
-        {
-            ClearAbilityHighlights();
-            return;
-        }
-
-        if (CanSelectAbilitiesForCurrentUnit() &&
-            !CanUseSelectedAbility(ability))
-        {
-            ClearAbilityHighlights();
-            return;
-        }
-
-        List<Vector2Int> tiles = ability.GetRangeTiles(gridManager, selectedObject);
 
         if (tiles == null || tiles.Count == 0)
         {
@@ -1749,23 +1279,13 @@ private void AppendPassiveNames(AttackUnit unit)
 
     public bool HasSelectedAbility() => selectedAbility != null;
 
-    private Camera GetEventCamera()
-    {
-        if (infoText == null)
-            return null;
+    // Index of the selected ability in the character's list, -1 = none.
+    public int SelectedAbilityIndex => selectedAbility != null ? selectedAbilityIndex : -1;
 
-        if (cachedCanvas == null)
-            cachedCanvas = infoText.canvas;
+    public TMP_Text InfoText => infoText;
 
-        if (cachedCanvas == null ||
-            cachedCanvas.renderMode == RenderMode.ScreenSpaceOverlay)
-            return null;
-
-        if (eventCamera == null)
-            eventCamera = cachedCanvas.worldCamera;
-
-        return eventCamera;
-    }
+    // ---------------------------------------------------------------
+    // Tooltips
 
     private void ShowStatusTooltip(string statusData)
     {
@@ -1787,23 +1307,7 @@ private void AppendPassiveNames(AttackUnit unit)
         }
 
         string statusId = parts[0];
-
-        if (!int.TryParse(parts[parts.Length - 1], out int index) ||
-            displayedCharacter == null)
-        {
-            tooltipManager.ShowStatusTooltip(statusId);
-            return;
-        }
-
-        List<AbilitySO> abilities = displayedCharacter.GetAbilities();
-
-        if (abilities == null || index < 0 || index >= abilities.Count)
-        {
-            tooltipManager.ShowStatusTooltip(statusId);
-            return;
-        }
-
-        AbilitySO ability = abilities[index];
+        AbilitySO ability = GetDisplayedAbility(parts[parts.Length - 1]);
 
         if (ability == null)
         {
@@ -1811,42 +1315,23 @@ private void AppendPassiveNames(AttackUnit unit)
             return;
         }
 
+        GameObject user = SelectedUnit != null ? SelectedUnit.gameObject : null;
+
         float stunChance = 0f;
         int stunDuration = 1;
         float critDamageBonus = 0f;
 
-        if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase))
+        if (statusId.Equals("stun", StringComparison.OrdinalIgnoreCase) &&
+            ability.TryGetStunInfo(user, out float chance, out int duration))
         {
-            AttackUnit unit = UIManager.CurrentSelection?.GetAttackUnit();
-
-            if (ability.TryGetStunInfo(
-                    unit != null ? unit.gameObject : null,
-                    out float chance,
-                    out int duration))
-            {
-                stunChance = chance;
-                stunDuration = duration;
-            }
+            stunChance = chance;
+            stunDuration = duration;
         }
 
         if (statusId.Equals("crit", StringComparison.OrdinalIgnoreCase))
-        {
-            AttackUnit critUnit = UIManager.CurrentSelection?.GetAttackUnit();
+            critDamageBonus = ability.GetCriticalDamageBonus(user);
 
-            critDamageBonus = ability.GetCriticalDamageBonus(
-                critUnit != null ? critUnit.gameObject : null);
-        }
-
-        tooltipManager.ShowStatusTooltip(
-            statusId,
-            stunChance,
-            stunDuration,
-            critDamageBonus);
-    }
-
-    private void HideStatusTooltip()
-    {
-        tooltipManager?.HideTooltip();
+        tooltipManager.ShowStatusTooltip(statusId, stunChance, stunDuration, critDamageBonus);
     }
 
     private void HideSecondTooltip()
@@ -1864,8 +1349,7 @@ private void AppendPassiveNames(AttackUnit unit)
     {
         lastHoveredAbilityIndex = -1;
 
-        if (selectedAbility != null &&
-            CanSelectAbilitiesForCurrentUnit())
+        if (selectedAbility != null && CanSelectAbilitiesForCurrentUnit())
             ShowAbilityRange(selectedAbilityIndex);
         else
             ClearAbilityHighlights();
@@ -1876,12 +1360,10 @@ private void AppendPassiveNames(AttackUnit unit)
         highlightManager?.ClearAbilityRange();
     }
 
-    public void ClearSelectedAbilityForEnemyTurn()
-    {
-        ClearSelectedAbility();
-    }
+    // ---------------------------------------------------------------
+    // Clearing
 
-    public void ClearSelectedAbility()
+    private void ResetSelectedAbilityState()
     {
         selectedAbilityIndex = -1;
         selectedAbility = null;
@@ -1891,8 +1373,17 @@ private void AppendPassiveNames(AttackUnit unit)
 
         ClearAbilityHighlights();
         HideAllTooltips();
-
         UpdateCharacterIcon();
+    }
+
+    public void ClearSelectedAbilityForEnemyTurn()
+    {
+        ClearSelectedAbility();
+    }
+
+    public void ClearSelectedAbility()
+    {
+        ResetSelectedAbilityState();
         RefreshCurrentSelection();
     }
 
@@ -1915,9 +1406,6 @@ private void AppendPassiveNames(AttackUnit unit)
         lastStatusCheckedUnit = null;
         lastConditionSnapshot = "";
 
-        cachedLobsterUnit = null;
-        cachedLobsterBrain = null;
-
         cachedMovementOwner = null;
         cachedMovementBrain = null;
 
@@ -1937,18 +1425,5 @@ private void AppendPassiveNames(AttackUnit unit)
 
         if (infoText != null)
             infoText.text = string.Empty;
-    }
-
-    private void HandleAbilityUsed(AttackUnit attackUnit, AbilitySO ability)
-    {
-        if (attackUnit == null ||
-            UIManager.CurrentSelection == null ||
-            UIManager.CurrentSelection.GetAttackUnit() != attackUnit)
-            return;
-
-        CharacterSO character = attackUnit.GetCharacterData();
-
-        if (character != null)
-            RefreshCharacter(character);
     }
 }

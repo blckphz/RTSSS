@@ -47,6 +47,13 @@ public class UpgradeChoiceUI : MonoBehaviour
     [Header("Offscreen Spawn")]
     [SerializeField] private float offscreenPadding = 250f;
 
+    [Header("First Card")]
+    [Tooltip("Moves the first (left) card's spot. Positive x = more to the right.")]
+    [SerializeField] private Vector2 firstCardOffset = new Vector2(40f, 0f);
+
+    [Tooltip("How much the first card spins while thrown, compared to Throw Rotation. 1 = same as the last card.")]
+    [SerializeField, Range(0f, 1f)] private float firstCardSpin = 0.6f;
+
     [Header("Landing Rotation")]
     [SerializeField] private float leftCardLandingRotation = -4f;
     [SerializeField] private float middleCardLandingRotation = 2f;
@@ -376,7 +383,10 @@ public class UpgradeChoiceUI : MonoBehaviour
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
             if (cardCanvases[i] != null)
+            {
+                cardCanvases[i].overrideSorting = true;
                 cardCanvases[i].sortingOrder = BASE_SORTING_ORDER + i;
+            }
         }
     }
 
@@ -404,6 +414,9 @@ public class UpgradeChoiceUI : MonoBehaviour
                 0f,
                 0f
             );
+
+            if (i == 0)
+                spacingOffset += (Vector3)firstCardOffset;
 
             originalPositions[i] =
                 cardRect.localPosition + spacingOffset;
@@ -461,12 +474,19 @@ public class UpgradeChoiceUI : MonoBehaviour
 
             if (cardCanvases[i] != null)
             {
+                // A card canvas loses its own sorting when its card is
+                // switched off and on, so set it again every time.
+                cardCanvases[i].overrideSorting = true;
                 cardCanvases[i].sortingOrder =
                     i == index
                         ? BASE_SORTING_ORDER + CHOICE_COUNT + 1
                         : BASE_SORTING_ORDER + i;
             }
         }
+
+        // Drawn last = on top of the other cards.
+        if (upgradeCardParents[index] != null)
+            upgradeCardParents[index].SetAsLastSibling();
     }
 
     public void OnCardHoverExit(int index)
@@ -1069,20 +1089,9 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private IEnumerator ThrowCard(int index)
     {
-        RectTransform card = upgradeCardParents[index] as RectTransform;
-
-        if (card == null)
-        {
+        if (cardInstances[index] == null ||
+            upgradeCardParents[index] == null)
             yield break;
-        }
-
-        RectTransform parentRect = card.parent as RectTransform;
-
-        if (parentRect == null)
-            yield break;
-
-        Vector3 targetPosition = originalPositions[index];
-        Vector3 targetScale = originalScales[index];
 
         float landingAngle = index == 0
             ? leftCardLandingRotation
@@ -1096,172 +1105,29 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         landingRotations[index] = targetRotation;
 
-        Canvas canvas = card.GetComponentInParent<Canvas>();
+        float spinSign = index == 0
+            ? firstCardSpin
+            : index == CHOICE_COUNT - 1
+                ? -1f
+                : 0.3f;
 
-        Camera uiCamera = null;
-
-        if (canvas != null &&
-            canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-        {
-            uiCamera = canvas.worldCamera;
-        }
-
-        Vector3 targetWorldPosition =
-            parentRect.TransformPoint(targetPosition);
-
-        Vector2 targetScreenPosition =
-            RectTransformUtility.WorldToScreenPoint(
-                uiCamera,
-                targetWorldPosition
-            );
-
-        Vector3 currentScale = card.localScale;
-        card.localScale = targetScale;
-
-        Vector3[] corners = new Vector3[4];
-        card.GetWorldCorners(corners);
-
-        Vector2 screenBottomLeft =
-            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[0]);
-
-        Vector2 screenTopLeft =
-            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[1]);
-
-        Vector2 screenBottomRight =
-            RectTransformUtility.WorldToScreenPoint(uiCamera, corners[3]);
-
-        float cardWidth = Vector2.Distance(
-            screenBottomLeft,
-            screenBottomRight
+        yield return cardInstances[index].PlayDealAnimation(
+            originalPositions[index],
+            targetRotation,
+            originalScales[index],
+            throwDirection,
+            throwDuration,
+            offscreenPadding,
+            throwOvershoot,
+            landingBounce,
+            throwRotation,
+            spinSign
         );
 
-        float cardHeight = Vector2.Distance(
-            screenBottomLeft,
-            screenTopLeft
-        );
-
-        card.localScale = currentScale;
-
-        float halfWidth = cardWidth * 0.5f;
-        float halfHeight = cardHeight * 0.5f;
-
-        Vector2 direction = throwDirection.sqrMagnitude > 0.001f
-            ? throwDirection.normalized
-            : Vector2.down;
-
-        // All three cards leave the same hand: one point off-screen,
-        // centred horizontally, opposite the throw direction.
-        Vector2 handTarget = new Vector2(Screen.width * 0.5f, targetScreenPosition.y);
-
-        float distanceX = direction.x > 0f
-            ? (handTarget.x + halfWidth + offscreenPadding) /
-              direction.x
-            : direction.x < 0f
-                ? (Screen.width + halfWidth + offscreenPadding -
-                   handTarget.x) / -direction.x
-                : float.PositiveInfinity;
-
-        float distanceY = direction.y > 0f
-            ? (handTarget.y + halfHeight + offscreenPadding) /
-              direction.y
-            : direction.y < 0f
-                ? (Screen.height + halfHeight + offscreenPadding -
-                   handTarget.y) / -direction.y
-                : float.PositiveInfinity;
-
-        float distance = Mathf.Min(distanceX, distanceY);
-
-        Vector2 startScreenPosition =
-            handTarget - direction * distance;
-
-        bool converted =
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                parentRect,
-                startScreenPosition,
-                uiCamera,
-                out Vector2 startLocalPosition
-            );
-
-        if (!converted)
-            yield break;
-
-        Vector3 startPosition = new Vector3(
-            startLocalPosition.x,
-            startLocalPosition.y,
-            targetPosition.z
-        );
-
-        // Spin: the left card turns left (counter-clockwise), the right
-        // card turns right, the middle one only a little.
-        float spinSign = index == 0 ? 1f : index == CHOICE_COUNT - 1 ? -1f : 0.3f;
-        float startAngle = -spinSign * throwRotation;
-
-        // Height above the table, shown as extra size (Throw Overshoot
-        // 1.22 = starts 22% bigger, as if held up in the hand).
-        float lift = Mathf.Max(0f, throwOvershoot - 1f);
-        float landingHop = Mathf.Max(0f, landingBounce) * 0.06f;
-
-        card.localPosition = startPosition;
-        card.localRotation = targetRotation * Quaternion.Euler(0f, 0f, startAngle);
-        card.localScale = targetScale * (1f + lift);
-
-        float elapsed = 0f;
-        float duration = Mathf.Max(0.01f, throwDuration);
-
-        // A real throw on a table:
-        //   in the air (first 55%): flies fast, spins fast, drops onto
-        //   the table (size shrinks back to normal);
-        //   on the table (rest): a tiny hop on contact, then it slides
-        //   the last bit and friction stops the slide and the spin.
-        const float airTime = 0.55f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-
-            float t = Mathf.Clamp01(elapsed / duration);
-
-            float travel;
-            float spin;
-            float height;
-
-            if (t < airTime)
-            {
-                float u = t / airTime;
-
-                travel = 0.85f * u * (1.25f - 0.25f * u);
-                spin = 0.8f * u * (1.2f - 0.2f * u);
-                height = lift * (1f - u * u);
-            }
-            else
-            {
-                float v = (t - airTime) / (1f - airTime);
-                float friction = 1f - Mathf.Pow(1f - v, 3f);
-
-                travel = 0.85f + 0.15f * friction;
-                spin = 0.8f + 0.2f * friction;
-                height = landingHop * Mathf.Sin(Mathf.PI * Mathf.Clamp01(v / 0.35f));
-            }
-
-            card.localPosition = Vector3.LerpUnclamped(
-                startPosition,
-                targetPosition,
-                travel
-            );
-
-            card.localRotation = targetRotation *
-                Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(startAngle, 0f, spin));
-
-            card.localScale = targetScale * (1f + height);
-
-            yield return null;
-        }
-
-        card.localPosition = targetPosition;
-        card.localRotation = targetRotation;
-        card.localScale = targetScale;
         cardThrowCoroutines[index] = null;
     }
+
+
 
     private void StopCardThrowAnimations()
     {
@@ -1274,6 +1140,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             }
         }
     }
+
 
     private void SelectUpgrade(int index)
     {
@@ -1362,6 +1229,9 @@ public class UpgradeChoiceUI : MonoBehaviour
             upgradeCardParents[i].localPosition = originalPositions[i];
         }
     }
+
+    // True while the upgrade cards are on screen.
+    public bool IsOpen => upgradeCanvas != null && upgradeCanvas.activeInHierarchy;
 
     public void HideUpgradeChoices()
     {

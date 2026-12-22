@@ -30,6 +30,9 @@ public class squadsetter : MonoBehaviour
     [Header("Field Notes")]
     [SerializeField] private CharEquipmentManager equipment;
 
+    [Tooltip("Shakes a little when the class or loadout changes. Empty = found in the scene.")]
+    [SerializeField] private FieldNotesPanel fieldNotesPanel;
+
     private int currentSquadIndex = 0;
 
     // Per squad: the names typed for its companion (normal, alternate)
@@ -98,6 +101,15 @@ public class squadsetter : MonoBehaviour
 
         if (equipment == null)
             equipment = FindFirstObjectByType<CharEquipmentManager>();
+
+        if (fieldNotesPanel == null)
+            fieldNotesPanel = FindFirstObjectByType<FieldNotesPanel>(FindObjectsInactive.Include);
+
+        GameSession.RegisterSquads(availablesquads);
+
+        // Juice for the arrows, the class bar and the name on a switch.
+        ClassSwitchJuice.SetupFor(this);
+        ClassSwitchLetters.For(characterNameText);
 
         if (availablesquads != null &&
             availablesquads.Length > 0)
@@ -172,8 +184,9 @@ public class squadsetter : MonoBehaviour
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.5f, 0.1f);
+        PlaySwitchJuice(1);
 
-        if (AudioFXManager.Instance != null)
+        if (!PlaySelectSting() && AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCharacterNext();
 
         TriggerPopEffect();
@@ -196,11 +209,31 @@ public class squadsetter : MonoBehaviour
         RefreshGrid();
 
         ScreenShaker.ShakeScreen(0.3f, 0.1f);
+        PlaySwitchJuice(-1);
 
-        if (AudioFXManager.Instance != null)
+        if (!PlaySelectSting() && AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCharacterPrevious();
 
         TriggerPopEffect();
+    }
+
+    // The squad's own "switched to me" sound (cogs and a hit for the
+    // engineer, bow and pan flute for the huntress). False when the
+    // squad has none, so the normal switch sound plays instead.
+    private bool PlaySelectSting()
+    {
+        if (selectedSquad == null ||
+            selectedSquad.selectSting == null ||
+            AudioFXManager.Instance == null)
+        {
+            return false;
+        }
+
+        AudioFXManager.Instance.PlayCharacterSting(
+            selectedSquad.selectSting,
+            selectedSquad.selectStingVolume);
+
+        return true;
     }
 
     private void RefreshGrid()
@@ -278,8 +311,22 @@ public class squadsetter : MonoBehaviour
             equipment.Show(selectedSquad, AlternateLoadout);
     }
 
+    private void PlaySwitchJuice(int direction)
+    {
+        ClassSwitchJuice.PlayAll(direction);
+
+        if (characterNameText != null &&
+            characterNameText.TryGetComponent(out ClassSwitchLetters letters))
+        {
+            letters.Play(direction);
+        }
+    }
+
     private void TriggerPopEffect()
     {
+        if (fieldNotesPanel != null)
+            fieldNotesPanel.Punch();
+
         if (popTargetTransform == null)
             return;
 

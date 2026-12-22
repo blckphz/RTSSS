@@ -376,7 +376,8 @@ public class BoardViewController : MonoBehaviour
         yield return null;
         yield return new WaitForEndOfFrame();
 
-        Physics.SyncTransforms();
+        // 2D colliders: the board's hit boxes must match the new rotation.
+        Physics2D.SyncTransforms();
 
         yield return StartCoroutine(
             RefreshHighlightsAfterRotation()

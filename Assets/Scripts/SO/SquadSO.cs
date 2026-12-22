@@ -8,6 +8,11 @@ public class SquadSO : ScriptableObject
 
     public CharacterSO[] squadMembers;
 
+    [Header("Character Select")]
+    [Tooltip("Played when this squad is switched to in the character select. Empty = the normal switch sound.")]
+    public AudioClip selectSting;
+    [Range(0f, 1f)] public float selectStingVolume = 0.8f;
+
     [Header("First clear reward")]
     [Tooltip("Set either a replacement companion or a new first ability for the existing companion.")]
     public CharacterSO alternateCompanion;

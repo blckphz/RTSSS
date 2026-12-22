@@ -227,6 +227,23 @@ public class trapbehav : MonoBehaviour
             return false;
         }
 
+        AttackUnit ownerUnit =
+            owner.GetComponent<AttackUnit>();
+
+        AttackUnit targetUnit =
+            target.GetComponent<AttackUnit>();
+
+        // Anyone not on the owner's team springs the trap. Before, the
+        // ability's Target Type decided alone, and the Huntress trap is
+        // set to "Neutral", so enemies walked over it without a thing
+        // happening.
+        if (ownerUnit != null &&
+            targetUnit != null &&
+            ownerUnit.GetTeam() != targetUnit.GetTeam())
+        {
+            return true;
+        }
+
         if (ability != null)
         {
             return ability.CanTargetObject(
@@ -235,23 +252,26 @@ public class trapbehav : MonoBehaviour
             );
         }
 
-        AttackUnit ownerUnit =
-            owner.GetComponent<AttackUnit>();
+        return false;
+    }
 
-        AttackUnit targetUnit =
-            target.GetComponent<AttackUnit>();
-
-        if (
-            ownerUnit == null ||
-            targetUnit == null
-        )
+    // True when an armed trap already sits on this tile.
+    public static bool HasArmedTrapAt(Vector2Int tile)
+    {
+        for (int i = 0; i < allTraps.Count; i++)
         {
-            return false;
+            trapbehav trap = allTraps[i];
+
+            if (trap != null &&
+                trap.initialized &&
+                !trap.triggered &&
+                trap.gridPosition == tile)
+            {
+                return true;
+            }
         }
 
-        return
-            ownerUnit.GetTeam() !=
-            targetUnit.GetTeam();
+        return false;
     }
 
     private void Trigger(

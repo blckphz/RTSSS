@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Draws everything on the floor tiles: movement range, ability range,
+// targets in range (outline + pulse), the bomb impact preview, the
+// placement tile, card drag previews and explosion flashes. Each kind
+// is a set of cells; RefreshTile decides what one tile shows.
 public class GridHighlightManager : MonoBehaviour
 {
     [Header("References")]
@@ -42,8 +46,7 @@ public class GridHighlightManager : MonoBehaviour
 
     [Header("Bomb Explosion Preview")]
     [SerializeField]
-    private Color bombPreviewColor =
-        new Color(0.45f, 0.015f, 0.015f, 1f);
+    private Color bombPreviewColor = new Color(0.45f, 0.015f, 0.015f, 1f);
 
     [SerializeField, Range(0f, 1f)]
     private float bombPreviewMinAlpha = 0.02f;
@@ -60,44 +63,37 @@ public class GridHighlightManager : MonoBehaviour
     private bool playerHighlightsDisabled;
     private bool suppressMovementHighlight;
 
+    // While any unit (player or enemy) is walking, the grid stops
+    // drawing ability ranges, bomb previews, target outlines and
+    // pulses, drag previews and the movement range. The underlying
+    // state is kept, so everything comes back as it was once the last
+    // unit has finished moving.
+    private bool combatVisualsHiddenWhileMoving;
+
     private readonly Dictionary<Vector2Int, GridHighlightVisuals> tileVisuals =
         new Dictionary<Vector2Int, GridHighlightVisuals>(256);
 
-    private readonly HashSet<Vector2Int> abilityCells =
-        new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> abilityCells = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> movementCells = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> explosionCells = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> bombPreviewCells = new HashSet<Vector2Int>();
+    private readonly HashSet<Vector2Int> dragPreviewCells = new HashSet<Vector2Int>();
 
-    private readonly HashSet<Vector2Int> movementCells =
-        new HashSet<Vector2Int>();
-
-    private readonly HashSet<Vector2Int> explosionCells =
-        new HashSet<Vector2Int>();
-
-    private readonly HashSet<Vector2Int> bombPreviewCells =
-        new HashSet<Vector2Int>();
-
-    private readonly HashSet<HoverInfoTrigger> activeAbilityOutlines =
-        new HashSet<HoverInfoTrigger>();
+    private readonly HashSet<HoverInfoTrigger> activeAbilityOutlines = new HashSet<HoverInfoTrigger>();
 
     private readonly Dictionary<GameObject, AttackUnit> unitComponentCache =
         new Dictionary<GameObject, AttackUnit>(32);
 
-    private readonly List<Vector2Int> tempCellList =
-        new List<Vector2Int>(64);
-
-    private readonly HashSet<Vector2Int> newMovementCells =
-        new HashSet<Vector2Int>();
-
     private readonly Dictionary<Transform, Vector3> targetOriginalScales =
         new Dictionary<Transform, Vector3>(16);
 
-    private readonly HashSet<Transform> activeTargetPulseTransforms =
-        new HashSet<Transform>();
+    private readonly HashSet<Transform> activeTargetPulseTransforms = new HashSet<Transform>();
 
-    private readonly List<Transform> tempTargetTransformList =
-        new List<Transform>(16);
+    private readonly Dictionary<Vector2Int, int> explosionFlashIds = new Dictionary<Vector2Int, int>();
 
-    private readonly HashSet<Vector2Int> dragPreviewCells =
-    new HashSet<Vector2Int>();
+    private readonly List<Vector2Int> tempCellList = new List<Vector2Int>(64);
+    private readonly List<Vector2Int> tempPreviewTiles = new List<Vector2Int>(32);
+    private readonly List<Transform> tempTargetTransformList = new List<Transform>(16);
 
     private bool dragPreviewIsHeal;
 
@@ -113,12 +109,16 @@ public class GridHighlightManager : MonoBehaviour
     private Vector2Int lastShotgunDirection;
     private bool hasLastShotgunDirection;
 
+    private Vector2Int fullRangeUserTile;
+    private bool hasFullRangeUserTile;
+    private float nextFullRangeRefresh;
+
     private Vector2Int lastBombPreviewCenter;
     private bool hasBombPreviewCenter;
     private float bombPreviewRadius = 1f;
 
-    private readonly List<Vector2Int> tempPreviewTiles =
-        new List<Vector2Int>(32);
+    // ---------------------------------------------------------------
+    // Lifetime
 
     private void Awake()
     {
@@ -136,6 +136,11 @@ public class GridHighlightManager : MonoBehaviour
         UnitMoveBrain.OnMovementFinished += HandleAnyUnitMovementFinished;
         combatVisualsHiddenWhileMoving = UnitMoveBrain.IsAnyUnitMoving;
 
+        FindReferences();
+
+        if (gridManager != null)
+            gridManager.OnGridChanged += HandleGridChanged;
+
         if (refreshGridOnEnable)
             StartCoroutine(RefreshGridDelayed());
     }
@@ -144,42 +149,18 @@ public class GridHighlightManager : MonoBehaviour
     {
         UnitMoveBrain.OnMovementStarted -= HandleAnyUnitMovementStarted;
         UnitMoveBrain.OnMovementFinished -= HandleAnyUnitMovementFinished;
+
+        if (gridManager != null)
+            gridManager.OnGridChanged -= HandleGridChanged;
     }
 
-    // While any unit (player or enemy) is walking, the grid stops
-    // drawing ability ranges, bomb previews, target outlines and
-    // pulses, drag previews and the movement range. The underlying
-    // state is kept, so everything comes back as it was once the last
-    // unit has finished moving.
-
-    private bool combatVisualsHiddenWhileMoving;
-
-    public bool AreCombatVisualsHiddenWhileMoving()
+    // The grid was rebuilt (new size or shape, the tide): every floor
+    // tile is new. The old ones are only destroyed at the end of the
+    // frame, so without this, highlights shown in the same frame went
+    // onto tiles that were about to disappear.
+    private void HandleGridChanged()
     {
-        return combatVisualsHiddenWhileMoving;
-    }
-
-    private void HandleAnyUnitMovementStarted(UnitMoveBrain movingUnit)
-    {
-        if (combatVisualsHiddenWhileMoving)
-            return;
-
-        combatVisualsHiddenWhileMoving = true;
-
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
-        RefreshAllVisibleCells();
-    }
-
-    private void HandleAnyUnitMovementFinished(UnitMoveBrain movingUnit)
-    {
-        if (!combatVisualsHiddenWhileMoving || UnitMoveBrain.IsAnyUnitMoving)
-            return;
-
-        combatVisualsHiddenWhileMoving = false;
-
-        RefreshAllVisibleCells();
-        RefreshCells(dragPreviewCells);
+        RefreshGrid();
     }
 
     private IEnumerator RefreshGridDelayed()
@@ -208,6 +189,33 @@ public class GridHighlightManager : MonoBehaviour
             brain = FindFirstObjectByType<GridHighlightBrain>();
     }
 
+    public bool AreCombatVisualsHiddenWhileMoving() => combatVisualsHiddenWhileMoving;
+
+    private void HandleAnyUnitMovementStarted(UnitMoveBrain movingUnit)
+    {
+        if (combatVisualsHiddenWhileMoving)
+            return;
+
+        combatVisualsHiddenWhileMoving = true;
+
+        ClearTargetVisuals();
+        RefreshAllVisibleCells();
+    }
+
+    private void HandleAnyUnitMovementFinished(UnitMoveBrain movingUnit)
+    {
+        if (!combatVisualsHiddenWhileMoving || UnitMoveBrain.IsAnyUnitMoving)
+            return;
+
+        combatVisualsHiddenWhileMoving = false;
+
+        RefreshAllVisibleCells();
+        RefreshCells(dragPreviewCells);
+    }
+
+    // ---------------------------------------------------------------
+    // Player highlights on / off
+
     public void SetPlayerHighlightsDisabled(bool disabled)
     {
         if (playerHighlightsDisabled == disabled)
@@ -221,59 +229,43 @@ public class GridHighlightManager : MonoBehaviour
             RefreshAllVisibleCells();
     }
 
-    public bool ArePlayerHighlightsDisabled()
-    {
-        return playerHighlightsDisabled;
-    }
+    public bool ArePlayerHighlightsDisabled() => playerHighlightsDisabled;
 
     private bool IsPlayerUnit(GameObject unit)
     {
-        if (unit == null)
-            return false;
-
         AttackUnit attackUnit = GetCachedAttackUnit(unit);
 
         if (attackUnit == null)
             return false;
 
         Team team = attackUnit.GetTeam();
-
         return team == Team.Player || team == Team.Ally;
     }
 
-    private bool IsCurrentUserPlayerUnit()
-    {
-        return IsPlayerUnit(currentRangeUser);
-    }
+    // Player highlights are off and the shown range belongs to a player.
+    private bool HiddenForPlayer() => playerHighlightsDisabled && IsPlayerUnit(currentRangeUser);
 
     private void ClearPlayerHighlights()
     {
         ClearBombExplosionPreview();
-
         ClearMovementRange();
         ClearAbilityRange();
         ClearPlacementTile();
-
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
-
-        foreach (GridHighlightVisuals visual in tileVisuals.Values)
-        {
-            if (visual != null)
-                visual.Reset();
-        }
+        ClearTargetVisuals();
+        ResetAllVisuals();
 
         currentRangeUser = null;
         currentRangeUserUnit = null;
-
         currentAbility = null;
         currentAbilityIsHeal = false;
-
         suppressMovementHighlight = false;
 
         ResetShotgunDirection();
         ClearDragAbilityPreview();
     }
+
+    // ---------------------------------------------------------------
+    // Tiles
 
     public void RefreshGrid()
     {
@@ -285,22 +277,13 @@ public class GridHighlightManager : MonoBehaviour
         tileVisuals.Clear();
         unitComponentCache.Clear();
 
-        CacheTiles();
-        RefreshAllVisibleCells();
-    }
-
-    private void CacheTiles()
-    {
-        int minX = gridManager.GetMinX();
-        int maxX = gridManager.GetMaxX();
-        int minY = gridManager.GetMinY();
-        int maxY = gridManager.GetMaxY();
-
-        for (int x = minX; x <= maxX; x++)
+        for (int x = gridManager.GetMinX(); x <= gridManager.GetMaxX(); x++)
         {
-            for (int y = minY; y <= maxY; y++)
+            for (int y = gridManager.GetMinY(); y <= gridManager.GetMaxY(); y++)
                 CacheTile(new Vector2Int(x, y));
         }
+
+        RefreshAllVisibleCells();
     }
 
     private GridHighlightVisuals CacheTile(Vector2Int position)
@@ -330,21 +313,25 @@ public class GridHighlightManager : MonoBehaviour
         return visuals;
     }
 
-    private void RefreshAllVisibleCells()
+    private void ResetAllVisuals()
     {
         foreach (GridHighlightVisuals visual in tileVisuals.Values)
         {
             if (visual != null)
                 visual.Reset();
         }
+    }
+
+    private void RefreshAllVisibleCells()
+    {
+        ResetAllVisuals();
 
         if (playerHighlightsDisabled)
             return;
 
         if (combatVisualsHiddenWhileMoving)
         {
-            ClearAllTargetHovers();
-            ClearAllTargetPulse();
+            ClearTargetVisuals();
             return;
         }
 
@@ -358,32 +345,68 @@ public class GridHighlightManager : MonoBehaviour
         RefreshAllTargetHovers();
     }
 
-    private void RefreshCells(HashSet<Vector2Int> cells)
+    private void RefreshCells(IEnumerable<Vector2Int> cells)
     {
-        if (cells == null || cells.Count == 0)
-            return;
-
         foreach (Vector2Int position in cells)
             RefreshTile(position);
     }
 
+    // Empties a set and redraws the tiles it had.
+    private void ClearCells(HashSet<Vector2Int> cells)
+    {
+        if (cells.Count == 0)
+            return;
+
+        tempCellList.Clear();
+        tempCellList.AddRange(cells);
+        cells.Clear();
+
+        RefreshCells(tempCellList);
+        tempCellList.Clear();
+    }
+
+    // Fills a set with the board tiles of "positions" and redraws what
+    // changed (or, with refreshAll, every old and new tile).
+    private void SetCells(HashSet<Vector2Int> cells, List<Vector2Int> positions, bool refreshAll)
+    {
+        tempCellList.Clear();
+        tempCellList.AddRange(cells);
+        cells.Clear();
+
+        if (positions != null)
+        {
+            foreach (Vector2Int position in positions)
+            {
+                if (gridManager != null && gridManager.IsInsideGrid(position))
+                    cells.Add(position);
+            }
+        }
+
+        foreach (Vector2Int old in tempCellList)
+        {
+            if (refreshAll || !cells.Contains(old))
+                RefreshTile(old);
+        }
+
+        foreach (Vector2Int position in cells)
+        {
+            if (refreshAll || !tempCellList.Contains(position))
+                RefreshTile(position);
+        }
+
+        tempCellList.Clear();
+    }
+
+    // What one tile shows. Order matters: explosion flash, placement,
+    // card drag preview, bomb preview, ability range, movement.
     private void RefreshTile(Vector2Int position)
     {
         GridHighlightVisuals visual = CacheTile(position);
 
-        if (visual == null)
+        if (visual == null || explosionCells.Contains(position))
             return;
 
-        if (explosionCells.Contains(position))
-            return;
-
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-        {
-            visual.Reset();
-            return;
-        }
-
-        if (combatVisualsHiddenWhileMoving)
+        if (HiddenForPlayer() || combatVisualsHiddenWhileMoving)
         {
             visual.Reset();
             return;
@@ -392,95 +415,65 @@ public class GridHighlightManager : MonoBehaviour
         if (hasPlacementPosition && placementPosition == position)
         {
             visual.ShowPlacement();
-            return;
         }
-
-        // Card drag ability preview
-        if (dragPreviewCells.Contains(position))
+        else if (dragPreviewCells.Contains(position))
         {
             if (dragPreviewIsHeal)
                 visual.ShowHeal();
             else
                 visual.ShowAbility();
-
-            return;
         }
-
-        // BOMB PREVIEW MUST BE CHECKED BEFORE ABILITY CELLS.
-        // This ensures explosion tiles show the ripple even when
-        // they overlap the ability range.
-
-        if (bombPreviewCells.Contains(position))
+        else if (bombPreviewCells.Contains(position))
         {
-            float radius = Mathf.Max(1f, bombPreviewRadius);
-
-            float distance = Vector2Int.Distance(
-                position,
-                lastBombPreviewCenter
-            );
-
-            float normalizedDistance = Mathf.Clamp01(
-                distance / radius
-            );
+            // Bomb preview before ability cells, so explosion tiles
+            // ripple even where they overlap the range.
+            float distance = Vector2Int.Distance(position, lastBombPreviewCenter);
 
             visual.ShowBombPreview(
                 bombPreviewColor,
                 bombPreviewMinAlpha,
                 bombPreviewMaxAlpha,
-                normalizedDistance,
+                Mathf.Clamp01(distance / Mathf.Max(1f, bombPreviewRadius)),
                 bombPreviewRippleSpeed,
-                bombPreviewRippleFrequency
-            );
-
-            return;
+                bombPreviewRippleFrequency);
         }
-
-        if (abilityCells.Contains(position))
+        else if (abilityCells.Contains(position))
         {
-            GameObject unit = gridManager.GetUnitAt(position);
-
-            if (IsValidAbilityTarget(unit))
-            {
-                if (currentAbilityIsHeal)
-                    visual.ShowHeal();
-                else
-                    visual.ShowEnemy();
-            }
-            else
-            {
+            if (!IsValidAbilityTarget(gridManager.GetUnitAt(position)))
                 visual.ShowAbility();
-            }
-
-            return;
+            else if (currentAbilityIsHeal)
+                visual.ShowHeal();
+            else
+                visual.ShowEnemy();
         }
-
-        if (!suppressMovementHighlight && movementCells.Contains(position))
+        else if (!suppressMovementHighlight && movementCells.Contains(position))
         {
             visual.ShowMovement(movementRangeColor, movementRangeAlpha);
-            return;
         }
-
-        visual.Reset();
+        else
+        {
+            visual.Reset();
+        }
     }
 
-    public void ShowMovementRange(
-        Vector2Int centerPosition,
-        int range,
-        GameObject user = null)
+    // ---------------------------------------------------------------
+    // Movement range
+
+    public void ShowMovementRange(Vector2Int centerPosition, int range, GameObject user = null)
     {
         FindReferences();
 
         if (brain == null ||
             suppressMovementHighlight ||
             (playerHighlightsDisabled && IsPlayerUnit(user)))
+        {
             return;
+        }
 
         brain.ShowMovementRange(centerPosition, range, user);
     }
 
-    public void ShowMovementTiles(
-        List<Vector2Int> cells,
-        GameObject user = null)
+    public void ShowMovementTiles(List<Vector2Int> cells, GameObject user = null)
     {
         if (suppressMovementHighlight)
             return;
@@ -492,72 +485,17 @@ public class GridHighlightManager : MonoBehaviour
         }
 
         SetCurrentRangeUser(user);
-
-        tempCellList.Clear();
-        tempCellList.AddRange(movementCells);
-
-        newMovementCells.Clear();
-
-        if (cells != null)
-        {
-            for (int i = 0; i < cells.Count; i++)
-            {
-                Vector2Int position = cells[i];
-
-                if (gridManager != null &&
-                    gridManager.IsInsideGrid(position))
-                {
-                    newMovementCells.Add(position);
-                }
-            }
-        }
-
-        for (int i = 0; i < tempCellList.Count; i++)
-        {
-            Vector2Int oldPosition = tempCellList[i];
-
-            if (!newMovementCells.Contains(oldPosition))
-            {
-                movementCells.Remove(oldPosition);
-                RefreshTile(oldPosition);
-            }
-        }
-
-        foreach (Vector2Int position in newMovementCells)
-        {
-            if (movementCells.Add(position))
-                RefreshTile(position);
-        }
-
-        tempCellList.Clear();
-        newMovementCells.Clear();
+        SetCells(movementCells, cells, false);
     }
 
     public void ClearMovementRange()
     {
-        if (movementCells.Count == 0)
-            return;
-
-        tempCellList.Clear();
-        tempCellList.AddRange(movementCells);
-
-        movementCells.Clear();
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        tempCellList.Clear();
+        ClearCells(movementCells);
     }
 
-    public bool IsMovementCell(Vector2Int position)
-    {
-        return movementCells.Contains(position);
-    }
+    public bool IsMovementCell(Vector2Int position) => movementCells.Contains(position);
 
-    public bool HasMovementRange()
-    {
-        return movementCells.Count > 0;
-    }
+    public bool HasMovementRange() => movementCells.Count > 0;
 
     public void DisableMovementRangeImmediately(string reason)
     {
@@ -580,262 +518,46 @@ public class GridHighlightManager : MonoBehaviour
         RefreshCells(movementCells);
     }
 
-    public bool IsMovementHighlightSuppressed()
-    {
-        return suppressMovementHighlight;
-    }
+    public bool IsMovementHighlightSuppressed() => suppressMovementHighlight;
 
     public void DisableMovementVisualsForBomb()
     {
         DisableMovementRangeImmediately("Bomb spawned");
     }
 
-    public void ShowAbilityTiles(
-        List<Vector2Int> positions,
-        GameObject user = null)
+    // ---------------------------------------------------------------
+    // Ability range
+
+    public void ShowAbilityTiles(List<Vector2Int> positions, GameObject user = null)
     {
         ShowAbilityTiles(positions, user, false);
     }
 
-    public void ShowHealTiles(
-        List<Vector2Int> positions,
-        GameObject user = null)
+    public void ShowHealTiles(List<Vector2Int> positions, GameObject user = null)
     {
         ShowAbilityTiles(positions, user, true);
     }
 
-    public void ShowAbilityTiles(
-        List<Vector2Int> positions,
-        GameObject user,
-        bool isHealAbility)
+    public void ShowAbilityTiles(List<Vector2Int> positions, GameObject user, bool isHealAbility)
     {
-        if (playerHighlightsDisabled && IsPlayerUnit(user))
-        {
-            ClearAbilityRange();
-            return;
-        }
-
         ClearAbilityRange();
+
+        if (playerHighlightsDisabled && IsPlayerUnit(user))
+            return;
 
         currentAbilityIsHeal = isHealAbility;
 
         SetCurrentRangeUser(user);
         SetMovementHighlightSuppressed(true);
+        SetCells(abilityCells, positions, true);
 
-        if (positions != null)
-        {
-            for (int i = 0; i < positions.Count; i++)
-            {
-                Vector2Int position = positions[i];
-
-                if (gridManager != null &&
-                    gridManager.IsInsideGrid(position))
-                {
-                    abilityCells.Add(position);
-                }
-            }
-        }
-
-        RefreshCells(abilityCells);
         RefreshAllTargetHovers();
-
         ResetShotgunDirection();
-    }
-
-    public void RefreshAbilityPreview()
-    {
-        if (combatVisualsHiddenWhileMoving)
-            return;
-
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-            return;
-
-        AbilitySO ability = currentAbility;
-
-        if (ability == null ||
-            currentRangeUser == null ||
-            gridManager == null)
-            return;
-
-        if (!ability.IsDirectional)
-            return;
-
-        // Only the player aims with the mouse. For every other unit
-        // show the whole range it could attack in.
-        if (!IsPlayerUnit(currentRangeUser))
-        {
-            RefreshFullRangePreview();
-            return;
-        }
-
-        Vector2Int newDirection = GetCurrentMouseDirection();
-
-        if (hasLastShotgunDirection &&
-            newDirection == lastShotgunDirection)
-            return;
-
-        lastShotgunDirection = newDirection;
-        hasLastShotgunDirection = true;
-
-        RefreshShotgunTiles(newDirection);
-    }
-
-    private void RefreshFullRangePreview()
-    {
-        if (currentAbility == null ||
-            currentRangeUser == null ||
-            gridManager == null)
-            return;
-
-        // Runs every frame while an enemy's directional range is shown.
-        // Only rebuild it when the unit moved, or a few times a second
-        // to catch range changes from statuses.
-        Vector2Int userTile =
-            gridManager.WorldToGridPosition(currentRangeUser.transform.position);
-
-        if (hasFullRangeUserTile &&
-            userTile == fullRangeUserTile &&
-            Time.unscaledTime < nextFullRangeRefresh)
-            return;
-
-        hasFullRangeUserTile = true;
-        fullRangeUserTile = userTile;
-        nextFullRangeRefresh = Time.unscaledTime + 0.25f;
-
-        List<Vector2Int> rangeTiles =
-            currentAbility.GetRangeTiles(gridManager, currentRangeUser);
-
-        if (rangeTiles == null)
-            return;
-
-        bool sameCells = rangeTiles.Count == abilityCells.Count;
-
-        if (sameCells)
-        {
-            for (int i = 0; i < rangeTiles.Count; i++)
-            {
-                if (!abilityCells.Contains(rangeTiles[i]))
-                {
-                    sameCells = false;
-                    break;
-                }
-            }
-        }
-
-        if (sameCells)
-            return;
-
-        tempCellList.Clear();
-        tempCellList.AddRange(abilityCells);
-        abilityCells.Clear();
-
-        for (int i = 0; i < rangeTiles.Count; i++)
-        {
-            Vector2Int position = rangeTiles[i];
-
-            if (gridManager.IsInsideGrid(position))
-                abilityCells.Add(position);
-        }
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        RefreshCells(abilityCells);
-        RefreshAllTargetHovers();
-
-        tempCellList.Clear();
-
-        hasLastShotgunDirection = false;
-        lastShotgunDirection = Vector2Int.zero;
-    }
-
-    private Vector2Int GetCurrentMouseDirection()
-    {
-        if (currentRangeUser == null ||
-            Camera.main == null ||
-            Mouse.current == null)
-            return Vector2Int.up;
-
-        Vector2 mouseScreenPosition = Mouse.current.position.ReadValue();
-
-        Camera cam = Camera.main;
-
-        Vector3 mouseWorldPosition = cam.ScreenToWorldPoint(
-            new Vector3(
-                mouseScreenPosition.x,
-                mouseScreenPosition.y,
-                Mathf.Abs(cam.transform.position.z)
-            )
-        );
-
-        Vector2Int mouseTile =
-            gridManager.WorldToGridPosition(mouseWorldPosition);
-
-        Vector2Int userTile =
-            gridManager.WorldToGridPosition(currentRangeUser.transform.position);
-
-        Vector2Int difference = mouseTile - userTile;
-
-        if (difference == Vector2Int.zero)
-            return Vector2Int.up;
-
-        if (Mathf.Abs(difference.x) > Mathf.Abs(difference.y))
-            return difference.x > 0 ? Vector2Int.right : Vector2Int.left;
-
-        return difference.y > 0 ? Vector2Int.up : Vector2Int.down;
-    }
-
-    private void RefreshShotgunTiles(Vector2Int direction)
-    {
-        if (currentAbility == null ||
-            currentRangeUser == null ||
-            gridManager == null)
-            return;
-
-        tempCellList.Clear();
-        tempCellList.AddRange(abilityCells);
-        abilityCells.Clear();
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        tempCellList.Clear();
-
-        List<Vector2Int> newTiles =
-            currentAbility.GetHitboxTiles(gridManager, currentRangeUser);
-
-        if (newTiles != null)
-        {
-            for (int i = 0; i < newTiles.Count; i++)
-            {
-                Vector2Int position = newTiles[i];
-
-                if (gridManager.IsInsideGrid(position))
-                    abilityCells.Add(position);
-            }
-        }
-
-        RefreshCells(abilityCells);
-        RefreshAllTargetHovers();
-    }
-
-    private Vector2Int fullRangeUserTile;
-    private bool hasFullRangeUserTile;
-    private float nextFullRangeRefresh;
-
-    private void ResetShotgunDirection()
-    {
-        hasLastShotgunDirection = false;
-        lastShotgunDirection = Vector2Int.zero;
-        hasFullRangeUserTile = false;
     }
 
     public void ShowAbilityCell(Vector2Int position)
     {
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-            return;
-
-        if (gridManager == null || !gridManager.IsInsideGrid(position))
+        if (HiddenForPlayer() || gridManager == null || !gridManager.IsInsideGrid(position))
             return;
 
         SetMovementHighlightSuppressed(true);
@@ -848,88 +570,146 @@ public class GridHighlightManager : MonoBehaviour
     public void ClearAbilityRange()
     {
         ClearBombExplosionPreview();
-
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
+        ClearTargetVisuals();
 
         currentAbility = null;
         currentAbilityIsHeal = false;
 
         ResetShotgunDirection();
-
-        if (abilityCells.Count == 0)
-        {
-            SetMovementHighlightSuppressed(false);
-            return;
-        }
-
-        tempCellList.Clear();
-        tempCellList.AddRange(abilityCells);
-        abilityCells.Clear();
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        tempCellList.Clear();
-
+        ClearCells(abilityCells);
         SetMovementHighlightSuppressed(false);
     }
 
-    public bool IsAbilityCell(Vector2Int position)
+    public bool IsAbilityCell(Vector2Int position) => abilityCells.Contains(position);
+
+    // Directional abilities (shotgun...): the player's follow the mouse,
+    // anyone else's show their whole range.
+    public void RefreshAbilityPreview()
     {
-        return abilityCells.Contains(position);
+        if (combatVisualsHiddenWhileMoving || HiddenForPlayer())
+            return;
+
+        if (currentAbility == null || currentRangeUser == null || gridManager == null ||
+            !currentAbility.IsDirectional)
+        {
+            return;
+        }
+
+        if (!IsPlayerUnit(currentRangeUser))
+        {
+            RefreshFullRangePreview();
+            return;
+        }
+
+        Vector2Int newDirection = GetCurrentMouseDirection();
+
+        if (hasLastShotgunDirection && newDirection == lastShotgunDirection)
+            return;
+
+        lastShotgunDirection = newDirection;
+        hasLastShotgunDirection = true;
+
+        SetCells(abilityCells, currentAbility.GetHitboxTiles(gridManager, currentRangeUser), true);
+        RefreshAllTargetHovers();
     }
 
-    // Any ability that answers AbilitySO.TryGetImpactPreview gets it.
+    private void RefreshFullRangePreview()
+    {
+        // Runs every frame while an enemy's directional range is shown.
+        // Only rebuild it when the unit moved, or a few times a second
+        // to catch range changes from statuses.
+        Vector2Int userTile = gridManager.WorldToGridPosition(currentRangeUser.transform.position);
+
+        if (hasFullRangeUserTile &&
+            userTile == fullRangeUserTile &&
+            Time.unscaledTime < nextFullRangeRefresh)
+        {
+            return;
+        }
+
+        hasFullRangeUserTile = true;
+        fullRangeUserTile = userTile;
+        nextFullRangeRefresh = Time.unscaledTime + 0.25f;
+
+        List<Vector2Int> rangeTiles = currentAbility.GetRangeTiles(gridManager, currentRangeUser);
+
+        if (rangeTiles == null)
+            return;
+
+        bool sameCells = rangeTiles.Count == abilityCells.Count;
+
+        for (int i = 0; sameCells && i < rangeTiles.Count; i++)
+            sameCells = abilityCells.Contains(rangeTiles[i]);
+
+        if (sameCells)
+            return;
+
+        SetCells(abilityCells, rangeTiles, true);
+        RefreshAllTargetHovers();
+
+        hasLastShotgunDirection = false;
+        lastShotgunDirection = Vector2Int.zero;
+    }
+
+    private bool TryGetMouseTile(out Vector2Int tile)
+    {
+        tile = Vector2Int.zero;
+        Camera cam = Camera.main;
+
+        if (cam == null || Mouse.current == null || gridManager == null)
+            return false;
+
+        Vector2 mouse = Mouse.current.position.ReadValue();
+
+        Vector3 world = cam.ScreenToWorldPoint(
+            new Vector3(mouse.x, mouse.y, Mathf.Abs(cam.transform.position.z)));
+
+        tile = gridManager.WorldToGridPosition(world);
+        return true;
+    }
+
+    private Vector2Int GetCurrentMouseDirection()
+    {
+        if (currentRangeUser == null || !TryGetMouseTile(out Vector2Int mouseTile))
+            return Vector2Int.up;
+
+        Vector2Int difference =
+            mouseTile - gridManager.WorldToGridPosition(currentRangeUser.transform.position);
+
+        if (difference == Vector2Int.zero)
+            return Vector2Int.up;
+
+        if (Mathf.Abs(difference.x) > Mathf.Abs(difference.y))
+            return difference.x > 0 ? Vector2Int.right : Vector2Int.left;
+
+        return difference.y > 0 ? Vector2Int.up : Vector2Int.down;
+    }
+
+    private void ResetShotgunDirection()
+    {
+        hasLastShotgunDirection = false;
+        lastShotgunDirection = Vector2Int.zero;
+        hasFullRangeUserTile = false;
+    }
+
+    // ---------------------------------------------------------------
+    // Impact preview: any ability that answers
+    // AbilitySO.TryGetImpactPreview gets it under the mouse.
 
     private void RefreshBombExplosionPreview()
     {
         if (currentAbility == null ||
             currentRangeUser == null ||
-            gridManager == null)
+            HiddenForPlayer() ||
+            !TryGetMouseTile(out Vector2Int mouseTile) ||
+            !abilityCells.Contains(mouseTile))
         {
             ClearBombExplosionPreview();
             return;
         }
 
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-        {
-            ClearBombExplosionPreview();
+        if (hasBombPreviewCenter && lastBombPreviewCenter == mouseTile)
             return;
-        }
-
-        if (Camera.main == null || Mouse.current == null)
-        {
-            ClearBombExplosionPreview();
-            return;
-        }
-
-        Vector2 mousePosition = Mouse.current.position.ReadValue();
-
-        Camera cam = Camera.main;
-
-        Vector3 mouseWorldPosition = cam.ScreenToWorldPoint(
-            new Vector3(
-                mousePosition.x,
-                mousePosition.y,
-                Mathf.Abs(cam.transform.position.z)
-            )
-        );
-
-        Vector2Int mouseTile =
-            gridManager.WorldToGridPosition(mouseWorldPosition);
-
-        if (!abilityCells.Contains(mouseTile))
-        {
-            ClearBombExplosionPreview();
-            return;
-        }
-
-        if (hasBombPreviewCenter &&
-            lastBombPreviewCenter == mouseTile)
-        {
-            return;
-        }
 
         ShowBombExplosionPreview(mouseTile);
     }
@@ -938,12 +718,8 @@ public class GridHighlightManager : MonoBehaviour
     {
         ClearBombExplosionPreview();
 
-        if (currentAbility == null ||
-            currentRangeUser == null ||
-            gridManager == null)
-        {
+        if (currentAbility == null || currentRangeUser == null || gridManager == null)
             return;
-        }
 
         tempPreviewTiles.Clear();
 
@@ -954,47 +730,30 @@ public class GridHighlightManager : MonoBehaviour
             tempPreviewTiles,
             out float radius);
 
-        if (!hasPreview)
-        {
-            tempPreviewTiles.Clear();
-
-            // Remember the tile anyway. Without this, abilities with no
-            // impact preview redid this whole check every frame while
-            // the mouse rested inside their range.
-            lastBombPreviewCenter = centerPosition;
-            hasBombPreviewCenter = true;
-            return;
-        }
-
-        for (int i = 0; i < tempPreviewTiles.Count; i++)
-            bombPreviewCells.Add(tempPreviewTiles[i]);
-
-        tempPreviewTiles.Clear();
-
-        bombPreviewRadius = radius;
+        // Remember the tile either way. Without this, abilities with no
+        // impact preview redid this whole check every frame while the
+        // mouse rested inside their range.
         lastBombPreviewCenter = centerPosition;
         hasBombPreviewCenter = true;
 
-        RefreshCells(bombPreviewCells);
+        if (hasPreview)
+        {
+            bombPreviewCells.UnionWith(tempPreviewTiles);
+            bombPreviewRadius = radius;
+            RefreshCells(bombPreviewCells);
+        }
+
+        tempPreviewTiles.Clear();
     }
 
     private void ClearBombExplosionPreview()
     {
         hasBombPreviewCenter = false;
-
-        if (bombPreviewCells.Count == 0)
-            return;
-
-        tempCellList.Clear();
-        tempCellList.AddRange(bombPreviewCells);
-
-        bombPreviewCells.Clear();
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        tempCellList.Clear();
+        ClearCells(bombPreviewCells);
     }
+
+    // ---------------------------------------------------------------
+    // Current ability and targets
 
     public void SetCurrentAbility(AbilitySO ability)
     {
@@ -1009,15 +768,13 @@ public class GridHighlightManager : MonoBehaviour
         RefreshAllTargetHovers();
     }
 
-    public AbilitySO GetCurrentAbility()
-    {
-        return currentAbility;
-    }
+    public AbilitySO GetCurrentAbility() => currentAbility;
 
-    public bool IsCurrentAbilityHeal()
-    {
-        return currentAbilityIsHeal;
-    }
+    public bool IsCurrentAbilityHeal() => currentAbilityIsHeal;
+
+    public AttackUnit GetCurrentRangeUserUnit() => currentRangeUserUnit;
+
+    public GameObject GetCurrentRangeUser() => currentRangeUser;
 
     private bool IsTargetFootprintInAbilityCells(GameObject target)
     {
@@ -1025,7 +782,6 @@ public class GridHighlightManager : MonoBehaviour
             return false;
 
         Vector2Int anchor = gridManager.GetUnitGridPosition(target);
-
         int size = Mathf.Max(1, gridManager.GetUnitFootprintSize(target));
         int minOffset = -(size / 2);
 
@@ -1033,13 +789,9 @@ public class GridHighlightManager : MonoBehaviour
         {
             for (int y = 0; y < size; y++)
             {
-                Vector2Int tile = anchor + new Vector2Int(
-                    minOffset + x,
-                    minOffset + y
-                );
+                Vector2Int tile = anchor + new Vector2Int(minOffset + x, minOffset + y);
 
-                if (gridManager.IsInsideGrid(tile) &&
-                    abilityCells.Contains(tile))
+                if (gridManager.IsInsideGrid(tile) && abilityCells.Contains(tile))
                     return true;
             }
         }
@@ -1049,46 +801,41 @@ public class GridHighlightManager : MonoBehaviour
 
     public bool TryActivateAbilityOnUnit(GameObject target)
     {
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-            return false;
-
-        if (target == null ||
-            currentAbility == null ||
-            currentRangeUserUnit == null)
+        if (HiddenForPlayer() || target == null || currentAbility == null || currentRangeUserUnit == null)
             return false;
 
         if (gridManager == null)
             FindReferences();
 
-        if (gridManager == null)
+        if (gridManager == null ||
+            !IsTargetFootprintInAbilityCells(target) ||
+            !IsValidAbilityTarget(target) ||
+            !currentRangeUserUnit.IsAbilityReady(currentAbility) ||
+            !currentRangeUserUnit.PlayerAttack(target, currentAbility))
+        {
             return false;
+        }
 
-        bool footprintInCells = IsTargetFootprintInAbilityCells(target);
-        bool validTarget = IsValidAbilityTarget(target);
-
-        if (!footprintInCells || !validTarget)
-            return false;
-
-        AttackUnit userUnit = currentRangeUserUnit;
-
-        if (!userUnit.IsAbilityReady(currentAbility))
-            return false;
-
-        bool started = userUnit.PlayerAttack(target, currentAbility);
-
-        if (!started)
-            return false;
-
-        ClearAbilityTargetVisualsOnly();
+        // Keep the range, drop the target outlines and pulses.
+        ClearTargetVisuals();
+        RefreshCells(abilityCells);
 
         return true;
     }
 
-    private void ClearAbilityTargetVisualsOnly()
+    public bool IsValidCurrentAbilityTarget(GameObject target)
     {
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
-        RefreshCells(abilityCells);
+        if (HiddenForPlayer() ||
+            target == null ||
+            currentRangeUserUnit == null ||
+            currentAbility == null ||
+            abilityCells.Count == 0 ||
+            gridManager == null)
+        {
+            return false;
+        }
+
+        return IsTargetFootprintInAbilityCells(target) && IsValidAbilityTarget(target);
     }
 
     private void SetCurrentRangeUser(GameObject user)
@@ -1120,26 +867,12 @@ public class GridHighlightManager : MonoBehaviour
         return unit;
     }
 
-    public AttackUnit GetCurrentRangeUserUnit()
-    {
-        return currentRangeUserUnit;
-    }
-
-    public GameObject GetCurrentRangeUser()
-    {
-        return currentRangeUser;
-    }
-
     private bool IsValidAbilityTarget(GameObject target)
     {
         AttackUnit userUnit = currentRangeUserUnit;
-
-        if (userUnit == null || target == null)
-            return false;
-
         AttackUnit targetUnit = GetCachedAttackUnit(target);
 
-        if (targetUnit == null || targetUnit.IsDead())
+        if (userUnit == null || targetUnit == null || targetUnit.IsDead())
             return false;
 
         Team userTeam = userUnit.GetTeam();
@@ -1149,17 +882,10 @@ public class GridHighlightManager : MonoBehaviour
         {
             switch (currentAbility.GetTargetType())
             {
-                case AbilitySO.TargetType.Enemy:
-                    return IsEnemyTeam(userTeam, targetTeam);
-
-                case AbilitySO.TargetType.Player:
-                    return targetTeam == Team.Player;
-
-                case AbilitySO.TargetType.Neutral:
-                    return targetTeam == Team.Neutral;
-
-                case AbilitySO.TargetType.Any:
-                    return true;
+                case AbilitySO.TargetType.Enemy: return IsEnemyTeam(userTeam, targetTeam);
+                case AbilitySO.TargetType.Player: return targetTeam == Team.Player;
+                case AbilitySO.TargetType.Neutral: return targetTeam == Team.Neutral;
+                case AbilitySO.TargetType.Any: return true;
             }
         }
 
@@ -1168,55 +894,38 @@ public class GridHighlightManager : MonoBehaviour
             : IsEnemyTeam(userTeam, targetTeam);
     }
 
-    private bool IsEnemyTeam(Team userTeam, Team targetTeam)
+    private static bool IsPlayerSide(Team team) => team == Team.Player || team == Team.Ally;
+
+    private static bool IsEnemyTeam(Team userTeam, Team targetTeam)
     {
-        if (userTeam == Team.Player || userTeam == Team.Ally)
+        if (IsPlayerSide(userTeam))
             return targetTeam == Team.Enemy;
 
-        if (userTeam == Team.Enemy)
-            return targetTeam == Team.Player ||
-                   targetTeam == Team.Ally;
-
-        return false;
+        return userTeam == Team.Enemy && IsPlayerSide(targetTeam);
     }
 
-    private bool IsAllyTeam(Team userTeam, Team targetTeam)
+    private static bool IsAllyTeam(Team userTeam, Team targetTeam)
     {
-        if (userTeam == Team.Player || userTeam == Team.Ally)
-            return targetTeam == Team.Player ||
-                   targetTeam == Team.Ally;
+        if (IsPlayerSide(userTeam))
+            return IsPlayerSide(targetTeam);
 
-        if (userTeam == Team.Enemy)
-            return targetTeam == Team.Enemy;
-
-        return false;
+        return userTeam == Team.Enemy && targetTeam == Team.Enemy;
     }
 
-    public bool IsValidCurrentAbilityTarget(GameObject target)
+    // ---------------------------------------------------------------
+    // Target outlines and pulse
+
+    private void ClearTargetVisuals()
     {
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-            return false;
-
-        if (target == null ||
-            currentRangeUserUnit == null ||
-            currentAbility == null ||
-            abilityCells.Count == 0 ||
-            gridManager == null)
-            return false;
-
-        return IsTargetFootprintInAbilityCells(target) &&
-               IsValidAbilityTarget(target);
+        ClearAllTargetHovers();
+        ClearAllTargetPulse();
     }
 
     private void RefreshAllTargetHovers()
     {
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
+        ClearTargetVisuals();
 
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
-            return;
-
-        if (gridManager == null || abilityCells.Count == 0)
+        if (HiddenForPlayer() || gridManager == null)
             return;
 
         foreach (Vector2Int position in abilityCells)
@@ -1225,10 +934,7 @@ public class GridHighlightManager : MonoBehaviour
 
     private void RefreshTargetHoverForTile(Vector2Int position)
     {
-        if (gridManager == null || !abilityCells.Contains(position))
-            return;
-
-        if (combatVisualsHiddenWhileMoving)
+        if (gridManager == null || combatVisualsHiddenWhileMoving || !abilityCells.Contains(position))
             return;
 
         GameObject unit = gridManager.GetUnitAt(position);
@@ -1236,34 +942,16 @@ public class GridHighlightManager : MonoBehaviour
         if (unit == null || !IsValidAbilityTarget(unit))
             return;
 
-        if (currentAbilityIsHeal)
+        bool showOutline = currentAbilityIsHeal ? enableHealHoverShader : enableEnemyHoverShader;
+
+        if (showOutline && unit.TryGetComponent(out HoverInfoTrigger hoverInfo))
         {
-            if (enableHealHoverShader)
-                SetTargetHover(unit, healHoverColor, healHoverObjectName);
-        }
-        else
-        {
-            if (enableEnemyHoverShader)
-                SetTargetHover(unit, enemyHoverColor, enemyHoverObjectName);
+            hoverInfo.SetAbilityRangeOutline(true, currentAbilityIsHeal ? healHoverColor : enemyHoverColor);
+            activeAbilityOutlines.Add(hoverInfo);
         }
 
         if (enableTargetPulse)
             AddTargetPulse(unit.transform);
-    }
-
-    private void SetTargetHover(
-        GameObject targetUnit,
-        Color outlineColor,
-        string hoverObjectName)
-    {
-        if (targetUnit == null)
-            return;
-
-        if (!targetUnit.TryGetComponent(out HoverInfoTrigger hoverInfo))
-            return;
-
-        hoverInfo.SetAbilityRangeOutline(true, outlineColor);
-        activeAbilityOutlines.Add(hoverInfo);
     }
 
     private void ClearAllTargetHovers()
@@ -1292,12 +980,8 @@ public class GridHighlightManager : MonoBehaviour
     {
         if (!enableTargetPulse)
         {
-            if (activeTargetPulseTransforms.Count > 0 ||
-                targetOriginalScales.Count > 0)
-            {
-                ResetTargetPulseScales();
-                activeTargetPulseTransforms.Clear();
-            }
+            if (activeTargetPulseTransforms.Count > 0 || targetOriginalScales.Count > 0)
+                ClearAllTargetPulse();
 
             return;
         }
@@ -1305,14 +989,9 @@ public class GridHighlightManager : MonoBehaviour
         if (activeTargetPulseTransforms.Count == 0)
             return;
 
-        float pulse =
-            (Mathf.Sin(Time.time * targetPulseSpeed) + 1f) * 0.5f;
-
+        float pulse = (Mathf.Sin(Time.time * targetPulseSpeed) + 1f) * 0.5f;
         float multiplier = 1f + pulse * targetPulseAmount;
-
-        float lerpFactor = Mathf.Clamp01(
-            Time.deltaTime * targetPulseSmoothSpeed
-        );
+        float lerpFactor = Mathf.Clamp01(Time.deltaTime * targetPulseSmoothSpeed);
 
         tempTargetTransformList.Clear();
 
@@ -1322,25 +1001,15 @@ public class GridHighlightManager : MonoBehaviour
                 tempTargetTransformList.Add(target);
         }
 
-        for (int i = 0; i < tempTargetTransformList.Count; i++)
+        foreach (Transform target in tempTargetTransformList)
         {
-            Transform target = tempTargetTransformList[i];
-
-            if (!targetOriginalScales.TryGetValue(
-                    target,
-                    out Vector3 originalScale))
+            if (!targetOriginalScales.TryGetValue(target, out Vector3 originalScale))
             {
                 originalScale = target.localScale;
                 targetOriginalScales[target] = originalScale;
             }
 
-            Vector3 desiredScale = originalScale * multiplier;
-
-            target.localScale = Vector3.Lerp(
-                target.localScale,
-                desiredScale,
-                lerpFactor
-            );
+            target.localScale = Vector3.Lerp(target.localScale, originalScale * multiplier, lerpFactor);
         }
 
         tempTargetTransformList.Clear();
@@ -1348,15 +1017,6 @@ public class GridHighlightManager : MonoBehaviour
 
     private void ClearAllTargetPulse()
     {
-        ResetTargetPulseScales();
-        activeTargetPulseTransforms.Clear();
-    }
-
-    private void ResetTargetPulseScales()
-    {
-        if (targetOriginalScales.Count == 0)
-            return;
-
         foreach (KeyValuePair<Transform, Vector3> pair in targetOriginalScales)
         {
             if (pair.Key != null)
@@ -1364,11 +1024,15 @@ public class GridHighlightManager : MonoBehaviour
         }
 
         targetOriginalScales.Clear();
+        activeTargetPulseTransforms.Clear();
     }
+
+    // ---------------------------------------------------------------
+    // Placement tile
 
     public void SetPlacementTile(Vector2Int position)
     {
-        if (playerHighlightsDisabled && IsCurrentUserPlayerUnit())
+        if (HiddenForPlayer())
             return;
 
         if (gridManager == null || !gridManager.IsInsideGrid(position))
@@ -1397,26 +1061,18 @@ public class GridHighlightManager : MonoBehaviour
         if (!hasPlacementPosition)
             return;
 
-        Vector2Int oldPosition = placementPosition;
         hasPlacementPosition = false;
-
-        RefreshTile(oldPosition);
+        RefreshTile(placementPosition);
     }
 
-    public bool HasPlacementTile()
-    {
-        return hasPlacementPosition;
-    }
+    public bool HasPlacementTile() => hasPlacementPosition;
 
-    public Vector2Int GetPlacementTile()
-    {
-        return placementPosition;
-    }
+    public Vector2Int GetPlacementTile() => placementPosition;
 
-    public bool IsPlacementCell(Vector2Int position)
-    {
-        return hasPlacementPosition && placementPosition == position;
-    }
+    public bool IsPlacementCell(Vector2Int position) => hasPlacementPosition && placementPosition == position;
+
+    // ---------------------------------------------------------------
+    // Explosion flash
 
     public void FlashExplosionTile(Vector2Int position)
     {
@@ -1439,15 +1095,11 @@ public class GridHighlightManager : MonoBehaviour
         StartCoroutine(RemoveExplosionCellAfterDelay(position, id));
     }
 
-    private readonly Dictionary<Vector2Int, int> explosionFlashIds =
-        new Dictionary<Vector2Int, int>();
-
     private IEnumerator RemoveExplosionCellAfterDelay(Vector2Int position, int id)
     {
         yield return new WaitForSeconds(explosionPulseDuration * 2f);
 
-        if (explosionFlashIds.TryGetValue(position, out int latest) &&
-            latest != id)
+        if (explosionFlashIds.TryGetValue(position, out int latest) && latest != id)
             yield break;
 
         explosionFlashIds.Remove(position);
@@ -1455,16 +1107,17 @@ public class GridHighlightManager : MonoBehaviour
         RefreshTile(position);
     }
 
+    // ---------------------------------------------------------------
+    // Clearing everything
+
     public void ClearAllHighlights()
     {
         ClearBombExplosionPreview();
-
         ClearPlacementTile();
         ClearMovementRange();
         ClearAbilityRange();
         ClearDragAbilityPreview();
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
+        ClearTargetVisuals();
 
         explosionCells.Clear();
         explosionFlashIds.Clear();
@@ -1473,52 +1126,18 @@ public class GridHighlightManager : MonoBehaviour
 
         currentAbility = null;
         currentAbilityIsHeal = false;
-
         currentRangeUser = null;
         currentRangeUserUnit = null;
 
         ResetShotgunDirection();
-
-        foreach (GridHighlightVisuals visual in tileVisuals.Values)
-        {
-            if (visual != null)
-                visual.Reset();
-        }
-    }
-
-    public GridManager GetGridManager()
-    {
-        return gridManager;
-    }
-
-    public GridHighlightBrain GetBrain()
-    {
-        return brain;
-    }
-
-    public Color GetMovementRangeColor()
-    {
-        return movementRangeColor;
-    }
-
-    public float GetMovementRangeAlpha()
-    {
-        return movementRangeAlpha;
+        ResetAllVisuals();
     }
 
     public void ClearVisualsForBoardRotation()
     {
         ClearBombExplosionPreview();
-
-        ClearAllTargetHovers();
-        ClearAllTargetPulse();
-
-        foreach (GridHighlightVisuals visual in tileVisuals.Values)
-        {
-            if (visual != null)
-                visual.Reset();
-        }
-
+        ClearTargetVisuals();
+        ResetAllVisuals();
         ResetShotgunDirection();
     }
 
@@ -1530,23 +1149,20 @@ public class GridHighlightManager : MonoBehaviour
         RefreshGrid();
     }
 
-    public void ShowDragAbilityPreview(
-        AbilitySO ability,
-        GameObject previewUser,
-        Vector2Int origin)
-    {
-        if (ability == null ||
-            previewUser == null ||
-            gridManager == null)
-        {
-            ClearDragAbilityPreview();
-            return;
-        }
+    public GridManager GetGridManager() => gridManager;
+    public GridHighlightBrain GetBrain() => brain;
+    public Color GetMovementRangeColor() => movementRangeColor;
+    public float GetMovementRangeAlpha() => movementRangeAlpha;
 
-        // Calculate range from the ghost's hovered grid position.
-        // The real unit is never moved or modified.
-        List<Vector2Int> newTiles =
-            ability.GetRangeTiles(gridManager, previewUser);
+    // ---------------------------------------------------------------
+    // Card drag preview: the range from the ghost's hovered tile. The
+    // real unit is never moved or changed.
+
+    public void ShowDragAbilityPreview(AbilitySO ability, GameObject previewUser, Vector2Int origin)
+    {
+        List<Vector2Int> newTiles = ability != null && previewUser != null && gridManager != null
+            ? ability.GetRangeTiles(gridManager, previewUser)
+            : null;
 
         if (newTiles == null)
         {
@@ -1554,52 +1170,15 @@ public class GridHighlightManager : MonoBehaviour
             return;
         }
 
-        tempCellList.Clear();
-        tempCellList.AddRange(dragPreviewCells);
-
-        dragPreviewCells.Clear();
-
-        for (int i = 0; i < newTiles.Count; i++)
-        {
-            Vector2Int position = newTiles[i];
-
-            if (gridManager.IsInsideGrid(position))
-                dragPreviewCells.Add(position);
-        }
-
         dragPreviewIsHeal = ability.IsHealing;
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        RefreshCells(dragPreviewCells);
-
-        tempCellList.Clear();
+        SetCells(dragPreviewCells, newTiles, true);
     }
 
     public void ClearDragAbilityPreview()
     {
-        if (dragPreviewCells.Count == 0)
-        {
-            dragPreviewIsHeal = false;
-            return;
-        }
-
-        tempCellList.Clear();
-        tempCellList.AddRange(dragPreviewCells);
-
-        dragPreviewCells.Clear();
-
-        for (int i = 0; i < tempCellList.Count; i++)
-            RefreshTile(tempCellList[i]);
-
-        tempCellList.Clear();
-
+        ClearCells(dragPreviewCells);
         dragPreviewIsHeal = false;
     }
 
-    public bool IsDragPreviewCell(Vector2Int position)
-    {
-        return dragPreviewCells.Contains(position);
-    }
+    public bool IsDragPreviewCell(Vector2Int position) => dragPreviewCells.Contains(position);
 }

@@ -51,13 +51,14 @@ public class ShotgunBehav : AbilitySO
             return false;
         }
 
-        int baseDamage =
-            GetEffectiveDamage(user);
+        // One crit roll per shot; the falloff is applied after it.
+        int baseDamage = CalculateDamage(
+            user,
+            GetEffectiveDamage(user),
+            out _);
 
         Vector2Int userTile =
-            gridManager.WorldToGridPosition(
-                user.transform.position
-            );
+            GetUserGridPosition(gridManager, user);
 
         int maxRange =
             Mathf.Max(
@@ -86,9 +87,7 @@ public class ShotgunBehav : AbilitySO
             }
 
             Vector2Int enemyTile =
-                gridManager.WorldToGridPosition(
-                    enemy.transform.position
-                );
+                GetUserGridPosition(gridManager, enemy);
 
             // Calculate distance
             //
