@@ -47,6 +47,12 @@ public class SelectionCanvasManager : MonoBehaviour
         ShowInfo(object3, false, true);
     }
 
+    [Header("Co-op")]
+    [Tooltip("The class picker. Clicking a player's hero (player 1's PlayerObject " +
+             "or player 2's copy) makes the class bar and notes edit that player. " +
+             "Empty = found in the scene.")]
+    [SerializeField] private squadsetter picker;
+
     [Header("Selectable Objects")]
     public SelectableObject object1;
     public SelectableObject object2;
@@ -80,10 +86,42 @@ public class SelectionCanvasManager : MonoBehaviour
         ProcessObject(object3);
     }
 
+    // Co-op: the clicked hero's player is the one the class bar edits.
+    private void EditPlayerOf(SelectableObject obj)
+    {
+        if (picker == null)
+        {
+            foreach (squadsetter setter in FindObjectsByType<squadsetter>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (setter.PlayerIndex == 0)
+                    picker = setter;
+            }
+        }
+
+        if (picker == null)
+            return;
+
+        GameObject hero = obj.targetSprite.gameObject;
+
+        if (hero == picker.PlayerWorld)
+            picker.EditPlayer(0);
+        else if (hero == picker.Player2World)
+            picker.EditPlayer(1);
+    }
+
     private void ProcessObject(SelectableObject obj)
     {
         if (obj.targetSprite == null || obj.targetCollider == null)
             return;
+
+        // Player 2's hero is hidden while Co-op is off.
+        if (!obj.targetSprite.gameObject.activeInHierarchy)
+        {
+            if (obj.outline != null)
+                obj.outline.SetActive(false);
+
+            return;
+        }
 
         Vector2 mousePosition = Mouse.current.position.ReadValue();
 
@@ -108,7 +146,10 @@ public class SelectionCanvasManager : MonoBehaviour
 
         // Left click: show information
         if (isHovering && !overUI && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            EditPlayerOf(obj);
             ShowInfo(obj, true);
+        }
 
         // Right click: hide information
         if (isHovering && !overUI && Mouse.current.rightButton.wasPressedThisFrame)

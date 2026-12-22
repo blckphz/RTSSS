@@ -81,12 +81,23 @@ public class RoundManager : MonoBehaviour
 
     private bool roundRunning;
 
+    // Co-op: who has pressed Next Round this round. The round only
+    // starts once every player has pressed it. On one PC one press
+    // readies both players (one shared turn); over a network each PC
+    // readies its own player and the other one's arrives with
+    // SetPlayerReady.
+    private readonly bool[] playerReady = new bool[UpdateManager.MaxPlayers];
+
+    // A player's ready state changed (for a "waiting for player 2" label).
+    public event Action<int, bool> OnPlayerReadyChanged;
+
     // ------------------------------------------------------------
     // Unity
     // ------------------------------------------------------------
 
     private void Awake()
     {
+        current = this;
         FindReferences();
         BuildUnitDelay();
 
@@ -112,6 +123,9 @@ public class RoundManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (current == this)
+            current = null;
+
         SetAllInfoTriggersDisabled(false);
         EnablePlayerTurnInteraction();
     }
@@ -154,7 +168,341 @@ public class RoundManager : MonoBehaviour
     // Round flow
     // ------------------------------------------------------------
 
+    [Header("Co-op")]
+    [Tooltip("Optional. Shows who still has to press Next Round in co-op " +
+             "(e.g. Player 2: press Next Round). Hidden when alone.")]
+    [SerializeField] private TMPro.TMP_Text readyLabel;
+
+    // The Next Round button was pressed on this machine: readies every
+    // player of this machine. True once everyone is ready, so the round
+    // may start (online it waits for the other PC's press).
+    public bool PressNextRound()
+    {
+        if (IsCoopRound)
+            return PressNextRoundCoop();
+
+        // Online: this PC's player's press goes through the host, so both
+        // PCs see the presses in the same order (ReadyFromNetwork).
+        if (CoopNet.Intercepts)
+        {
+            for (int player = 0; player < PlayerCount; player++)
+            {
+                if (LocalPlayers.CanControl(player) && !playerReady[player])
+                    CoopNet.SubmitReady(player);
+            }
+
+            return false;
+        }
+
+        // Played back from the network: the presses were counted already.
+        if (CoopNet.Replaying)
+            return AllPlayersReady();
+
+        for (int player = 0; player < PlayerCount; player++)
+        {
+            if (LocalPlayers.CanControl(player))
+                MarkReady(player, true);
+        }
+
+        return AllPlayersReady();
+    }
+
+    // ------------------------------------------------------------
+    // Co-op: each round is player 1's part (their moves, then their
+    // units play out), then player 2's part, then the environment and the
+    // enemies. Only the player whose part it is can act or press Next Round.
+    // ------------------------------------------------------------
+
+    private int activePlayer;
+    private static RoundManager current;
+
+    // Whose part of the round it is now (0 or 1); the hand shows theirs.
+    public static event Action<int> ActivePlayerChanged;
+
+    public static int ActivePlayer => current != null && IsCoopRound ? current.activePlayer : 0;
+
+    // Alone (or outside a fight) every player may act.
+    public static bool IsPlayersTurn(int player) =>
+        current == null || !IsCoopRound || current.activePlayer == player;
+
+    private static bool IsCoopRound => PlayerCount > 1;
+
+    // Round phase including whose part it is (online: actions wait for it).
+    public int SyncPhase => (int)currentState + 10 * activePlayer;
+
+    private void SetActivePlayer(int player)
+    {
+        if (activePlayer == player)
+            return;
+
+        activePlayer = player;
+        ActivePlayerChanged?.Invoke(player);
+        RefreshReadyLabel();
+        RefreshWaitingPlayerUnits();
+    }
+
+    // Co-op: the units of the player who isn't on turn are see-through.
+    [Header("Co-op")]
+    [Range(0f, 1f)]
+    [SerializeField] private float waitingPlayerUnitAlpha = 0.8f;
+
+    private readonly List<SpriteRenderer> dimmedRenderers = new List<SpriteRenderer>();
+
+    private void RefreshWaitingPlayerUnits()
+    {
+        foreach (SpriteRenderer spriteRenderer in dimmedRenderers)
+        {
+            // Only undo our own change (a bush or flash may own it now).
+            if (spriteRenderer == null || !Mathf.Approximately(spriteRenderer.color.a, waitingPlayerUnitAlpha))
+                continue;
+
+            Color color = spriteRenderer.color;
+            color.a = 1f;
+            spriteRenderer.color = color;
+        }
+
+        dimmedRenderers.Clear();
+
+        if (!IsCoopRound)
+            return;
+
+        foreach (AttackUnit unit in CombatUtility.GetAllAliveUnits())
+        {
+            if (!IsWaitingPlayersUnit(unit) || unit.GetComponent<BeaconBehav>() != null)
+                continue;
+
+            foreach (SpriteRenderer spriteRenderer in unit.GetComponentsInChildren<SpriteRenderer>())
+            {
+                // Hidden parts (flash edges, shadows) stay as they are.
+                if (spriteRenderer.color.a < 0.99f)
+                    continue;
+
+                Color color = spriteRenderer.color;
+                color.a = waitingPlayerUnitAlpha;
+                spriteRenderer.color = color;
+                dimmedRenderers.Add(spriteRenderer);
+            }
+        }
+    }
+
+    // Co-op: a unit of the player who is waiting for their part of the round.
+    public static bool IsWaitingPlayersUnit(AttackUnit unit)
+    {
+        if (unit == null || current == null || !IsCoopRound)
+            return false;
+
+        Team team = unit.GetTeam();
+
+        return (team == Team.Player || team == Team.Ally) &&
+               unit.GetOwnerPlayer() != current.activePlayer;
+    }
+
+    private bool PressNextRoundCoop()
+    {
+        int player = activePlayer;
+
+        // From the network: player 1's press starts the round.
+        if (CoopNet.Replaying)
+            return player == 0;
+
+        if (!LocalPlayers.CanControl(player))
+            return false;
+
+        // Online: the press goes through the host (ReadyFromNetwork).
+        if (CoopNet.Intercepts)
+        {
+            CoopNet.SubmitReady(player);
+            return false;
+        }
+
+        if (player == 0)
+            return true;
+
+        StartSecondPart();
+        return false;
+    }
+
+    // A player's Next Round press, in the host's order (both PCs). True
+    // when it went through.
+    public bool ReadyFromNetwork(int player)
+    {
+        if (!IsCoopRound)
+        {
+            SetPlayerReady(player, true);
+            return true;
+        }
+
+        if (player != activePlayer || roundRunning || currentState != RoundState.Setup)
+            return false;
+
+        if (player == 1)
+        {
+            StartSecondPart();
+            return roundRunning;
+        }
+
+        EncounterManager encounter = encounterManager != null
+            ? encounterManager
+            : FindAnyObjectByType<EncounterManager>();
+
+        if (encounter == null)
+        {
+            TryStartRound();
+            return roundRunning;
+        }
+
+        if (!encounter.CanPressNextRound())
+            return false;
+
+        encounter.NextRound();
+        return true;
+    }
+
+    // Player 1's units have played out: player 2's part begins.
+    private void EndFirstPart()
+    {
+        roundRunning = false;
+
+        SetRoundState(RoundState.Setup);
+        SetAllInfoTriggersDisabled(false);
+        EnablePlayerTurnInteraction();
+
+        if (canvasJuiceManager != null)
+            canvasJuiceManager.MoveCameraToNormalPosition();
+
+        SetActivePlayer(1);
+
+        if (encounterManager != null)
+            encounterManager.BetweenPlayerParts();
+
+        if (nextRoundTextManager != null && !IsEncounterFinished())
+            nextRoundTextManager.ShowPlayerTurn();
+    }
+
+    // Player 2 pressed Next Round: their units play out, then the
+    // environment and the enemies, and the round ends.
+    private void StartSecondPart()
+    {
+        if (roundRunning ||
+            activePlayer != 1 ||
+            currentState != RoundState.Setup ||
+            IsEncounterFinished())
+        {
+            return;
+        }
+
+        if (gridHighlightManager != null)
+            gridHighlightManager.DisableMovementRangeImmediately("Next Round button pressed");
+
+        roundRunning = true;
+
+        if (encounterManager != null)
+            encounterManager.ResumeCombatForPart();
+
+        CombatUtility.SetPlayerInputLocked(false);
+
+        if (lineWalkPreview != null)
+            lineWalkPreview.SetPlayerWalkPreviewDisabled(false);
+
+        StartCoroutine(RunRoundPipeline());
+    }
+
+    public bool AllPlayersReady()
+    {
+        for (int player = 0; player < PlayerCount; player++)
+        {
+            if (!playerReady[player])
+                return false;
+        }
+
+        return true;
+    }
+
+    // Another machine's player pressed Next Round (or took it back).
+    public void SetPlayerReady(int player, bool ready)
+    {
+        MarkReady(player, ready);
+
+        if (ready && AllPlayersReady())
+        {
+            EncounterManager encounter = encounterManager != null
+                ? encounterManager
+                : FindAnyObjectByType<EncounterManager>();
+
+            if (encounter != null)
+                encounter.NextRound();
+            else
+                TryStartRound();
+        }
+    }
+
+    private void RefreshReadyLabel()
+    {
+        if (readyLabel == null)
+            return;
+
+        // Co-op: whose part of the round it is.
+        if (IsCoopRound)
+        {
+            bool showTurn = currentState == RoundState.Setup;
+            readyLabel.gameObject.SetActive(showTurn);
+
+            if (showTurn)
+                readyLabel.text = $"Player {activePlayer + 1}'s turn";
+
+            return;
+        }
+
+        int waiting = -1;
+
+        for (int player = 0; player < PlayerCount && waiting < 0; player++)
+        {
+            if (!playerReady[player])
+                waiting = player;
+        }
+
+        // Only once someone has pressed: who is still to press.
+        bool anyReady = false;
+
+        for (int player = 0; player < PlayerCount; player++)
+            anyReady |= playerReady[player];
+
+        bool show = PlayerCount > 1 && currentState == RoundState.Setup && waiting >= 0 && anyReady;
+
+        readyLabel.gameObject.SetActive(show);
+
+        if (show)
+            readyLabel.text = $"Player {waiting + 1}: press Next Round";
+    }
+
     public void StartRound()
+    {
+        TryStartRound();
+    }
+
+    public bool IsPlayerReady(int player) =>
+        player >= 0 && player < playerReady.Length && playerReady[player];
+
+    private static int PlayerCount =>
+        GameSession.Instance != null && GameSession.Instance.IsCoop ? 2 : 1;
+
+    private void MarkReady(int player, bool ready)
+    {
+        if (player < 0 || player >= playerReady.Length || playerReady[player] == ready)
+            return;
+
+        playerReady[player] = ready;
+        OnPlayerReadyChanged?.Invoke(player, ready);
+        RefreshReadyLabel();
+    }
+
+    private void ClearReady()
+    {
+        for (int player = 0; player < playerReady.Length; player++)
+            MarkReady(player, false);
+    }
+
+    private void TryStartRound()
     {
         if (roundRunning ||
             currentState != RoundState.Setup ||
@@ -172,6 +520,7 @@ public class RoundManager : MonoBehaviour
         }
 
         roundRunning = true;
+        ClearReady();
 
         CombatUtility.SetPlayerInputLocked(false);
 
@@ -214,6 +563,13 @@ public class RoundManager : MonoBehaviour
             yield break;
         }
 
+        // Co-op: after player 1's part comes player 2's.
+        if (IsCoopRound && activePlayer == 0)
+        {
+            EndFirstPart();
+            yield break;
+        }
+
         SetAllInfoTriggersDisabled(true);
         DisablePlayerTurnInteraction();
 
@@ -245,6 +601,7 @@ public class RoundManager : MonoBehaviour
 
     private IEnumerator ExecutePlayerAndAllyTurn()
     {
+        // Co-op: only the units of the player whose part it is.
         List<AttackUnit> units = CombatUtility.GetAllAliveUnits();
 
         for (int i = 0; i < units.Count; i++)
@@ -257,6 +614,9 @@ public class RoundManager : MonoBehaviour
             Team team = unit.GetTeam();
 
             if (team != Team.Player && team != Team.Ally)
+                continue;
+
+            if (IsCoopRound && unit.GetOwnerPlayer() != activePlayer)
                 continue;
 
             if (!HasAnyAbility(unit))
@@ -442,6 +802,7 @@ public class RoundManager : MonoBehaviour
 
         roundRunning = false;
 
+        SetActivePlayer(0);
         SetRoundState(RoundState.Setup);
         SetAllInfoTriggersDisabled(false);
 
@@ -456,6 +817,9 @@ public class RoundManager : MonoBehaviour
         currentRound = 1;
         currentState = RoundState.Setup;
         roundRunning = false;
+        SetActivePlayer(0);
+        ClearReady();
+        AttackWindow.Clear();
 
         roundAbilityLogs.Clear();
 
@@ -627,6 +991,7 @@ public class RoundManager : MonoBehaviour
 
         currentState = newState;
         OnRoundStateChanged?.Invoke(currentState);
+        RefreshReadyLabel();
     }
 
     // ------------------------------------------------------------

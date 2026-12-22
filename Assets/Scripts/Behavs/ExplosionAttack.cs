@@ -314,7 +314,40 @@ public class ExplosionAttack : MonoBehaviour
             highlightManager = FindFirstObjectByType<GridHighlightManager>();
     }
 
+    // Co-op: the dice for this explosion's crits and stuns, drawn when it
+    // was thrown, so attacks rolling in between can't change them.
+    private bool hasOwnDice;
+    private uint diceState;
+
+    public void SetDiceState(uint state)
+    {
+        diceState = state;
+        hasOwnDice = true;
+    }
+
     public void Explode()
+    {
+        if (!hasOwnDice)
+        {
+            ExplodeNow();
+            return;
+        }
+
+        uint shared = GameRandom.State;
+        GameRandom.State = diceState;
+
+        try
+        {
+            ExplodeNow();
+        }
+        finally
+        {
+            diceState = GameRandom.State;
+            GameRandom.State = shared;
+        }
+    }
+
+    private void ExplodeNow()
     {
         if (exploded)
             return;
@@ -670,7 +703,7 @@ public class ExplosionAttack : MonoBehaviour
                 int stunDuration =
                     ownerData.GetBombStunDuration();
 
-                if (Random.value < stunChance)
+                if (GameRandom.Value < stunChance)
                 {
                     StatusEffectManager.ApplyStun(
                         target,

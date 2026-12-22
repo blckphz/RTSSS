@@ -9,6 +9,76 @@ public class GameSession : MonoBehaviour
     public string PetName { get; private set; }
     public bool AlternateLoadout { get; private set; }
 
+    // Local co-op: player 2's class and pet name (normal loadout).
+    // Null when playing alone.
+    public SquadSO CoopSquad { get; private set; }
+    public string CoopPetName { get; private set; }
+    public bool CoopAlternateLoadout { get; private set; }
+    public bool IsCoop => CoopSquad != null;
+
+    // The class asset player 2 picked (CoopSquad may be a run copy with
+    // the other loadout): for saving and unlocks.
+    public SquadSO CoopSquadAsset { get; private set; }
+
+    private SquadSO coopRuntimeSquad;
+    private CharacterSO coopRuntimeCompanion;
+
+    public void SetCoopSquad(SquadSO squad, string petName = null, bool alternate = false)
+    {
+        ClearCoop();
+
+        if (squad == null)
+            return;
+
+        CoopSquadAsset = squad;
+        CoopSquad = MakeLoadout(squad, alternate, out coopRuntimeSquad, out coopRuntimeCompanion);
+        CoopAlternateLoadout = coopRuntimeSquad != null;
+        CoopPetName = Clean(petName);
+    }
+
+    public void ClearCoop()
+    {
+        if (coopRuntimeCompanion != null)
+            Destroy(coopRuntimeCompanion);
+        if (coopRuntimeSquad != null)
+            Destroy(coopRuntimeSquad);
+
+        coopRuntimeSquad = null;
+        coopRuntimeCompanion = null;
+        CoopSquad = null;
+        CoopSquadAsset = null;
+        CoopPetName = null;
+        CoopAlternateLoadout = false;
+    }
+
+    // The squad with its normal or (unlocked) alternate loadout. The
+    // alternate is a run copy, so the shared assets never change.
+    private static SquadSO MakeLoadout(SquadSO squad, bool alternate, out SquadSO copy, out CharacterSO companionCopy)
+    {
+        copy = null;
+        companionCopy = null;
+
+        if (!(alternate && squad.HasAlternative && squad.IsUnlocked))
+            return squad;
+
+        copy = Instantiate(squad);
+        copy.name = squad.name;
+
+        if (squad.alternateCompanion != null)
+        {
+            copy.squadMembers[1] = squad.alternateCompanion;
+        }
+        else
+        {
+            companionCopy = Instantiate(squad.squadMembers[1]);
+            companionCopy.name = squad.squadMembers[1].name;
+            companionCopy.ReplaceAbility(0, squad.alternateFirstAbility);
+            copy.squadMembers[1] = companionCopy;
+        }
+
+        return copy;
+    }
+
     private SquadSO runtimeSquad;
     private CharacterSO runtimeCompanion;
 
@@ -50,6 +120,11 @@ public class GameSession : MonoBehaviour
 
     private void SetPetName(string name)
     {
+        PetName = Clean(name);
+    }
+
+    private static string Clean(string name)
+    {
         // Plain text inside rich-text tooltips.
         string value = (name ?? "").Replace("<", "").Replace(">", "")
             .Replace("\r", "").Replace("\n", "").Trim();
@@ -58,20 +133,41 @@ public class GameSession : MonoBehaviour
             value = value.Substring(0, char.IsHighSurrogate(value[PetNameLimit - 1])
                 ? PetNameLimit - 1 : PetNameLimit);
 
-        PetName = value;
+        return value;
     }
 
     // The companion shows the name the player gave it.
     public string DisplayName(CharacterSO character)
     {
+        return DisplayName(character, -1);
+    }
+
+    // owner: the player the unit belongs to (co-op, both may play the
+    // same class: each companion shows its own player's name). -1 = any.
+    public string DisplayName(CharacterSO character, int owner)
+    {
         if (character == null)
             return string.Empty;
 
-        if (!string.IsNullOrEmpty(PetName) && SelectedSquad != null &&
+        if (owner == 1 && !string.IsNullOrEmpty(CoopPetName) && CoopSquad != null &&
+            CoopSquad.squadMembers != null && CoopSquad.squadMembers.Length > 1 &&
+            CoopSquad.squadMembers[1] == character)
+        {
+            return CoopPetName;
+        }
+
+        if (owner != 1 && !string.IsNullOrEmpty(PetName) && SelectedSquad != null &&
             SelectedSquad.squadMembers != null && SelectedSquad.squadMembers.Length > 1 &&
             SelectedSquad.squadMembers[1] == character)
         {
             return PetName;
+        }
+
+        if (!string.IsNullOrEmpty(CoopPetName) && CoopSquad != null &&
+            CoopSquad.squadMembers != null && CoopSquad.squadMembers.Length > 1 &&
+            CoopSquad.squadMembers[1] == character)
+        {
+            return CoopPetName;
         }
 
         return character.characterName;
@@ -231,6 +327,7 @@ public class GameSession : MonoBehaviour
         ClearRuntimeCopies();
         SelectedSquad = null;
         PetName = null;
+        ClearCoop();
         NewRunPending = false;
         IsLoadingSavedRun = false;
         StartingUpgradePending = false;

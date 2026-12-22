@@ -12,6 +12,32 @@ public class squadsetter : MonoBehaviour
     [Header("References")]
     public MainMenuClassSelector mmcs;
 
+    [Tooltip("Leave at 0. (1 was for a separate player 2 picker; co-op now uses " +
+             "this one picker with player slots, see Co-op below.)")]
+    [SerializeField, Range(0, 1)] private int playerIndex = 0;
+
+    public int PlayerIndex => playerIndex;
+
+    [Header("Co-op (player slots)")]
+    [Tooltip("Player 2's hero and pet in the world: show player 2's pick.")]
+    [SerializeField] private GameObject player2World;
+    [SerializeField] private GameObject player2PetWorld;
+
+    [Tooltip("Optional. The two slot buttons' labels (player 1, player 2): " +
+             "show each player's class, the one being edited is marked.")]
+    [SerializeField] private TMP_Text[] playerSlotLabels;
+
+    // Local co-op: which player the class bar and pet name box edit.
+    // Each player keeps their own class, pet names and loadout.
+    private int editingPlayer;
+    private bool coop;
+    private readonly int[] playerSquadIndex = new int[2];
+    private readonly string[][,] petNamesByPlayer = new string[2][,];
+    private readonly bool[][] alternativeByPlayer = new bool[2][];
+
+    public int EditingPlayer => editingPlayer;
+    public GameObject Player2World => player2World;
+
     [Header("Squads")]
     public SquadSO selectedSquad;
     public SquadSO[] availablesquads;
@@ -33,13 +59,18 @@ public class squadsetter : MonoBehaviour
     [Tooltip("Shakes a little when the class or loadout changes. Empty = found in the scene.")]
     [SerializeField] private FieldNotesPanel fieldNotesPanel;
 
-    private int currentSquadIndex = 0;
+    private int currentSquadIndex
+    {
+        get => playerSquadIndex[editingPlayer];
+        set => playerSquadIndex[editingPlayer] = value;
+    }
 
     // Per squad: the names typed for its companion (normal, alternate)
     // and whether the alternate loadout is picked. Kept in this menu
-    // only: the CharacterSO assets are shared by every run.
-    private string[,] petNames;
-    private bool[] alternative;
+    // only: the CharacterSO assets are shared by every run. One set per
+    // player (co-op).
+    private string[,] petNames => petNamesByPlayer[editingPlayer];
+    private bool[] alternative => alternativeByPlayer[editingPlayer];
 
     public bool AlternateLoadout => alternative != null && alternative[currentSquadIndex];
     private int PetSlot => AlternateLoadout && selectedSquad != null && selectedSquad.alternateCompanion != null ? 1 : 0;
@@ -68,6 +99,135 @@ public class squadsetter : MonoBehaviour
 
     private SpriteRenderer playerSpriteRenderer;
     private SpriteRenderer petspriterenderer;
+    private SpriteRenderer player2SpriteRenderer;
+    private SpriteRenderer player2PetRenderer;
+
+    // ---------------------------------------------------------------
+    // Local co-op: player slots
+
+    // The slot buttons call these (or EditPlayer with 0 / 1).
+    public void EditPlayerOne() => EditPlayer(0);
+    public void EditPlayerTwo() => EditPlayer(1);
+
+    // The class bar and pet name box now edit this player's pick.
+    public void EditPlayer(int player)
+    {
+        player = coop ? Mathf.Clamp(player, 0, 1) : 0;
+
+        // Online: only this PC's own player.
+        if (!LocalPlayers.CanControl(player))
+            return;
+
+        if (player == editingPlayer || petNamesByPlayer[0] == null)
+        {
+            RefreshSlotLabels();
+            return;
+        }
+
+        RememberPetName();
+        editingPlayer = player;
+
+        RefreshGrid();
+        RefreshSlotLabels();
+        PlaySwitchJuice(player == 0 ? -1 : 1);
+        TriggerPopEffect();
+
+        if (AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCharacterNext();
+    }
+
+    // Co-op toggle: off goes back to editing player 1.
+    public void SetCoop(bool on)
+    {
+        coop = on;
+
+        if (!on && editingPlayer != 0 && petNamesByPlayer[0] != null)
+        {
+            RememberPetName();
+            editingPlayer = 0;
+            RefreshGrid();
+        }
+
+        RefreshPlayerTwoWorld();
+        RefreshSlotLabels();
+    }
+
+    public SquadSO GetSquad(int player)
+    {
+        if (availablesquads == null || availablesquads.Length == 0)
+            return selectedSquad;
+
+        return availablesquads[Mathf.Clamp(playerSquadIndex[Mathf.Clamp(player, 0, 1)], 0, availablesquads.Length - 1)];
+    }
+
+    public string GetPetName(int player)
+    {
+        player = Mathf.Clamp(player, 0, 1);
+
+        if (player == editingPlayer)
+            return PetName;
+
+        string[,] names = petNamesByPlayer[player];
+        SquadSO squad = GetSquad(player);
+
+        if (names == null || squad == null)
+            return null;
+
+        int slot = GetAlternate(player) && squad.alternateCompanion != null ? 1 : 0;
+        string typed = names[playerSquadIndex[player], slot];
+        CharacterSO pet = squad.Companion(GetAlternate(player));
+
+        return typed ?? (pet != null ? pet.characterName : null);
+    }
+
+    public bool GetAlternate(int player)
+    {
+        bool[] alt = alternativeByPlayer[Mathf.Clamp(player, 0, 1)];
+        return alt != null && alt[playerSquadIndex[Mathf.Clamp(player, 0, 1)]];
+    }
+
+    // Player 2's hero and pet in the world show player 2's pick.
+    private void RefreshPlayerTwoWorld()
+    {
+        if (player2World != null && player2SpriteRenderer == null)
+            player2SpriteRenderer = player2World.GetComponent<SpriteRenderer>();
+
+        if (player2PetWorld != null && player2PetRenderer == null)
+            player2PetRenderer = player2PetWorld.GetComponent<SpriteRenderer>();
+
+        SquadSO squad = GetSquad(1);
+
+        if (squad == null || squad.squadMembers == null || squad.squadMembers.Length < 2)
+            return;
+
+        if (player2SpriteRenderer != null && squad.squadMembers[0] != null)
+            player2SpriteRenderer.sprite = squad.squadMembers[0].icon;
+
+        CharacterSO pet = squad.Companion(GetAlternate(1));
+
+        if (player2PetRenderer != null && pet != null)
+            player2PetRenderer.sprite = pet.icon;
+    }
+
+    private void RefreshSlotLabels()
+    {
+        if (playerSlotLabels == null)
+            return;
+
+        for (int i = 0; i < playerSlotLabels.Length && i < 2; i++)
+        {
+            if (playerSlotLabels[i] == null)
+                continue;
+
+            SquadSO squad = GetSquad(i);
+            string className = squad != null && squad.squadMembers != null && squad.squadMembers.Length > 0 && squad.squadMembers[0] != null
+                ? squad.squadMembers[0].characterName
+                : "?";
+
+            string text = $"P{i + 1}: {className}";
+            playerSlotLabels[i].text = i == editingPlayer ? $"> {text} <" : text;
+        }
+    }
 
     private Vector3 originalContainerScale = Vector3.one;
 
@@ -97,12 +257,15 @@ public class squadsetter : MonoBehaviour
         {
             petNameInputField.characterLimit = GameSession.PetNameLimit;
             petNameInputField.richText = false;
+            petNameInputField.onEndEdit.AddListener(_ => OnPickChanged?.Invoke(editingPlayer));
         }
 
-        if (equipment == null)
+        // Player 2's picker only uses field notes it is given: the scene's
+        // one belongs to player 1.
+        if (equipment == null && playerIndex == 0)
             equipment = FindFirstObjectByType<CharEquipmentManager>();
 
-        if (fieldNotesPanel == null)
+        if (fieldNotesPanel == null && playerIndex == 0)
             fieldNotesPanel = FindFirstObjectByType<FieldNotesPanel>(FindObjectsInactive.Include);
 
         GameSession.RegisterSquads(availablesquads);
@@ -114,10 +277,17 @@ public class squadsetter : MonoBehaviour
         if (availablesquads != null &&
             availablesquads.Length > 0)
         {
-            petNames = new string[availablesquads.Length, 2];
-            alternative = new bool[availablesquads.Length];
-            currentSquadIndex = 0;
+            for (int p = 0; p < 2; p++)
+            {
+                petNamesByPlayer[p] = new string[availablesquads.Length, 2];
+                alternativeByPlayer[p] = new bool[availablesquads.Length];
+                playerSquadIndex[p] = 0;
+            }
+
+            editingPlayer = 0;
             RefreshGrid();
+            RefreshPlayerTwoWorld();
+            RefreshSlotLabels();
         }
     }
 
@@ -134,8 +304,14 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
+        // Player 1's pick, whichever player the bar is editing now.
+        SquadSO playerOneSquad = GetSquad(0);
+
+        if (playerOneSquad == null || playerOneSquad.squadMembers == null || playerOneSquad.squadMembers.Length < 2)
+            return;
+
         CharacterSO selectedCharacter =
-            selectedSquad.squadMembers[0];
+            playerOneSquad.squadMembers[0];
 
         if (selectedCharacter == null)
         {
@@ -152,10 +328,14 @@ public class squadsetter : MonoBehaviour
             }
         }
 
+        // Player 2's pick is read by the New Game button instead.
+        if (playerIndex != 0)
+            return;
+
         // Update main menu selector.
         if (mmcs != null)
         {
-            mmcs.selectedSquad = selectedSquad;
+            mmcs.selectedSquad = playerOneSquad;
         }
 
         // Save selected squad into persistent GameSession.
@@ -164,7 +344,7 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
-        GameSession.Instance.SetSelectedSquad(selectedSquad);
+        GameSession.Instance.SetSelectedSquad(playerOneSquad);
     }
 
 
@@ -236,7 +416,39 @@ public class squadsetter : MonoBehaviour
         return true;
     }
 
+    // A player's class, pet name or loadout changed (online: sent to the
+    // other PC).
+    public event System.Action<int> OnPickChanged;
+
+    // Online: the other PC's player picked this.
+    public void SetPick(int player, SquadSO squad, string petName, bool alternate)
+    {
+        player = Mathf.Clamp(player, 0, 1);
+        int index = availablesquads != null ? System.Array.IndexOf(availablesquads, squad) : -1;
+
+        if (index < 0 || petNamesByPlayer[player] == null)
+            return;
+
+        playerSquadIndex[player] = index;
+        alternativeByPlayer[player][index] = alternate && squad.HasAlternative && squad.IsUnlocked;
+        int slot = alternativeByPlayer[player][index] && squad.alternateCompanion != null ? 1 : 0;
+        petNamesByPlayer[player][index, slot] = petName;
+
+        if (player == editingPlayer)
+            RefreshGridView();
+        else if (player == 1)
+            RefreshPlayerTwoWorld();
+
+        RefreshSlotLabels();
+    }
+
     private void RefreshGrid()
+    {
+        RefreshGridView();
+        OnPickChanged?.Invoke(editingPlayer);
+    }
+
+    private void RefreshGridView()
     {
         if (availablesquads == null ||
             availablesquads.Length == 0)
@@ -274,19 +486,29 @@ public class squadsetter : MonoBehaviour
             return;
         }
 
-        // Player preview sprite.
-        if (playerSpriteRenderer != null)
+        // The edited player's hero and pet in the world.
+        if (editingPlayer == 1)
         {
-            playerSpriteRenderer.sprite =
-                firstCharacter.icon;
+            RefreshPlayerTwoWorld();
+        }
+        else
+        {
+            // Player preview sprite.
+            if (playerSpriteRenderer != null)
+            {
+                playerSpriteRenderer.sprite =
+                    firstCharacter.icon;
+            }
+
+            // Pet sprite.
+            if (petspriterenderer != null)
+            {
+                petspriterenderer.sprite =
+                    firstCharacterPet.icon;
+            }
         }
 
-        // Pet sprite.
-        if (petspriterenderer != null)
-        {
-            petspriterenderer.sprite =
-                firstCharacterPet.icon;
-        }
+        RefreshSlotLabels();
 
         // Player name.
         if (characterNameText != null)
@@ -313,7 +535,7 @@ public class squadsetter : MonoBehaviour
 
     private void PlaySwitchJuice(int direction)
     {
-        ClassSwitchJuice.PlayAll(direction);
+        ClassSwitchJuice.PlayFor(this, direction);
 
         if (characterNameText != null &&
             characterNameText.TryGetComponent(out ClassSwitchLetters letters))

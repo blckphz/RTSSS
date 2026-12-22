@@ -15,6 +15,9 @@ public class CardManager : MonoBehaviour
     [SerializeField] private Transform handArea;
     [SerializeField] private float cardSpacing = 120f;
 
+    [Tooltip("Local co-op: extra space between player 1's cards and player 2's cards below them.")]
+    [SerializeField] private float playerGap = 60f;
+
     [Header("Hand Limit")]
     [Min(0)]
     [SerializeField] private int maxHandSize = 3;
@@ -46,8 +49,18 @@ public class CardManager : MonoBehaviour
     private readonly List<Coroutine> cardRipples = new List<Coroutine>();
     private bool cardBeingDragged;
 
+    private void OnDestroy()
+    {
+        RoundManager.ActivePlayerChanged -= OnActivePlayerChanged;
+    }
+
+    // Co-op: the other player's part began; show their hand.
+    private void OnActivePlayerChanged(int player) => ArrangeHand();
+
     private void Awake()
     {
+        RoundManager.ActivePlayerChanged -= OnActivePlayerChanged;
+        RoundManager.ActivePlayerChanged += OnActivePlayerChanged;
         InitializeReferences();
     }
 
@@ -121,6 +134,14 @@ public class CardManager : MonoBehaviour
         }
 
         hand.Clear();
+
+        foreach (CardUI card in remoteCards)
+        {
+            if (card != null)
+                Destroy(card.gameObject);
+        }
+
+        remoteCards.Clear();
     }
 
     private void CreateSquadHand()
@@ -151,9 +172,27 @@ public class CardManager : MonoBehaviour
 
             CreateCard(character);
         }
+
+        // Local co-op: player 2's squad joins the same hand.
+        SquadSO coopSquad = GameSession.Instance.CoopSquad;
+
+        if (GameSession.Instance.IsCoop && coopSquad != null && coopSquad.squadMembers != null)
+        {
+            foreach (CharacterSO character in coopSquad.squadMembers)
+            {
+                if (character != null)
+                    CreateCard(character, 1);
+            }
+        }
     }
 
     public void CreateCard(CharacterSO character)
+    {
+        CreateCard(character, 0);
+    }
+
+    // ownerPlayer: who the unit belongs to in local co-op (0 = player 1).
+    public void CreateCard(CharacterSO character, int ownerPlayer)
     {
         if (character == null)
         {
@@ -163,8 +202,22 @@ public class CardManager : MonoBehaviour
         // Remove destroyed cards before checking the hand limit.
         hand.RemoveAll(card => card == null);
 
-        // Hand limit check
-        if (hand.Count >= Mathf.Max(0, maxHandSize))
+        // Each player has their own hand. Online, the other player's
+        // cards are kept here too but hidden (remoteCards), so their
+        // placements can be played back on this PC.
+        bool remote = !LocalPlayers.CanControl(ownerPlayer);
+        remoteCards.RemoveAll(card => card == null);
+
+        // Hand limit check, per player.
+        int owned = 0;
+
+        foreach (CardUI held in remote ? remoteCards : hand)
+        {
+            if (held.GetOwnerPlayer() == ownerPlayer)
+                owned++;
+        }
+
+        if (owned >= Mathf.Max(0, maxHandSize))
         {
             return;
         }
@@ -199,10 +252,56 @@ public class CardManager : MonoBehaviour
         }
 
         card.Setup(this, character);
+        card.SetOwnerPlayer(ownerPlayer);
+
+        if (remote)
+        {
+            remoteCards.Add(card);
+            cardObject.SetActive(false);
+            return;
+        }
 
         hand.Add(card);
 
         ArrangeHand();
+    }
+
+    // Online: the other player's (hidden) cards.
+    private readonly List<CardUI> remoteCards = new List<CardUI>();
+
+    // The other player left: their cards join this PC's hand.
+    public void AdoptRemoteCards()
+    {
+        remoteCards.RemoveAll(card => card == null);
+
+        foreach (CardUI card in remoteCards)
+        {
+            card.gameObject.SetActive(true);
+
+            if (!hand.Contains(card))
+                hand.Add(card);
+        }
+
+        remoteCards.Clear();
+        ArrangeHand();
+    }
+
+    // The card of this player and character, in the hand or hidden.
+    public CardUI FindCard(int ownerPlayer, CharacterSO character)
+    {
+        foreach (CardUI card in hand)
+        {
+            if (card != null && card.GetOwnerPlayer() == ownerPlayer && card.Character == character)
+                return card;
+        }
+
+        foreach (CardUI card in remoteCards)
+        {
+            if (card != null && card.GetOwnerPlayer() == ownerPlayer && card.Character == character)
+                return card;
+        }
+
+        return null;
     }
 
     public void RemoveCard(CardUI card)
@@ -212,6 +311,7 @@ public class CardManager : MonoBehaviour
 
         StopHandRipple();
 
+        remoteCards.Remove(card);
         hand.Remove(card);
 
         ArrangeHand();
@@ -229,9 +329,14 @@ public class CardManager : MonoBehaviour
 
         hand.RemoveAll(existingCard => existingCard == null);
 
-        // Already tracked cards do not consume another slot.
+        // Online: the other player's card stays hidden.
+        if (remoteCards.Contains(card))
+            return;
+
+        // Already tracked cards do not consume another slot. Co-op: the
+        // limit is per player (both hands share this row).
         if (!hand.Contains(card) &&
-            hand.Count >= Mathf.Max(0, maxHandSize))
+            hand.FindAll(held => held.GetOwnerPlayer() == card.GetOwnerPlayer()).Count >= Mathf.Max(0, maxHandSize))
         {
             return;
         }
@@ -259,9 +364,52 @@ public class CardManager : MonoBehaviour
         if (count == 0)
             return;
 
+        // Local co-op: player 1's cards on top, player 2's below them,
+        // each in their own order.
+        if (GameSession.Instance != null && GameSession.Instance.IsCoop)
+        {
+            List<CardUI> sorted = new List<CardUI>(hand);
+            hand.Clear();
+
+            for (int player = 0; player < UpdateManager.MaxPlayers; player++)
+            {
+                foreach (CardUI held in sorted)
+                {
+                    if (held.GetOwnerPlayer() == player)
+                        hand.Add(held);
+                }
+            }
+
+            foreach (CardUI held in sorted)
+            {
+                if (!hand.Contains(held))
+                    hand.Add(held);
+            }
+        }
+
+        // Local co-op: only the hand of the player whose part of the round
+        // it is. (Online each PC only holds its own hand anyway.)
+        bool splitHands = GameSession.Instance != null && GameSession.Instance.IsCoop && !CoopSession.IsOnline;
+        List<CardUI> shown = new List<CardUI>(hand.Count);
+
+        foreach (CardUI held in hand)
+        {
+            bool visible = !splitHands || held.GetOwnerPlayer() == RoundManager.ActivePlayer;
+
+            if (held.gameObject.activeSelf != visible)
+                held.gameObject.SetActive(visible);
+
+            if (visible)
+                shown.Add(held);
+        }
+
+        count = shown.Count;
+
+        float gap = 0f;
+
         for (int i = 0; i < count; i++)
         {
-            CardUI card = hand[i];
+            CardUI card = shown[i];
 
             if (card == null)
                 continue;
@@ -271,7 +419,11 @@ public class CardManager : MonoBehaviour
             if (rect == null)
                 continue;
 
-            float yPosition = -(i * cardSpacing);
+            // The gap starts at the first card of the next player.
+            if (i > 0 && card.GetOwnerPlayer() != shown[i - 1].GetOwnerPlayer())
+                gap += playerGap;
+
+            float yPosition = -(i * cardSpacing) - gap;
 
             rect.anchoredPosition = new Vector2(0f, yPosition);
 

@@ -44,6 +44,9 @@ public class ClassSwitchJuice : MonoBehaviour
 
     private bool platesFound;
 
+    // The class picker these arrows belong to (co-op has one per player).
+    private squadsetter owner;
+
     // Springs for the plate.
     private float slide, slideVelocity;
     private float squash, squashVelocity;
@@ -86,6 +89,8 @@ public class ClassSwitchJuice : MonoBehaviour
             if (!parent.TryGetComponent(out ClassSwitchJuice juice))
                 juice = parent.gameObject.AddComponent<ClassSwitchJuice>();
 
+            juice.owner = setter;
+
             juice.AddArrow(button, direction);
         }
     }
@@ -101,6 +106,21 @@ public class ClassSwitchJuice : MonoBehaviour
             if (all[i] == null)
                 all.RemoveAt(i);
             else if (all[i].isActiveAndEnabled)
+                all[i].Play(direction, used);
+        }
+    }
+
+    // Only the switchers of one picker play (co-op: the other player's
+    // bar stays still).
+    public static void PlayFor(squadsetter setter, int direction)
+    {
+        GameObject used = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            if (all[i] == null)
+                all.RemoveAt(i);
+            else if (all[i].isActiveAndEnabled && (all[i].owner == null || all[i].owner == setter))
                 all[i].Play(direction, used);
         }
     }

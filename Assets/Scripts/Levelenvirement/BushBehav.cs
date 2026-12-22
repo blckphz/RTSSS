@@ -27,7 +27,26 @@ public class BushBehav : MonoBehaviour
     private bool wasHidden = false;
 
     // How many completed rounds this bush has provided stealth.
-    private int hiddenTurns = 0;
+    // Per player (co-op): each player has their own stealth rounds in
+    // this bush, so one player using it up doesn't spend the other's.
+    private readonly int[] hiddenTurns = new int[UpdateManager.MaxPlayers];
+
+    private int HiddenTurnsOf(AttackUnit unit) =>
+        hiddenTurns[Mathf.Clamp(unit != null ? unit.GetOwnerPlayer() : 0, 0, hiddenTurns.Length - 1)];
+
+    // Looks used up once every player in the run has used it up.
+    private bool IsExhaustedForEveryone()
+    {
+        int players = GameSession.Instance != null && GameSession.Instance.IsCoop ? 2 : 1;
+
+        for (int i = 0; i < players && i < hiddenTurns.Length; i++)
+        {
+            if (hiddenTurns[i] < maxHiddenTurns)
+                return false;
+        }
+
+        return true;
+    }
 
     // Prevents this bush from being processed twice
     // during the same round.
@@ -68,27 +87,29 @@ public class BushBehav : MonoBehaviour
         activeBushes =
             new System.Collections.Generic.List<BushBehav>();
 
-    private static AttackUnit cachedHero;
+    // The heroes: units whose character is marked as the player
+    // character (two in local co-op). Searched again at most once per
+    // frame while one is missing.
+    private static readonly System.Collections.Generic.List<AttackUnit> heroes =
+        new System.Collections.Generic.List<AttackUnit>();
     private static int lastHeroSearchFrame = -1;
+    private const int HeroSearchInterval = 10;
 
-    // The hero: the unit whose character is marked as the player
-    // character. Found once and remembered; searched again at most
-    // once per frame while there is none.
-    private static AttackUnit GetHero()
+    private static System.Collections.Generic.List<AttackUnit> GetHeroes()
     {
-        if (cachedHero != null &&
-            cachedHero.isActiveAndEnabled &&
-            !cachedHero.IsDead())
-        {
-            return cachedHero;
-        }
+        heroes.RemoveAll(hero => hero == null || !hero.isActiveAndEnabled || hero.IsDead());
 
-        cachedHero = null;
+        // Searched again every few frames whatever the list holds, so a
+        // hero placed later (player 2's, a second hero) is always picked
+        // up, co-op flag or not.
+        if (heroes.Count > 0 && Time.frameCount - lastHeroSearchFrame < HeroSearchInterval)
+            return heroes;
 
         if (lastHeroSearchFrame == Time.frameCount)
-            return null;
+            return heroes;
 
         lastHeroSearchFrame = Time.frameCount;
+        heroes.Clear();
 
         AttackUnit[] units =
             FindObjectsByType<AttackUnit>(FindObjectsSortMode.None);
@@ -101,14 +122,12 @@ public class BushBehav : MonoBehaviour
                 character.isPlayerCharacter &&
                 !units[i].IsDead())
             {
-                cachedHero = units[i];
-                break;
+                heroes.Add(units[i]);
             }
         }
 
-        return cachedHero;
+        return heroes;
     }
-
     private void Start()
     {
         RefreshBushGridPosition();
@@ -122,24 +141,40 @@ public class BushBehav : MonoBehaviour
     // by one bush only (the first one). Before, every bush did it each
     // frame with its own "was hidden" flag, so entering a bush played
     // the sound once per bush in the level.
-    private static bool wasHeroHidden;
-    private static float appliedHeroOpacity = -1f;
-    private static GameObject appliedHeroObject;
+    // Per hero (co-op has two): hidden last frame, opacity applied.
+    private class HeroLook
+    {
+        public bool wasHidden;
+        public float appliedOpacity = -1f;
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<AttackUnit, HeroLook> heroLooks =
+        new System.Collections.Generic.Dictionary<AttackUnit, HeroLook>();
+
+    private static HeroLook LookOf(AttackUnit hero)
+    {
+        if (!heroLooks.TryGetValue(hero, out HeroLook look))
+        {
+            // Forget heroes from earlier fights.
+            if (heroLooks.Count > 8)
+                heroLooks.Clear();
+
+            look = new HeroLook();
+            heroLooks[hero] = look;
+        }
+
+        return look;
+    }
 
     private void Update()
     {
         if (activeBushes.Count == 0 || activeBushes[0] != this)
             return;
 
-        AttackUnit player =
-            GetHero();
+        System.Collections.Generic.List<AttackUnit> found = GetHeroes();
 
-        if (player != null)
-        {
-            UpdatePlayerOpacity(
-                player.gameObject
-            );
-        }
+        for (int i = 0; i < found.Count; i++)
+            UpdatePlayerOpacity(found[i].gameObject);
     }
 
     private void SubscribeToRoundManager()
@@ -190,10 +225,10 @@ public class BushBehav : MonoBehaviour
         // Start a new encounter with fresh bushes.
         if (newRound == 1)
         {
-            hiddenTurns = 0;
+            System.Array.Clear(hiddenTurns, 0, hiddenTurns.Length);
             lastProcessedRound = -1;
             wasHidden = false;
-            wasHeroHidden = false;
+            heroLooks.Clear();
 
             RestoreBushOpacity();
 
@@ -222,34 +257,28 @@ public class BushBehav : MonoBehaviour
         lastProcessedRound =
             completedRound;
 
-        AttackUnit player =
-            GetHero();
-
-        if (player == null)
-        {
-            return;
-        }
-
-        // The player must still be occupying this bush
+        // A hero must still be occupying this bush
         // when the round ends for this bush to consume
         // one stealth round.
         //
         // IMPORTANT:
         // Leaving the bush does NOT reset hiddenTurns.
-        if (!IsPlayerOnBush(player))
+        // Each hero spends their own player's rounds.
+        System.Collections.Generic.List<AttackUnit> found = GetHeroes();
+
+        for (int i = 0; i < found.Count; i++)
         {
-            return;
+            if (!IsPlayerOnBush(found[i]))
+                continue;
+
+            int owner = Mathf.Clamp(found[i].GetOwnerPlayer(), 0, hiddenTurns.Length - 1);
+
+            // Already exhausted for this player.
+            if (hiddenTurns[owner] < maxHiddenTurns)
+                hiddenTurns[owner]++;
         }
 
-        // Already exhausted.
-        if (hiddenTurns >= maxHiddenTurns)
-        {
-            return;
-        }
-
-        hiddenTurns++;
-
-        if (hiddenTurns >= maxHiddenTurns)
+        if (IsExhaustedForEveryone())
         {
             SetExhaustedBushOpacity();
         }
@@ -314,7 +343,9 @@ public class BushBehav : MonoBehaviour
 
         BushBehav occupiedBush = GetBushAt(player.GetCurrentGridPosition());
 
-        if (hidden != wasHeroHidden)
+        HeroLook look = LookOf(player);
+
+        if (hidden != look.wasHidden)
         {
             // From the bush the hero is in (or just left).
             BushBehav soundBush = occupiedBush != null ? occupiedBush : this;
@@ -332,7 +363,7 @@ public class BushBehav : MonoBehaviour
                 );
             }
 
-            wasHeroHidden = hidden;
+            look.wasHidden = hidden;
         }
 
         float opacity = hidden && occupiedBush != null
@@ -341,13 +372,11 @@ public class BushBehav : MonoBehaviour
 
         // Only when it changes, so other effects on the hero's sprites
         // are not overwritten every frame.
-        if (!Mathf.Approximately(opacity, appliedHeroOpacity) ||
-            appliedHeroObject != playerObject)
+        if (!Mathf.Approximately(opacity, look.appliedOpacity))
         {
             SetPlayerOpacity(playerObject, opacity);
 
-            appliedHeroOpacity = opacity;
-            appliedHeroObject = playerObject;
+            look.appliedOpacity = opacity;
         }
     }
 
@@ -475,7 +504,7 @@ public class BushBehav : MonoBehaviour
             }
 
             if (
-                bush.hiddenTurns <
+                bush.HiddenTurnsOf(player) <
                 bush.maxHiddenTurns
             )
             {

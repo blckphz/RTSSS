@@ -1141,7 +1141,7 @@ public class GridManager : MonoBehaviour
 
         if (freeCells.Count == 1 || Mathf.Approximately(centreWeight, 0f) || maxDistance <= 0f)
         {
-            position = freeCells[UnityEngine.Random.Range(0, freeCells.Count)];
+            position = freeCells[GameRandom.Range(0, freeCells.Count)];
             return true;
         }
 
@@ -1161,7 +1161,7 @@ public class GridManager : MonoBehaviour
             totalWeight += weights[i];
         }
 
-        float roll = UnityEngine.Random.value * totalWeight;
+        float roll = GameRandom.Value * totalWeight;
 
         for (int i = 0; i < freeCells.Count; i++)
         {

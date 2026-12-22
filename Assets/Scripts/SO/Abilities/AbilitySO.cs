@@ -304,7 +304,7 @@ public abstract class AbilitySO : ScriptableObject
         if (baseDamage <= 0)
             return 0;
 
-        if (Random.Range(0f, 100f) >= GetCriticalChance(user))
+        if (GameRandom.Range(0f, 100f) >= GetCriticalChance(user))
             return baseDamage;
 
         isCritical = true;

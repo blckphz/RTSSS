@@ -531,7 +531,7 @@ public class CanvasInfoManager : MonoBehaviour
         }
 
         string name = GameSession.Instance != null
-            ? GameSession.Instance.DisplayName(character)
+            ? GameSession.Instance.DisplayName(character, activeUnit != null ? activeUnit.GetOwnerPlayer() : -1)
             : character.characterName;
 
         textBuilder.AppendLine(

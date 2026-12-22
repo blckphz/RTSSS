@@ -361,7 +361,7 @@ public class ArrowAttack : AbilitySO
         if (onHitEffect == null || onHitChance <= 0f || target == null)
             return;
 
-        if (Random.Range(0f, 100f) >= onHitChance)
+        if (GameRandom.Range(0f, 100f) >= onHitChance)
             return;
 
         StatusEffectManager.Apply(target, onHitEffect, onHitDuration, user);

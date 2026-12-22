@@ -173,7 +173,8 @@ public class SpawnUnitAbility : AbilitySO
                 character,
                 tiles[i],
                 enemyId,
-                waitUntilNextRound);
+                waitUntilNextRound,
+                user != null && user.TryGetComponent(out AttackUnit owner) ? owner.GetOwnerPlayer() : 0);
 
             if (unit == null)
                 continue;
@@ -254,7 +255,7 @@ public class SpawnUnitAbility : AbilitySO
         // Shuffle first so equal distances pick a random side.
         for (int i = free.Count - 1; i > 0; i--)
         {
-            int j = Random.Range(0, i + 1);
+            int j = GameRandom.Range(0, i + 1);
             (free[i], free[j]) = (free[j], free[i]);
         }
 

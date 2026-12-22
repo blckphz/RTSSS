@@ -222,7 +222,7 @@ public class CombatManager : MonoBehaviour
             return false;
 
         position =
-            cells[Random.Range(0, cells.Count)];
+            cells[GameRandom.Range(0, cells.Count)];
 
         return true;
     }

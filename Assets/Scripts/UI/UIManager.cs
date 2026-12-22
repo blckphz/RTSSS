@@ -45,6 +45,9 @@ public class UIManager : MonoBehaviour
             gridChainHighlight = FindFirstObjectByType<GridChainHighlight>();
 
         FindAimPreviews();
+
+        RoundManager.ActivePlayerChanged -= OnActivePlayerChanged;
+        RoundManager.ActivePlayerChanged += OnActivePlayerChanged;
     }
 
     private void FindAimPreviews()
@@ -172,6 +175,10 @@ public class UIManager : MonoBehaviour
             return;
         }
 
+        // Co-op: the waiting player's units show their info on hover only.
+        if (clickedTrigger != null && IsWaitingPlayersUnit(clickedTrigger.gameObject))
+            return;
+
         if (clickedTrigger != null)
         {
             SelectObject(clickedTrigger);
@@ -253,7 +260,7 @@ public class UIManager : MonoBehaviour
             return false;
         }
 
-        bool used = attackUnit.PlayerAttack(targetObject, ability);
+        bool used = SendOrUseOnTarget(attackUnit, ability, targetObject);
 
         if (!used)
         {
@@ -634,12 +641,37 @@ public class UIManager : MonoBehaviour
         AbilitySO ability,
         Vector2Int targetTile)
     {
-        bool used = attackUnit.AttackAtTile(targetTile, ability);
+        bool used = SendOrUseAtTile(attackUnit, ability, targetTile);
 
         if (!used)
             return false;
 
         ClearSelectedAbility(false);
+        return true;
+    }
+
+    // Online the ability goes through the host (both PCs, same order).
+    private static bool SendOrUseAtTile(AttackUnit attackUnit, AbilitySO ability, Vector2Int targetTile)
+    {
+        if (!CoopNet.Intercepts)
+            return attackUnit.AttackAtTile(targetTile, ability);
+
+        CoopNet.SubmitAbility(attackUnit, ability, targetTile, false);
+        return true;
+    }
+
+    private static bool SendOrUseOnTarget(AttackUnit attackUnit, AbilitySO ability, GameObject targetObject)
+    {
+        if (!CoopNet.Intercepts)
+            return attackUnit.PlayerAttack(targetObject, ability);
+
+        AttackUnit target = targetObject.GetComponentInParent<AttackUnit>();
+
+        // Only units can be named the same way on both PCs.
+        if (target == null)
+            return attackUnit.PlayerAttack(targetObject, ability);
+
+        CoopNet.SubmitAbility(attackUnit, ability, target.GetCurrentGridPosition(), true);
         return true;
     }
 
@@ -670,7 +702,7 @@ public class UIManager : MonoBehaviour
                 targetTile))
             return false;
 
-        bool used = attackUnit.AttackAtTile(targetTile, ability);
+        bool used = SendOrUseAtTile(attackUnit, ability, targetTile);
 
         if (!used)
             return false;
@@ -691,7 +723,7 @@ public class UIManager : MonoBehaviour
             gridManager == null)
             return false;
 
-        bool used = attackUnit.PlayerAttack(targetObject, ability);
+        bool used = SendOrUseOnTarget(attackUnit, ability, targetObject);
 
         if (!used)
             return false;
@@ -715,6 +747,28 @@ public class UIManager : MonoBehaviour
         return gridManager.WorldToGridPosition(worldPosition);
     }
 
+    private static bool IsWaitingPlayersUnit(GameObject unit)
+    {
+        if (unit == null)
+            return false;
+
+        AttackUnit attackUnit = unit.GetComponentInParent<AttackUnit>();
+
+        return RoundManager.IsWaitingPlayersUnit(attackUnit);
+    }
+
+    // The turn changed: a selected unit of the now waiting player lets go.
+    private void OnActivePlayerChanged(int player)
+    {
+        if (CurrentSelection != null && IsWaitingPlayersUnit(CurrentSelection.gameObject))
+            ClearSelection();
+    }
+
+    private void OnDestroy()
+    {
+        RoundManager.ActivePlayerChanged -= OnActivePlayerChanged;
+    }
+
     private bool IsPlayerControlledUnit(GameObject unit)
     {
         if (unit == null)
@@ -730,7 +784,11 @@ public class UIManager : MonoBehaviour
 
         Team team = attackUnit.GetTeam();
 
-        return team == Team.Player || team == Team.Ally;
+        // Co-op over a network: only this machine's player's units.
+        // Co-op: only in that player's part of the round.
+        return (team == Team.Player || team == Team.Ally) &&
+               LocalPlayers.CanControl(attackUnit.GetOwnerPlayer()) &&
+               RoundManager.IsPlayersTurn(attackUnit.GetOwnerPlayer());
     }
 
     private bool TryMoveSelectedUnit(Vector2 mousePosition)
@@ -794,6 +852,13 @@ public class UIManager : MonoBehaviour
 
         if (distance > moveRange)
             return false;
+
+        // Online: the move goes through the host (both PCs, same order).
+        if (CoopNet.Intercepts)
+        {
+            CoopNet.SubmitMove(attackUnit.GetCurrentGridPosition(), destination);
+            return true;
+        }
 
         return moveBrain.TryMoveTo(destination);
     }

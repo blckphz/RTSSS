@@ -289,7 +289,7 @@ public class EggBehav : MonoBehaviour, ISkipsEnemyTurn
             new Vector2Int(1, -1), new Vector2Int(-1, -1)
         };
 
-        int start = Random.Range(0, 4);
+        int start = GameRandom.Range(0, 4);
 
         for (int i = 0; i < offsets.Length; i++)
         {

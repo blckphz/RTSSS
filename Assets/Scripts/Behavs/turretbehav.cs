@@ -190,7 +190,7 @@ public class turretbehav : MonoBehaviour,
             100f
         );
 
-        if (Random.Range(0f, 100f) >= chance)
+        if (GameRandom.Range(0f, 100f) >= chance)
             return;
 
         int duration = teslaPassive.GetMeleeStunDuration();

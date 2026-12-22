@@ -1,11 +1,21 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 
+// The upgrades (rings, epics, artifacts) bought this run.
+//
+// Local co-op: every player has their own list. A unit only gets the
+// upgrades of the player who owns it (AttackUnit.GetOwnerPlayer), so two
+// players on the same class do not share each other's picks. Everything
+// that takes a player defaults to player 0, which is the whole game in
+// single player.
 public class UpdateManager : MonoBehaviour
 {
     public static UpdateManager Instance { get; private set; }
 
+    public const int MaxPlayers = 2;
+
     [Header("Current Player")]
+    // Player 1's hero (kept for the inspector and older callers).
     public UnitData currentUnit;
     public CharacterSO currentCharacter;
 
@@ -17,15 +27,49 @@ public class UpdateManager : MonoBehaviour
         appliedToCombatUnits =
         new Dictionary<UpgradeableCombatUnit, HashSet<UpgradeSO>>();
 
-    private readonly List<UpgradeSO> purchasedUpgrades =
-        new List<UpgradeSO>();
+    // One entry per player.
+    private readonly PlayerUpgrades[] players = CreatePlayers();
 
     private readonly Dictionary<UnitData, HashSet<UpgradeSO>>
         appliedToUnits =
         new Dictionary<UnitData, HashSet<UpgradeSO>>();
 
-    private readonly HashSet<UpgradeSO> appliedToCharacters =
-        new HashSet<UpgradeSO>();
+    private class PlayerUpgrades
+    {
+        public readonly List<UpgradeSO> purchased = new List<UpgradeSO>();
+        public readonly HashSet<UpgradeSO> appliedToCharacter = new HashSet<UpgradeSO>();
+        public UnitData unit;
+        public CharacterSO character;
+    }
+
+    private static PlayerUpgrades[] CreatePlayers()
+    {
+        PlayerUpgrades[] result = new PlayerUpgrades[MaxPlayers];
+
+        for (int i = 0; i < result.Length; i++)
+            result[i] = new PlayerUpgrades();
+
+        return result;
+    }
+
+    private PlayerUpgrades Player(int player)
+    {
+        return players[Mathf.Clamp(player, 0, MaxPlayers - 1)];
+    }
+
+    // The player who owns a unit (0 when unknown).
+    public static int OwnerOf(Component unit)
+    {
+        if (unit == null)
+            return 0;
+
+        AttackUnit attackUnit = unit as AttackUnit;
+
+        if (attackUnit == null)
+            attackUnit = unit.GetComponent<AttackUnit>() ?? unit.GetComponentInParent<AttackUnit>();
+
+        return attackUnit != null ? attackUnit.GetOwnerPlayer() : 0;
+    }
 
     private void Awake()
     {
@@ -44,56 +88,71 @@ public class UpdateManager : MonoBehaviour
             Instance = null;
     }
 
+    // Only the player side's units: an enemy that was set up used to
+    // become the "current unit" and receive the player's artifacts.
+    private static bool IsPlayerSide(UnitData unit)
+    {
+        AttackUnit attackUnit = unit != null ? unit.GetComponent<AttackUnit>() ?? unit.GetComponentInParent<AttackUnit>() : null;
+
+        if (attackUnit == null)
+            return true;
+
+        Team team = attackUnit.GetTeam();
+        return team == Team.Player || team == Team.Ally;
+    }
+
+    private void SetPlayerUnit(UnitData unit)
+    {
+        int owner = OwnerOf(unit);
+        PlayerUpgrades player = Player(owner);
+
+        player.unit = unit;
+        player.character = unit.GetCharacter();
+
+        if (owner == 0)
+        {
+            currentUnit = unit;
+            currentCharacter = player.character;
+        }
+    }
+
     public void SetCurrentUnit(UnitData unit)
     {
-        if (unit == null)
+        if (unit == null || !IsPlayerSide(unit))
             return;
 
-        CharacterSO character = unit.GetCharacter();
-
-        if (currentUnit == unit)
+        if (Player(OwnerOf(unit)).unit == unit)
             return;
 
-        currentUnit = unit;
-        currentCharacter = character;
+        SetPlayerUnit(unit);
 
-        ApplyStoredUnitUpgrades();
+        ApplyStoredUnitUpgrades(OwnerOf(unit));
     }
 
     public void RefreshPlayerUpgradesAfterInitialization(UnitData unit)
     {
-        if (unit == null)
-        {
+        if (unit == null || unit.GetCharacter() == null)
             return;
-        }
 
-        CharacterSO character = unit.GetCharacter();
+        SetPlayerUnit(unit);
 
-        if (character == null)
-        {
-            return;
-        }
-
-        currentUnit = unit;
-        currentCharacter = character;
-
-        ApplyStoredUnitUpgrades();
-        ApplyStoredCharacterUpgrades();
+        int owner = OwnerOf(unit);
+        ApplyStoredUnitUpgrades(owner);
+        ApplyStoredCharacterUpgrades(owner);
     }
 
-    public CharacterSO GetCurrentCharacter()
+    public CharacterSO GetCurrentCharacter(int player = 0)
     {
-        return currentCharacter;
+        return Player(player).character;
     }
 
-    public List<UpgradeSO> GetCurrentCharacterUpgrades()
+    public List<UpgradeSO> GetCurrentCharacterUpgrades(int player = 0)
     {
         List<UpgradeSO> result = new List<UpgradeSO>();
 
-        if (currentCharacter == null)
-            return result;
-
-        UpgradeSO[] upgrades = currentCharacter.upgrades;
+        PlayerUpgrades owner = Player(player);
+        CharacterSO character = owner.character != null ? owner.character : SquadHero(player);
+        UpgradeSO[] upgrades = character != null ? character.upgrades : null;
 
         if (upgrades == null)
             return result;
@@ -104,7 +163,7 @@ public class UpdateManager : MonoBehaviour
                 continue;
 
             // Stackable rings stay on offer after they are bought.
-            if (!upgrade.Stackable && purchasedUpgrades.Contains(upgrade))
+            if (!upgrade.Stackable && owner.purchased.Contains(upgrade))
                 continue;
 
             result.Add(upgrade);
@@ -113,64 +172,74 @@ public class UpdateManager : MonoBehaviour
         return result;
     }
 
-    public List<UpgradeSO> GetPurchasedUpgrades()
+    // The hero of a player's class, for when no hero has been placed yet
+    // (the starting pick, player 2's first reward).
+    private static CharacterSO SquadHero(int player)
     {
-        return new List<UpgradeSO>(purchasedUpgrades);
+        GameSession session = GameSession.Instance;
+
+        if (session == null)
+            return null;
+
+        SquadSO squad = player == 0 ? session.SelectedSquad : session.CoopSquad;
+
+        return squad != null && squad.squadMembers != null && squad.squadMembers.Length > 0
+            ? squad.squadMembers[0]
+            : null;
     }
 
-    // How many copies of an upgrade were bought this run.
-    public int GetPurchaseCount(UpgradeSO upgrade)
+    public List<UpgradeSO> GetPurchasedUpgrades(int player = 0)
+    {
+        return new List<UpgradeSO>(Player(player).purchased);
+    }
+
+    // How many copies of an upgrade a player bought this run.
+    public int GetPurchaseCount(UpgradeSO upgrade, int player = 0)
     {
         int count = 0;
-        foreach (UpgradeSO purchased in purchasedUpgrades)
+
+        foreach (UpgradeSO purchased in Player(player).purchased)
         {
             if (purchased == upgrade)
                 count++;
         }
+
         return count;
     }
 
-    public void ApplyUpgrade(UpgradeSO upgrade)
+    public void ApplyUpgrade(UpgradeSO upgrade, int player = 0)
     {
         if (upgrade == null)
             return;
 
-        if (!upgrade.Stackable && purchasedUpgrades.Contains(upgrade))
+        PlayerUpgrades owner = Player(player);
+
+        if (!upgrade.Stackable && owner.purchased.Contains(upgrade))
             return;
 
-        purchasedUpgrades.Add(upgrade);
+        owner.purchased.Add(upgrade);
 
         if (upgrade is RingUpgrade)
             return;
 
-        // Turret charge
-
+        // Turret charge: the player's own turrets.
         if (upgrade is TurretChargeUpgrade chargeUpgrade)
         {
-            ApplyToAllCombatUnits(chargeUpgrade);
+            ApplyToCombatUnitsOf(player, chargeUpgrade);
             return;
         }
 
         // Player unit
-
-        if (currentUnit != null)
-        {
-            ApplyUnitUpgrade(upgrade, currentUnit);
-        }
+        if (owner.unit != null)
+            ApplyUnitUpgrade(upgrade, owner.unit);
 
         // Player character
-
-        if (currentCharacter != null)
-        {
-            ApplyCharacterUpgrade(upgrade, currentCharacter);
-        }
+        if (owner.character != null)
+            ApplyCharacterUpgrade(upgrade, owner);
     }
 
-    private void ApplyToAllCombatUnits(UpgradeSO upgrade)
+    private void ApplyToCombatUnitsOf(int player, TurretChargeUpgrade upgrade)
     {
-        if (upgrade == null)
-            return;
-
         for (int i = combatUnits.Count - 1; i >= 0; i--)
         {
             UpgradeableCombatUnit target = combatUnits[i];
@@ -181,8 +250,8 @@ public class UpdateManager : MonoBehaviour
                 continue;
             }
 
-            if (upgrade is TurretChargeUpgrade chargeUpgrade)
-                ApplyCombatUnitChargeUpgrade(target, chargeUpgrade);
+            if (OwnerOf(target) == Mathf.Clamp(player, 0, MaxPlayers - 1))
+                ApplyCombatUnitChargeUpgrade(target, upgrade);
         }
     }
 
@@ -192,15 +261,10 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!combatUnits.Contains(target))
-        {
             combatUnits.Add(target);
-        }
 
         if (!appliedToCombatUnits.ContainsKey(target))
-        {
-            appliedToCombatUnits[target] =
-                new HashSet<UpgradeSO>();
-        }
+            appliedToCombatUnits[target] = new HashSet<UpgradeSO>();
 
         ApplyStoredCombatUnitUpgrades(target);
     }
@@ -219,17 +283,13 @@ public class UpdateManager : MonoBehaviour
         appliedToCombatUnits.Remove(target);
     }
 
-    private void ApplyStoredCombatUnitUpgrades(
-        UpgradeableCombatUnit target)
+    private void ApplyStoredCombatUnitUpgrades(UpgradeableCombatUnit target)
     {
         if (target == null)
             return;
 
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        foreach (UpgradeSO upgrade in Player(OwnerOf(target)).purchased)
         {
-            if (upgrade == null)
-                continue;
-
             if (upgrade is TurretChargeUpgrade chargeUpgrade)
                 ApplyCombatUnitChargeUpgrade(target, chargeUpgrade);
         }
@@ -243,10 +303,7 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!appliedToCombatUnits.ContainsKey(target))
-        {
-            appliedToCombatUnits[target] =
-                new HashSet<UpgradeSO>();
-        }
+            appliedToCombatUnits[target] = new HashSet<UpgradeSO>();
 
         if (appliedToCombatUnits[target].Contains(chargeUpgrade))
             return;
@@ -254,23 +311,19 @@ public class UpdateManager : MonoBehaviour
         turretbehav turret = FindTurretBehaviour(target);
 
         if (turret == null)
-        {
             return;
-        }
 
         chargeUpgrade.ApplyToTurret(turret);
 
         appliedToCombatUnits[target].Add(chargeUpgrade);
     }
 
-    private turretbehav FindTurretBehaviour(
-        UpgradeableCombatUnit target)
+    private turretbehav FindTurretBehaviour(UpgradeableCombatUnit target)
     {
         if (target == null)
             return null;
 
-        turretbehav turret =
-            target.GetComponent<turretbehav>();
+        turretbehav turret = target.GetComponent<turretbehav>();
 
         if (turret == null)
             turret = target.GetComponentInChildren<turretbehav>(true);
@@ -287,9 +340,7 @@ public class UpdateManager : MonoBehaviour
             return;
 
         if (!appliedToUnits.ContainsKey(unit))
-        {
             appliedToUnits[unit] = new HashSet<UpgradeSO>();
-        }
 
         if (appliedToUnits[unit].Contains(upgrade))
             return;
@@ -299,74 +350,70 @@ public class UpdateManager : MonoBehaviour
         appliedToUnits[unit].Add(upgrade);
     }
 
-    private void ApplyStoredUnitUpgrades()
+    private void ApplyStoredUnitUpgrades(int player)
     {
-        if (currentUnit == null)
+        PlayerUpgrades owner = Player(player);
+
+        if (owner.unit == null)
             return;
 
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        foreach (UpgradeSO upgrade in owner.purchased)
         {
-            if (upgrade == null)
+            if (upgrade == null || upgrade is RingUpgrade || upgrade is TurretChargeUpgrade)
                 continue;
 
-            if (upgrade is RingUpgrade ||
-                upgrade is TurretChargeUpgrade)
-                continue;
-
-            ApplyUnitUpgrade(upgrade, currentUnit);
+            ApplyUnitUpgrade(upgrade, owner.unit);
         }
     }
 
-    private void ApplyCharacterUpgrade(
-        UpgradeSO upgrade,
-        CharacterSO character)
+    private void ApplyCharacterUpgrade(UpgradeSO upgrade, PlayerUpgrades owner)
     {
-        if (upgrade == null || character == null)
+        if (upgrade == null || owner.character == null)
             return;
 
-        if (appliedToCharacters.Contains(upgrade))
+        if (owner.appliedToCharacter.Contains(upgrade))
             return;
 
-        upgrade.Apply(character);
+        upgrade.Apply(owner.character);
 
-        appliedToCharacters.Add(upgrade);
+        owner.appliedToCharacter.Add(upgrade);
     }
 
-    private void ApplyStoredCharacterUpgrades()
+    private void ApplyStoredCharacterUpgrades(int player)
     {
-        if (currentCharacter == null)
+        PlayerUpgrades owner = Player(player);
+
+        if (owner.character == null)
             return;
 
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        foreach (UpgradeSO upgrade in owner.purchased)
         {
-            if (upgrade == null)
+            if (upgrade == null || upgrade is RingUpgrade || upgrade is TurretChargeUpgrade)
                 continue;
 
-            if (upgrade is RingUpgrade ||
-                upgrade is TurretChargeUpgrade)
-                continue;
-
-            ApplyCharacterUpgrade(upgrade, currentCharacter);
+            ApplyCharacterUpgrade(upgrade, owner);
         }
     }
 
-    // The total bonus that the purchased rings give one
-    // character for one stat. Nothing is stored per unit: this is
-    // worked out from the purchased list every time, so it is right
-    // for any unit, whenever it was spawned.
+    // The total bonus that one player's rings give one character for one
+    // stat. Nothing is stored per unit: this is worked out from the
+    // purchased list every time, so it is right for any unit, whenever it
+    // was spawned.
     public float GetStatUpgradeBonus(
         CharacterSO character,
         string stat,
-        AbilitySO ability = null)
+        AbilitySO ability = null,
+        int player = 0)
     {
         if (character == null || string.IsNullOrEmpty(stat))
             return 0f;
 
+        List<UpgradeSO> purchased = Player(player).purchased;
         float total = 0f;
 
-        for (int i = 0; i < purchasedUpgrades.Count; i++)
+        for (int i = 0; i < purchased.Count; i++)
         {
-            if (purchasedUpgrades[i] is RingUpgrade ring)
+            if (purchased[i] is RingUpgrade ring)
                 total += ring.GetStatBonus(character, stat, ability);
         }
 
@@ -382,10 +429,14 @@ public class UpdateManager : MonoBehaviour
 
     public void ResetRuntimeUpgrades()
     {
-        purchasedUpgrades.Clear();
+        foreach (PlayerUpgrades player in players)
+        {
+            player.purchased.Clear();
+            player.appliedToCharacter.Clear();
+            player.unit = null;
+        }
 
         appliedToUnits.Clear();
-        appliedToCharacters.Clear();
 
         combatUnits.Clear();
         appliedToCombatUnits.Clear();
@@ -405,11 +456,11 @@ public class UpdateManager : MonoBehaviour
         ResetRuntimeUpgrades();
     }
 
-    public List<string> GetPurchasedUpgradeIds()
+    public List<string> GetPurchasedUpgradeIds(int player = 0)
     {
         List<string> ids = new List<string>();
 
-        foreach (UpgradeSO upgrade in purchasedUpgrades)
+        foreach (UpgradeSO upgrade in Player(player).purchased)
         {
             if (upgrade == null)
                 continue;
@@ -424,18 +475,38 @@ public class UpdateManager : MonoBehaviour
         return ids;
     }
 
-    public void RestorePurchasedUpgrades(List<string> savedIds)
+    public void RestorePurchasedUpgrades(List<string> savedIds, int player = 0)
     {
         if (savedIds == null)
-        {
             return;
+
+        PlayerUpgrades owner = Player(player);
+
+        owner.purchased.Clear();
+        owner.appliedToCharacter.Clear();
+
+        // Units of this player get everything applied again.
+        List<UnitData> stale = new List<UnitData>();
+
+        foreach (UnitData unit in appliedToUnits.Keys)
+        {
+            if (unit == null || OwnerOf(unit) == Mathf.Clamp(player, 0, MaxPlayers - 1))
+                stale.Add(unit);
         }
 
-        purchasedUpgrades.Clear();
+        foreach (UnitData unit in stale)
+            appliedToUnits.Remove(unit);
 
-        appliedToUnits.Clear();
-        appliedToCharacters.Clear();
-        appliedToCombatUnits.Clear();
+        List<UpgradeableCombatUnit> staleCombat = new List<UpgradeableCombatUnit>();
+
+        foreach (UpgradeableCombatUnit unit in appliedToCombatUnits.Keys)
+        {
+            if (unit == null || OwnerOf(unit) == Mathf.Clamp(player, 0, MaxPlayers - 1))
+                staleCombat.Add(unit);
+        }
+
+        foreach (UpgradeableCombatUnit unit in staleCombat)
+            appliedToCombatUnits.Remove(unit);
 
         foreach (string id in savedIds)
         {
@@ -445,25 +516,23 @@ public class UpdateManager : MonoBehaviour
             UpgradeSO upgrade = FindUpgradeById(id);
 
             if (upgrade == null)
-            {
                 continue;
-            }
 
-            if (upgrade.Stackable || !purchasedUpgrades.Contains(upgrade))
-                purchasedUpgrades.Add(upgrade);
+            if (upgrade.Stackable || !owner.purchased.Contains(upgrade))
+                owner.purchased.Add(upgrade);
         }
 
         // Apply upgrades to the player if already registered.
-        if (currentUnit != null)
+        if (owner.unit != null)
         {
-            ApplyStoredUnitUpgrades();
-            ApplyStoredCharacterUpgrades();
+            ApplyStoredUnitUpgrades(player);
+            ApplyStoredCharacterUpgrades(player);
         }
 
-        // Apply upgrades to registered combat units.
+        // Apply upgrades to this player's registered combat units.
         foreach (UpgradeableCombatUnit unit in combatUnits)
         {
-            if (unit != null)
+            if (unit != null && OwnerOf(unit) == Mathf.Clamp(player, 0, MaxPlayers - 1))
                 ApplyStoredCombatUnitUpgrades(unit);
         }
     }

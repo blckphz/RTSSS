@@ -16,6 +16,53 @@ public class CardUI :
 
     private CharacterSO character;
 
+    // Local co-op: the player this card's unit belongs to (0 = player 1).
+    private int ownerPlayer;
+
+    public int GetOwnerPlayer() => ownerPlayer;
+    public CharacterSO Character => character;
+
+    // Places this card's unit on a tile without dragging (online: the
+    // placement arrives from the network). True when placed.
+    public bool PlaceAt(Vector2Int tile)
+    {
+        if (gridManager == null || character == null)
+            return false;
+
+        currentGridPosition = tile;
+        validPlacement = gridManager.IsInsideGrid(tile) && !gridManager.IsCellOccupied(tile);
+
+        if (!validPlacement)
+            return false;
+
+        bool placed = PlaceCard();
+
+        if (placed && AudioFXManager.Instance != null)
+            AudioFXManager.Instance.PlayCardPlacement();
+
+        return placed;
+    }
+
+    // Co-op: each player's cards are tinted (cool for player 1, warm for
+    // player 2). Alone the card is untinted, as before.
+    private Color OwnerTint()
+    {
+        if (GameSession.Instance == null || !GameSession.Instance.IsCoop)
+            return Color.white;
+
+        return ownerPlayer == 0
+            ? new Color(0.78f, 0.88f, 1f, 1f)
+            : new Color(1f, 0.8f, 0.66f, 1f);
+    }
+
+    public void SetOwnerPlayer(int player)
+    {
+        ownerPlayer = Mathf.Clamp(player, 0, UpdateManager.MaxPlayers - 1);
+
+        if (cardImage != null)
+            cardImage.color = OwnerTint();
+    }
+
     [Header("Ghost")]
     [SerializeField] private GameObject ghostPrefab;
 
@@ -120,7 +167,7 @@ public class CardUI :
 
         if (cardImage != null)
         {
-            cardImage.color = Color.white;
+            cardImage.color = OwnerTint();
 
             if (character.icon != null)
             {
@@ -263,6 +310,22 @@ public class CardUI :
 
         bool successfullyPlaced = false;
 
+        // Online: the placement goes through the host, so both PCs place
+        // it at the same moment. The card waits in the hand meanwhile.
+        if (validPlacement && CoopNet.Intercepts)
+        {
+            Vector2Int tile = currentGridPosition;
+            ReturnCardToHand();
+            validPlacement = false;
+
+            if (cardManager != null)
+                cardManager.OnCardDragEnded(true);
+
+            CoopNet.SubmitCard(ownerPlayer, character, tile);
+            dragPreviewAbility = null;
+            return;
+        }
+
         if (validPlacement)
             successfullyPlaced = PlaceCard();
         else
@@ -286,6 +349,14 @@ public class CardUI :
     private bool CanStartDrag()
     {
         if (EscManager.isPaused)
+            return false;
+
+        // Co-op over a network: the other player's cards stay put.
+        if (!LocalPlayers.CanControl(ownerPlayer))
+            return false;
+
+        // Co-op: only in this player's part of the round.
+        if (!RoundManager.IsPlayersTurn(ownerPlayer))
             return false;
 
         if (cardManager == null ||
@@ -728,6 +799,9 @@ public class CardUI :
             return false;
         }
 
+        // Owner first: health and stats read that player's upgrades.
+        attackUnit.SetOwnerPlayer(ownerPlayer);
+
         healthManager.Initialize(character);
         attackUnit.Initialize(character);
 
@@ -793,7 +867,7 @@ public class CardUI :
 
         if (cardImage != null)
         {
-            cardImage.color = Color.white;
+            cardImage.color = OwnerTint();
 
             if (character != null && character.icon != null)
                 cardImage.sprite = character.icon;

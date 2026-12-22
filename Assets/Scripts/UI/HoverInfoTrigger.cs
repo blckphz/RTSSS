@@ -252,7 +252,18 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         }
 
         hoverShaderSprite.enabled =
-            isHovered || isSelected;
+            (isHovered || isSelected) && !IsWaitingPlayersUnit();
+    }
+
+    // Co-op: a unit of the player who isn't on turn gets no hover highlight.
+    private AttackUnit ownUnit;
+
+    private bool IsWaitingPlayersUnit()
+    {
+        if (ownUnit == null)
+            ownUnit = GetComponentInParent<AttackUnit>();
+
+        return RoundManager.IsWaitingPlayersUnit(ownUnit);
     }
 
     public void SetOutlineHiddenForAbilityAim(bool hidden)
@@ -369,7 +380,8 @@ public class HoverInfoTrigger : MonoBehaviour, ICharacterHolder
         float targetHoverScale =
             !interactionDisabled &&
             isHovered &&
-            enableHoverScale
+            enableHoverScale &&
+            !IsWaitingPlayersUnit()
                 ? hoverScaleAmount
                 : 0f;
 

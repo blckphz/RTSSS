@@ -86,12 +86,63 @@ public class TransitionManager : MonoBehaviour
 
         if (currentScene == mainMenuScene)
         {
+            // Classes, co-op player 2 and the run seed go in before the load.
+            // Only for a new run: Continue loads the save instead.
+            GameSession session = GameSession.Instance;
+
+            bool newRun = session != null && session.NewRunPending && !session.IsLoadingSavedRun;
+
+            if (mainMenuClassSelector != null && newRun &&
+                !mainMenuClassSelector.PrepareRun() &&
+                CoopSession.IsOnline && !CoopNet.IsHost)
+            {
+                // Online: the host starts the run. The client stays behind
+                // the transition until the host's start arrives, which
+                // loads the game scene for both.
+                Debug.Log("Online co-op: waiting for the host to start the run.");
+                WaitForHost(true);
+                return;
+            }
+
+            WaitForHost(false);
             SceneManager.LoadScene(gameScene);
         }
         else if (currentScene == gameScene)
         {
             SceneManager.LoadScene(mainMenuScene);
         }
+    }
+
+    // Online client behind the transition: if the host leaves, back to
+    // the menu instead of waiting forever.
+    private bool waitingForHost;
+
+    private void WaitForHost(bool wait)
+    {
+        if (waitingForHost == wait)
+            return;
+
+        waitingForHost = wait;
+
+        if (wait)
+            CoopSession.OnPeerChanged += OnPeerChangedWhileWaiting;
+        else
+            CoopSession.OnPeerChanged -= OnPeerChangedWhileWaiting;
+    }
+
+    private void OnPeerChangedWhileWaiting(bool connected)
+    {
+        if (connected)
+            return;
+
+        WaitForHost(false);
+        Debug.Log("Online co-op: the host left before starting the run.");
+        SceneManager.LoadScene(mainMenuScene);
+    }
+
+    private void OnDestroy()
+    {
+        WaitForHost(false);
     }
 
     // True while the scene transition still covers (part of) the

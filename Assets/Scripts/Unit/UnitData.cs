@@ -213,7 +213,8 @@ public class UnitData : MonoBehaviour
             total += UpdateManager.Instance.GetStatUpgradeBonus(
                 ringCharacter,
                 stat,
-                ability
+                ability,
+                UpdateManager.OwnerOf(this)
             );
         }
 

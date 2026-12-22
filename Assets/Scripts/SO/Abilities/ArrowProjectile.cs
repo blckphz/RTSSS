@@ -3,6 +3,10 @@ using UnityEngine;
 
 public class ArrowProjectile : MonoBehaviour
 {
+    // Co-op: the other player can't attack while this is in flight.
+    private void OnEnable() => AttackWindow.Hold(this);
+    private void OnDisable() => AttackWindow.Release(this);
+
     [Header("Visual")]
     [SerializeField] private Transform spriteTransform;
 
@@ -42,8 +46,6 @@ public class ArrowProjectile : MonoBehaviour
 
     private int targetsHit;
 
-    private float lifetimeTimer;
-
     private bool initialized;
 
     // Unique ID belonging to this specific arrow.
@@ -57,18 +59,21 @@ public class ArrowProjectile : MonoBehaviour
         if (!initialized)
             return;
 
-        lifetimeTimer -= Time.deltaTime;
+        float step = speed * Time.deltaTime;
 
-        if (lifetimeTimer <= 0f)
+        Move();
+        travelled += step;
+
+        // The hits were decided when the arrow was fired; it lands them
+        // as it reaches each one.
+        if (ApplyReachedHits())
+            return;
+
+        if (travelled >= range)
         {
             Destroy(gameObject);
             return;
         }
-
-        Vector2 previousPosition = transform.position;
-
-        Move();
-        CheckForTargets(previousPosition);
 
         if (rotateWhileFlying)
             RotateWhileFlying();
@@ -130,12 +135,12 @@ public class ArrowProjectile : MonoBehaviour
         targetsHit = 0;
         hitTargets.Clear();
 
-        lifetimeTimer = lifetime;
-
         // Register this arrow's attack.
         CombatAttackId.Register(attackId);
 
         initialized = true;
+
+        PlanHits();
 
         RefreshRotation();
     }
@@ -184,49 +189,58 @@ public class ArrowProjectile : MonoBehaviour
             transform.rotation = rotation;
     }
 
-    private readonly List<Collider2D> frameHits = new List<Collider2D>();
+    // ------------------------------------------------------------
+    // Hits are planned at fire time: the same on both co-op PCs, and
+    // independent of the frame rate. The flying arrow only shows them.
 
-    // Checks the whole path travelled this frame, not just where the
-    // projectile ended up, so a fast projectile (or a slow frame) cannot
-    // skip over a small hitbox.
-    private void CheckForTargets(Vector2 previousPosition)
+    private readonly List<GameObject> plannedTargets = new List<GameObject>();
+    private readonly List<float> plannedDistances = new List<float>();
+    private int nextPlanned;
+
+    // The planned list ends because the arrow ran out of pierce (it then
+    // stops at the last target) rather than out of range.
+    private bool stopsAtLastTarget;
+
+    private float travelled;
+    private float range;
+
+    // This arrow's own dice for crits and on-hit effects, drawn once
+    // when it is fired. Other attacks rolling while it flies can't
+    // change its results.
+    private uint diceState;
+
+    private readonly Dictionary<GameObject, float> nearestHit = new Dictionary<GameObject, float>();
+    private readonly List<GameObject> candidates = new List<GameObject>();
+
+    private void PlanHits()
     {
-        frameHits.Clear();
+        plannedTargets.Clear();
+        plannedDistances.Clear();
+        nearestHit.Clear();
+        candidates.Clear();
 
-        Vector2 currentPosition = transform.position;
-        Vector2 travel = currentPosition - previousPosition;
+        nextPlanned = 0;
+        travelled = 0f;
+        stopsAtLastTarget = false;
+        range = speed * lifetime;
 
-        if (travel.sqrMagnitude > 0.000001f)
+        diceState = (uint)GameRandom.Range(1, int.MaxValue);
+
+        // Units moved by script this frame: the cast sees where they are now.
+        Physics2D.SyncTransforms();
+
+        foreach (RaycastHit2D sweep in Physics2D.CircleCastAll(
+                     transform.position,
+                     collisionRadius,
+                     direction,
+                     range))
         {
-            foreach (RaycastHit2D sweep in Physics2D.CircleCastAll(
-                         previousPosition,
-                         collisionRadius,
-                         travel.normalized,
-                         travel.magnitude))
-            {
-                if (sweep.collider != null && !frameHits.Contains(sweep.collider))
-                    frameHits.Add(sweep.collider);
-            }
-        }
+            Collider2D hit = sweep.collider;
 
-        foreach (Collider2D overlap in Physics2D.OverlapCircleAll(
-                     currentPosition,
-                     collisionRadius))
-        {
-            if (overlap != null && !frameHits.Contains(overlap))
-                frameHits.Add(overlap);
-        }
-
-        foreach (Collider2D hit in frameHits)
-        {
-            if (hit == null)
+            if (hit == null || !hit.gameObject.activeInHierarchy)
                 continue;
 
-            if (!hit.gameObject.activeInHierarchy)
-                continue;
-
-            AttackUnit targetUnit =
-                hit.GetComponentInParent<AttackUnit>();
+            AttackUnit targetUnit = hit.GetComponentInParent<AttackUnit>();
 
             if (targetUnit == null)
                 continue;
@@ -237,22 +251,15 @@ public class ArrowProjectile : MonoBehaviour
             if (targetObject == owner)
                 continue;
 
-            // Prevent hitting the same unit more than once.
-            if (hitTargets.Contains(targetObject))
-                continue;
-
             // Units with a dedicated AttackHitbox are only hit there.
             // Units without one (the heroes, turrets, pets) are hit on
             // any of their own colliders.
-            Collider2D attackHitbox =
-                GetAttackHitbox(targetObject);
+            Collider2D attackHitbox = GetAttackHitbox(targetObject);
 
             if (attackHitbox != null && hit != attackHitbox)
                 continue;
 
-            // Check whether the target is alive.
-            HealthManager health =
-                targetObject.GetComponent<HealthManager>();
+            HealthManager health = targetObject.GetComponent<HealthManager>();
 
             if (health == null || health.IsDead())
                 continue;
@@ -261,37 +268,105 @@ public class ArrowProjectile : MonoBehaviour
             if (!CanDamage(targetObject))
                 continue;
 
-            hitTargets.Add(targetObject);
+            if (nearestHit.TryGetValue(targetObject, out float known))
+            {
+                if (sweep.distance < known)
+                    nearestHit[targetObject] = sweep.distance;
 
-            DealDamage(targetObject);
+                continue;
+            }
 
-            targetsHit++;
+            nearestHit.Add(targetObject, sweep.distance);
+            candidates.Add(targetObject);
+        }
+
+        // Nearest first; ties by position so both PCs agree.
+        candidates.Sort((a, b) =>
+        {
+            int byDistance = nearestHit[a].CompareTo(nearestHit[b]);
+
+            if (byDistance != 0)
+                return byDistance;
+
+            Vector3 pa = a.transform.position;
+            Vector3 pb = b.transform.position;
+
+            int byX = pa.x.CompareTo(pb.x);
+            return byX != 0 ? byX : pa.y.CompareTo(pb.y);
+        });
+
+        int limit = maxTargets;
+
+        foreach (GameObject target in candidates)
+        {
+            plannedTargets.Add(target);
+            plannedDistances.Add(nearestHit[target]);
 
             // Hit as many as it normally can: Pierce Momentum may carry it
             // through one more. The chance grows with every enemy this
             // arrow has hit, and is rolled again for each extra one.
-            if (targetsHit >= maxTargets && RollPierceMomentum())
+            if (plannedTargets.Count >= limit && RollPierceMomentum(plannedTargets.Count))
             {
-                maxTargets++;
+                limit++;
                 PierceMomentumArtifact.RecordExtraPierce(ownerData);
             }
 
-            // Destroy projectile after reaching maximum targets.
-            if (targetsHit >= maxTargets)
+            if (plannedTargets.Count >= limit)
             {
-                Destroy(gameObject);
-                return;
+                stopsAtLastTarget = true;
+                break;
             }
         }
+
+        maxTargets = limit;
     }
 
-    private bool RollPierceMomentum()
+    // Lands every planned hit the arrow has reached. True when the arrow
+    // is used up.
+    private bool ApplyReachedHits()
     {
-        float chance = PierceMomentumArtifact.GetChance(ownerData, targetsHit);
+        while (nextPlanned < plannedTargets.Count &&
+               travelled >= plannedDistances[nextPlanned])
+        {
+            GameObject target = plannedTargets[nextPlanned];
+            nextPlanned++;
 
-        return chance > 0f && Random.Range(0f, 100f) < chance;
+            if (target == null)
+                continue;
+
+            // Killed by something else on the way: the arrow passes.
+            HealthManager health = target.GetComponent<HealthManager>();
+
+            if (health == null || health.IsDead())
+                continue;
+
+            hitTargets.Add(target);
+            targetsHit++;
+
+            uint shared = GameRandom.State;
+            GameRandom.State = diceState;
+
+            DealDamage(target);
+
+            diceState = GameRandom.State;
+            GameRandom.State = shared;
+        }
+
+        if (stopsAtLastTarget && nextPlanned >= plannedTargets.Count)
+        {
+            Destroy(gameObject);
+            return true;
+        }
+
+        return false;
     }
 
+    private bool RollPierceMomentum(int enemiesHit)
+    {
+        float chance = PierceMomentumArtifact.GetChance(ownerData, enemiesHit);
+
+        return chance > 0f && GameRandom.Range(0f, 100f) < chance;
+    }
     private Collider2D GetAttackHitbox(GameObject target)
     {
         if (target == null)

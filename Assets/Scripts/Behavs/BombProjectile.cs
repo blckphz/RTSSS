@@ -2,6 +2,10 @@ using UnityEngine;
 
 public class BombProjectile : MonoBehaviour
 {
+    // Co-op: the other player can't attack while this is in flight.
+    private void OnEnable() => AttackWindow.Hold(this);
+    private void OnDisable() => AttackWindow.Release(this);
+
     [Header("Height")]
     [Tooltip("Grows with its height in the air and casts a shadow on the ground, so it looks like it comes up towards the camera.")]
     [SerializeField] private FlightShadow.Settings heightJuice = new FlightShadow.Settings();
@@ -31,6 +35,9 @@ public class BombProjectile : MonoBehaviour
 
     private Quaternion originalRotation;
     private bool initialized;
+
+    // Dice for the explosion, drawn when thrown (see ExplosionAttack).
+    private uint diceState;
     private bool hasExploded;
 
     public void Initialize(
@@ -135,6 +142,8 @@ public class BombProjectile : MonoBehaviour
         hasExploded = false;
         initialized = true;
 
+        diceState = (uint)GameRandom.Range(1, int.MaxValue);
+
         flightShadow.Begin(transform, startPosition, heightJuice);
     }
 
@@ -222,6 +231,7 @@ public class BombProjectile : MonoBehaviour
 
         // Pass the ability so the explosion can calculate critical hits.
         explosionAttack.SetSourceAbility(sourceAbility);
+        explosionAttack.SetDiceState(diceState);
 
         explosionAttack.Initialize(user);
 

@@ -523,14 +523,18 @@ public class EncounterSpawner : MonoBehaviour
     // wave enemy: character, passives, encounter id, particles. It then
     // counts as a normal unit (turns, kills, victory, tally). Used by
     // SpawnUnitAbility. Returns null when the tile can't take it.
+    // ownerPlayer: in local co-op, the player a summoned unit belongs to
+    // (the summoner's), so it gets that player's upgrades.
     public GameObject SpawnUnitDuringFight(
         GameObject prefab,
         CharacterSO character,
         Vector2Int position,
         string enemyId,
-        bool lockForCurrentRound)
+        bool lockForCurrentRound,
+        int ownerPlayer = 0)
     {
         FindReferences();
+        spawnOwner = ownerPlayer;
 
         EnemySpawnData spawnData = new EnemySpawnData
         {
@@ -539,15 +543,19 @@ public class EncounterSpawner : MonoBehaviour
             enemyId = enemyId
         };
 
-        return SpawnUnitAtPosition(
+        bool made = SpawnUnitAtPosition(
             spawnData,
             lockForCurrentRound,
             position,
             true,
-            out GameObject unit)
-            ? unit
-            : null;
+            out GameObject unit);
+
+        spawnOwner = 0;
+
+        return made ? unit : null;
     }
+
+    private int spawnOwner;
 
     private bool SpawnUnitAtPosition(
         EnemySpawnData spawnData,
@@ -602,6 +610,11 @@ public class EncounterSpawner : MonoBehaviour
 
         if (unitData == null)
             unitData = unit.AddComponent<UnitData>();
+
+        // Set before the character is applied: max health reads the
+        // owner's upgrades.
+        if (spawnOwner != 0 && unit.TryGetComponent(out AttackUnit ownedUnit))
+            ownedUnit.SetOwnerPlayer(spawnOwner);
 
         // The character decides health, team, abilities and movement.
         if (character != null)

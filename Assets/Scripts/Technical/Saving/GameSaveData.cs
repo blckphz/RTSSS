@@ -45,6 +45,24 @@ public class GameSaveData
     public const int ArtifactReward = 2;
     public int pendingReward = NoReward;
 
+    // Local co-op: player 2. An empty coopSquadId means a solo run, which
+    // is also what every older save loads as.
+    public string coopSquadId;
+    public string coopPetName;
+    public bool coopAlternateLoadout;
+
+    // Gameplay dice (GameRandom): where the run's sequence is, so a
+    // continued run rolls on from the same place. 0 = older save.
+    public int rngSeed;
+    public uint rngState;
+    public int coopPlayerHealth = UnknownHealth;
+    public List<string> coopUpgradeIds = new List<string>();
+
+    public bool HasCoopPlayerHealth()
+    {
+        return !string.IsNullOrEmpty(coopSquadId) && coopPlayerHealth > 0;
+    }
+
     public bool HasPlayerHealth()
     {
         return saveVersion >= 2 && playerHealth > 0;

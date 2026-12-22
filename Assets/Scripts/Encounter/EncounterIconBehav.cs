@@ -120,13 +120,28 @@ public class IconBehav :
         if (interactionBlocked || EscManager.isPaused)
             return;
 
-        StartLevel();
+        ClickLevel();
     }
 
     private void OnMouseDown()
     {
         if (interactionBlocked || EscManager.isPaused)
             return;
+
+        ClickLevel();
+    }
+
+    // Online: player 1 (the host) decides the path; the pick goes to
+    // both PCs.
+    private void ClickLevel()
+    {
+        if (CoopNet.Intercepts)
+        {
+            if (CoopNet.IsHost)
+                CoopNet.SubmitNode(CoopNet.MapNodeIndex(this));
+
+            return;
+        }
 
         StartLevel();
     }
@@ -160,6 +175,10 @@ public class IconBehav :
 
         StartScaleAnimation(originalScale);
     }
+
+    // Clicking it now would start its fight (online: the host's pick
+    // waits for this on the other PC).
+    public bool CanStart => !interactionBlocked && isUnlocked && !isCompleted && encounter != null;
 
     public void StartLevel()
     {

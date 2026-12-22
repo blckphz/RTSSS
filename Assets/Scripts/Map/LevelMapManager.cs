@@ -349,7 +349,7 @@ public class LevelMapManager : MonoBehaviour
 
             int countInRow = row == 0 || row == rows - 1
                 ? 1
-                : Random.Range(minNodesPerRow, maxNodesPerRow + 1);
+                : GameRandom.Range(minNodesPerRow, maxNodesPerRow + 1);
 
             for (int column = 0; column < countInRow; column++)
             {
@@ -434,8 +434,8 @@ public class LevelMapManager : MonoBehaviour
         for (int attempt = 0; attempt < maxPositionAttempts; attempt++)
         {
             position = baseOrigin + new Vector2(
-                x + Random.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f),
-                y + Random.Range(-maxRandomOffset, maxRandomOffset));
+                x + GameRandom.Range(-maxRandomOffset / 2f, maxRandomOffset / 2f),
+                y + GameRandom.Range(-maxRandomOffset, maxRandomOffset));
 
             if (IsPositionValid(position, currentRow))
                 return position;
@@ -490,13 +490,13 @@ public class LevelMapManager : MonoBehaviour
             return null;
 
         if (allowEncounterRepeats)
-            return pool[Random.Range(0, pool.Count)];
+            return pool[GameRandom.Range(0, pool.Count)];
 
         List<EncounterDefinition> unused = pool.FindAll(candidate => !IsEncounterAlreadyUsed(candidate));
 
         return unused.Count > 0
-            ? unused[Random.Range(0, unused.Count)]
-            : pool[Random.Range(0, pool.Count)];
+            ? unused[GameRandom.Range(0, unused.Count)]
+            : pool[GameRandom.Range(0, pool.Count)];
     }
 
     private static void AddMatching(
@@ -573,11 +573,11 @@ public class LevelMapManager : MonoBehaviour
             // Some nodes get a second route to a neighbour.
             for (int i = 0; i < current.Count; i++)
             {
-                if (next.Count < 2 || Random.value > 0.5f)
+                if (next.Count < 2 || GameRandom.Value > 0.5f)
                     continue;
 
                 int mainTarget = GetPrimaryTargetIndex(i, current.Count, next.Count);
-                int direction = Random.value > 0.5f ? 1 : -1;
+                int direction = GameRandom.Value > 0.5f ? 1 : -1;
                 int extraIndex = mainTarget + direction;
 
                 if (extraIndex < 0 || extraIndex >= next.Count)
@@ -778,7 +778,12 @@ public class LevelMapManager : MonoBehaviour
 
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
+        // A dead hero ends the run (either hero in co-op): nothing to save.
         if (playerData != null && playerData.IsInitialized() && playerData.IsDead())
+            return;
+
+        if (playerData != null && GameSession.Instance != null && GameSession.Instance.IsCoop &&
+            playerData.IsInitialized(1) && playerData.IsDead(1))
             return;
 
         GameSaveData saveData = new GameSaveData();
@@ -791,6 +796,17 @@ public class LevelMapManager : MonoBehaviour
             saveData.selectedSquadId = squad != null ? squad.squadId : "";
             saveData.petName = session.PetName;
             saveData.alternateLoadout = session.AlternateLoadout;
+
+            // Local co-op: player 2.
+            if (session.IsCoop)
+            {
+                saveData.coopSquadId = session.CoopSquadAsset != null ? session.CoopSquadAsset.squadId : session.CoopSquad.squadId;
+                saveData.coopPetName = session.CoopPetName;
+                saveData.coopAlternateLoadout = session.CoopAlternateLoadout;
+            }
+
+            saveData.rngSeed = GameRandom.Seed;
+            saveData.rngState = GameRandom.State;
         }
         else
         {
@@ -838,6 +854,15 @@ public class LevelMapManager : MonoBehaviour
         if (saveData.purchasedUpgradeIds == null)
             saveData.purchasedUpgradeIds = new List<string>();
 
+        if (!string.IsNullOrEmpty(saveData.coopSquadId))
+        {
+            saveData.coopUpgradeIds = UpdateManager.Instance != null
+                ? UpdateManager.Instance.GetPurchasedUpgradeIds(1)
+                : new List<string>(previousSave?.coopUpgradeIds ?? new List<string>());
+
+            saveData.coopPlayerHealth = GetPlayerHealthForSave(previousSave, 1);
+        }
+
         saveData.pendingReward = !pendingUpgradeReward && !rewardChoiceOpen
             ? GameSaveData.NoReward
             : pendingBossReward ? GameSaveData.ArtifactReward : GameSaveData.RingReward;
@@ -848,15 +873,18 @@ public class LevelMapManager : MonoBehaviour
         GameSaverScript.Instance.SaveGame(saveData);
     }
 
-    private static int GetPlayerHealthForSave(GameSaveData previousSave)
+    private static int GetPlayerHealthForSave(GameSaveData previousSave, int player = 0)
     {
         PlayerDataManager playerData = PlayerDataManager.Instance;
 
-        if (playerData != null && playerData.IsInitialized() && playerData.IsAlive())
-            return playerData.GetHealth();
+        if (playerData != null && playerData.IsInitialized(player) && playerData.IsAlive(player))
+            return playerData.GetHealth(player);
 
-        if (previousSave != null && previousSave.HasPlayerHealth())
+        if (player == 0 && previousSave != null && previousSave.HasPlayerHealth())
             return previousSave.playerHealth;
+
+        if (player == 1 && previousSave != null && previousSave.HasCoopPlayerHealth())
+            return previousSave.coopPlayerHealth;
 
         return GameSaveData.UnknownHealth;
     }
@@ -879,6 +907,20 @@ public class LevelMapManager : MonoBehaviour
         }
 
         RestoreSelectedSquad(data.selectedSquadId, data.petName, data.alternateLoadout);
+
+        // Gameplay dice pick up where the save left them.
+        if (data.rngState != 0)
+        {
+            GameRandom.InitState(data.rngSeed);
+            GameRandom.State = data.rngState;
+        }
+
+        // Local co-op: player 2 (none in a solo or older save).
+        GameSession.Instance?.ClearCoop();
+        SquadSO coopSquad = GameSession.FindSquad(data.coopSquadId);
+
+        if (coopSquad != null)
+            GameSession.Instance?.SetCoopSquad(coopSquad, data.coopPetName, data.coopAlternateLoadout);
 
         ClearMap();
 
@@ -943,9 +985,14 @@ public class LevelMapManager : MonoBehaviour
 
         UpdateManager.Instance?.RestorePurchasedUpgrades(data.purchasedUpgradeIds ?? new List<string>());
 
+        if (coopSquad != null)
+            UpdateManager.Instance?.RestorePurchasedUpgrades(data.coopUpgradeIds ?? new List<string>(), 1);
+
         RunStats.LoadFromSave(data.runStats);
 
-        PlayerDataManager.Instance?.RestoreFromSave(data.HasPlayerHealth() ? data.playerHealth : 0);
+        PlayerDataManager.Instance?.RestoreFromSave(
+            data.HasPlayerHealth() ? data.playerHealth : 0,
+            data.HasCoopPlayerHealth() ? data.coopPlayerHealth : 0);
 
         GameSession.Instance?.FinishLoadingSavedRun();
 
@@ -1065,6 +1112,12 @@ public class LevelMapManager : MonoBehaviour
 
             if (squad != null && squad.UnlockAfterFinalBoss())
                 newUnlock = squad.RewardName;
+
+            // Local co-op: player 2's class unlocks too.
+            SquadSO coop = GameSession.Instance.CoopSquadAsset;
+
+            if (coop != null && coop != squad && coop.UnlockAfterFinalBoss())
+                newUnlock = string.IsNullOrEmpty(newUnlock) ? coop.RewardName : newUnlock + ", " + coop.RewardName;
         }
 
         if (isFinalNode && GameSaverScript.Instance != null)

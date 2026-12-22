@@ -341,7 +341,7 @@ public class EggAbil : AbilitySO
         }
 
         int selectedIndex = bestCandidates[
-            Random.Range(0, bestCandidates.Count)
+            GameRandom.Range(0, bestCandidates.Count)
         ];
 
         selectedTile = candidates[selectedIndex];

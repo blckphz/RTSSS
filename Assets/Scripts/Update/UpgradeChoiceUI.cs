@@ -66,6 +66,10 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     [SerializeField] private float brightnessSpeed = 12f;
 
+    [Header("Local Co-op")]
+    [Tooltip("Optional. Shows Player 1 picks / Player 2 picks in co-op; hidden when alone.")]
+    [SerializeField] private TMP_Text playerLabel;
+
     [Header("Intro Timing")]
     [SerializeField] private bool waitForTransition = true;
     [SerializeField, Min(0f)] private float maxTransitionWait = 3f;
@@ -118,6 +122,45 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     private UpgradeSO.Rarity currentRarity;
     private bool currentRingsOnly;
+
+    // Local co-op: whose pick this is. Every reward is offered to player 1,
+    // then to player 2 from their own class.
+    private int currentPlayer;
+
+    private static bool IsCoop => GameSession.Instance != null && GameSession.Instance.IsCoop;
+
+    private void ForEachPlayer(Action<Action> show, Action onSelected)
+    {
+        SetPlayer(0);
+
+        show(() =>
+        {
+            if (!IsCoop)
+            {
+                onSelected?.Invoke();
+                return;
+            }
+
+            SetPlayer(1);
+
+            show(() =>
+            {
+                SetPlayer(0);
+                onSelected?.Invoke();
+            });
+        });
+    }
+
+    private void SetPlayer(int player)
+    {
+        currentPlayer = player;
+
+        if (playerLabel == null)
+            return;
+
+        playerLabel.gameObject.SetActive(IsCoop);
+        playerLabel.text = player == 0 ? "Player 1 picks" : "Player 2 picks";
+    }
 
     private void Awake()
     {
@@ -488,13 +531,18 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void ShowStartingArtifactChoice(Action onSelected = null)
     {
-        ShowArtifactSelection(() =>
+        ForEachPlayer(ShowArtifactSelection, () =>
         {
             ShowStartingRingChoice(onSelected);
         });
     }
 
     public void ShowStartingRingChoice(Action onSelected = null)
+    {
+        ForEachPlayer(ShowRingSelection, onSelected);
+    }
+
+    private void ShowRingSelection(Action onSelected)
     {
         if (!GetUpdateManager())
         {
@@ -512,7 +560,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void ShowArtifactChoices(Action onSelected = null)
     {
-        ShowArtifactSelection(onSelected);
+        ForEachPlayer(ShowArtifactSelection, onSelected);
     }
 
     private void ShowArtifactSelection(Action onSelected)
@@ -533,18 +581,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void ShowRingChoices(Action onSelected = null)
     {
-        if (!GetUpdateManager())
-        {
-            onSelected?.Invoke();
-            return;
-        }
-
-        ShowChoices(
-            GetAvailableUpgrades(default, true),
-            onSelected,
-            default,
-            true
-        );
+        ForEachPlayer(ShowRingSelection, onSelected);
     }
 
     private bool GetUpdateManager()
@@ -565,7 +602,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             return result;
 
         List<UpgradeSO> available =
-            updateManager.GetCurrentCharacterUpgrades();
+            updateManager.GetCurrentCharacterUpgrades(currentPlayer);
 
         if (available == null)
             return result;
@@ -669,7 +706,7 @@ public class UpgradeChoiceUI : MonoBehaviour
     {
         for (int i = upgrades.Count - 1; i > 0; i--)
         {
-            int randomIndex = UnityEngine.Random.Range(0, i + 1);
+            int randomIndex = GameRandom.Range(0, i + 1);
 
             UpgradeSO temp = upgrades[i];
             upgrades[i] = upgrades[randomIndex];
@@ -684,6 +721,15 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (remainingRerolls <= 0 || !CanReroll())
             return;
+
+        // Online: same as picks.
+        if (CoopNet.Intercepts)
+        {
+            if (LocalPlayers.CanControl(currentPlayer))
+                CoopNet.SubmitReroll(currentPlayer);
+
+            return;
+        }
 
         List<UpgradeSO> availableUpgrades =
             GetAvailableUpgradesForCurrentSelection();
@@ -1164,10 +1210,44 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
+    // Online: a pick or reroll from the network (CoopNet).
+    // True once this player's choices are up and can be picked (the cards
+    // have landed): a pick from the network waits for this.
+    public bool AcceptsPick(int player) =>
+        IsOpen && selectionInProgress && entranceAnimationFinished && currentPlayer == player;
+
+    public bool PickFromNetwork(int player, int index)
+    {
+        if (!AcceptsPick(player) || index < 0 || index >= CHOICE_COUNT || currentChoices[index] == null)
+            return false;
+
+        SelectUpgrade(index);
+        return true;
+    }
+
+    public bool RerollFromNetwork(int player)
+    {
+        if (!AcceptsPick(player) || remainingRerolls <= 0 || !CanReroll())
+            return false;
+
+        RerollChoices();
+        return true;
+    }
+
     private void SelectUpgrade(int index)
     {
         if (!selectionInProgress || !entranceAnimationFinished)
             return;
+
+        // Online: only the picking player's PC picks, and the pick goes
+        // through the host so both PCs take the same one.
+        if (CoopNet.Intercepts)
+        {
+            if (LocalPlayers.CanControl(currentPlayer) && index >= 0 && index < CHOICE_COUNT)
+                CoopNet.SubmitPick(currentPlayer, index);
+
+            return;
+        }
 
         if (index < 0 || index >= CHOICE_COUNT)
             return;
@@ -1191,7 +1271,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         ResetHoverStates();
 
-        updateManager.ApplyUpgrade(selectedUpgrade);
+        updateManager.ApplyUpgrade(selectedUpgrade, currentPlayer);
 
         CompleteSelection();
     }

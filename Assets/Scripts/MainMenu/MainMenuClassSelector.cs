@@ -23,12 +23,42 @@ public class MainMenuClassSelector : MonoBehaviour
     [Tooltip("Optional. Gives the companion's name and the picked loadout to the new run.")]
     [SerializeField] private squadsetter squadPicker;
 
+    [Header("Local Co-op")]
+    [Tooltip("Optional. The New Game screen's Co-op toggle.")]
+    [SerializeField] private Toggle coopToggle;
+
+    [Tooltip("Shown while the Co-op toggle is on: the two player slots.")]
+    [SerializeField] private GameObject coopPickerRoot;
+
+    [Tooltip("Shown while the Co-op toggle is on: player 2's hero and pet in the world.")]
+    [SerializeField] private GameObject coopWorldRoot;
+
+    public bool CoopSelected => coopToggle != null && coopToggle.isOn;
+
     private bool continuing;
+
+    // Online: the seed the host picked (0 = pick one now).
+    private int pendingSeed;
 
     private void Start()
     {
         if (continueButton != null)
             continueButton.onClick.AddListener(OnContinueClicked);
+
+        if (coopToggle != null)
+        {
+            coopToggle.onValueChanged.AddListener(OnCoopToggled);
+            OnCoopToggled(coopToggle.isOn);
+        }
+
+        CoopNet.MenuMessage += OnMenuMessage;
+        CoopSession.OnPeerChanged += OnPeerChanged;
+
+        if (squadPicker == null)
+            squadPicker = FindPlayerOnePicker();
+
+        if (squadPicker != null)
+            squadPicker.OnPickChanged += OnPickChanged;
 
         RefreshContinueButton();
     }
@@ -37,6 +67,119 @@ public class MainMenuClassSelector : MonoBehaviour
     {
         if (continueButton != null)
             continueButton.onClick.RemoveListener(OnContinueClicked);
+
+        if (coopToggle != null)
+            coopToggle.onValueChanged.RemoveListener(OnCoopToggled);
+
+        CoopNet.MenuMessage -= OnMenuMessage;
+        CoopSession.OnPeerChanged -= OnPeerChanged;
+
+        if (squadPicker != null)
+            squadPicker.OnPickChanged -= OnPickChanged;
+    }
+
+    // ------------------------------------------------------------
+    // Online: class picks and the start travel between the two PCs.
+
+    // This PC's own player changed their pick: tell the other PC.
+    private void OnPickChanged(int player)
+    {
+        if (!CoopSession.IsOnline || !LocalPlayers.CanControl(player) || squadPicker == null)
+            return;
+
+        SquadSO squad = squadPicker.GetSquad(player);
+
+        if (squad == null)
+            return;
+
+        CoopNet.SendMenu("pick", player.ToString(), squad.squadId,
+            squadPicker.GetPetName(player), squadPicker.GetAlternate(player) ? "1" : "0");
+    }
+
+    // The other PC just came in: it hasn't seen this PC's pick yet.
+    private void OnPeerChanged(bool connected)
+    {
+        if (!connected)
+            return;
+
+        for (int player = 0; player < 2; player++)
+            OnPickChanged(player);
+    }
+
+    private void OnMenuMessage(string[] parts)
+    {
+        if (parts.Length == 0 || squadPicker == null)
+            return;
+
+        switch (parts[0])
+        {
+            // pick|player|squadId|pet|alternate
+            case "pick" when parts.Length >= 5:
+            {
+                SquadSO squad = GameSession.FindSquad(parts[2]);
+                int.TryParse(parts[1], out int player);
+
+                if (squad != null && !LocalPlayers.CanControl(player))
+                    squadPicker.SetPick(player, squad, parts[3], parts[4] == "1");
+
+                break;
+            }
+
+            // start|seed|p1 squad|p1 pet|p1 alt|p2 squad|p2 pet|p2 alt
+            case "start" when parts.Length >= 8 && !CoopNet.IsHost:
+            {
+                SquadSO p1 = GameSession.FindSquad(parts[2]);
+                SquadSO p2 = GameSession.FindSquad(parts[5]);
+
+                if (p1 != null)
+                    squadPicker.SetPick(0, p1, parts[3], parts[4] == "1");
+
+                if (p2 != null)
+                    squadPicker.SetPick(1, p2, parts[6], parts[7] == "1");
+
+                int.TryParse(parts[1], out pendingSeed);
+
+                if (p1 != null && selectedSquad == null)
+                    selectedSquad = p1;
+
+                if (coopToggle != null)
+                    coopToggle.isOn = true;
+
+                startFromHost = true;
+                StartGamePressed();
+                startFromHost = false;
+                break;
+            }
+        }
+    }
+
+    private bool startFromHost;
+
+    private void OnCoopToggled(bool on)
+    {
+        if (squadPicker == null)
+            squadPicker = FindPlayerOnePicker();
+
+        if (squadPicker != null)
+            squadPicker.SetCoop(on);
+
+        if (coopPickerRoot != null)
+            coopPickerRoot.SetActive(on);
+
+        if (coopWorldRoot != null)
+            coopWorldRoot.SetActive(on);
+    }
+
+    // Player 1's picker (the one that is not player 2's).
+    private squadsetter FindPlayerOnePicker()
+    {
+        foreach (squadsetter picker in FindObjectsByType<squadsetter>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (picker.PlayerIndex == 0)
+                return picker;
+        }
+
+        return null;
     }
 
     public void OnPlayClicked()
@@ -77,6 +220,14 @@ public class MainMenuClassSelector : MonoBehaviour
             return;
         }
 
+        // Online: each PC has its own save, so a saved run can't be shared
+        // yet. Start a new run together instead.
+        if (CoopSession.IsOnline)
+        {
+            Debug.Log("Online co-op: Continue isn't available online yet; start a new run.");
+            return;
+        }
+
         continuing = true;
 
         // The game scene loads the map, squad, upgrades and health
@@ -96,25 +247,75 @@ public class MainMenuClassSelector : MonoBehaviour
         selectedSquad = clickedSquad;
     }
 
+    // The Battle button's transition loads the game scene itself; it
+    // asks for the run setup (classes, co-op, seed) first.
+    public bool RunPrepared { get; private set; }
+
     public void StartGamePressed()
     {
+        if (PrepareRun())
+            LoadGameScene();
+    }
+
+    public bool PrepareRun()
+    {
+        if (RunPrepared)
+            return true;
+
         if (selectedSquad == null)
         {
-            return;
+            return false;
         }
 
         if (GameSession.Instance == null)
         {
-            return;
+            return false;
         }
 
         if (squadPicker == null)
-            squadPicker = FindFirstObjectByType<squadsetter>();
+            squadPicker = FindPlayerOnePicker();
+
+        // Online: the host starts the run for both PCs.
+        if (CoopSession.IsOnline && !CoopNet.IsHost && !startFromHost)
+        {
+            Debug.Log("Online co-op: the host starts the run.");
+            return false;
+        }
+
+        if (CoopSession.IsOnline && CoopNet.IsHost && squadPicker != null)
+        {
+            pendingSeed = GameRandom.NewSeed();
+
+            if (pendingSeed == 0)
+                pendingSeed = 1;
+
+            SquadSO hostSquad = squadPicker.GetSquad(0);
+            SquadSO guestSquad = squadPicker.GetSquad(1);
+
+            CoopNet.SendMenu("start", pendingSeed.ToString(),
+                hostSquad != null ? hostSquad.squadId : "", squadPicker.GetPetName(0), squadPicker.GetAlternate(0) ? "1" : "0",
+                guestSquad != null ? guestSquad.squadId : "", squadPicker.GetPetName(1), squadPicker.GetAlternate(1) ? "1" : "0");
+        }
+
+        SquadSO playerOne = squadPicker != null && squadPicker.GetSquad(0) != null
+            ? squadPicker.GetSquad(0)
+            : selectedSquad;
 
         GameSession.Instance.SetSelectedSquad(
-            selectedSquad,
-            squadPicker != null ? squadPicker.PetName : null,
-            squadPicker != null && squadPicker.AlternateLoadout);
+            playerOne,
+            squadPicker != null ? squadPicker.GetPetName(0) : null,
+            squadPicker != null && squadPicker.GetAlternate(0));
+
+        // Local co-op: player 2's pick from the same picker (their slot).
+        if (CoopSelected && squadPicker != null && squadPicker.GetSquad(1) != null)
+            GameSession.Instance.SetCoopSquad(squadPicker.GetSquad(1), squadPicker.GetPetName(1), squadPicker.GetAlternate(1));
+        else
+            GameSession.Instance.ClearCoop();
+
+        // Gameplay dice for this run. Online the host's seed is used on
+        // both PCs (CoopNet passes it in).
+        GameRandom.InitState(pendingSeed != 0 ? pendingSeed : GameRandom.NewSeed());
+        pendingSeed = 0;
 
         // The new run writes its own save once the starting upgrade
         // is picked. Until then an old save must not be continuable.
@@ -129,7 +330,8 @@ public class MainMenuClassSelector : MonoBehaviour
         if (UpdateManager.Instance != null)
             UpdateManager.Instance.BeginNewRun();
 
-        LoadGameScene();
+        RunPrepared = true;
+        return true;
     }
 
     private void LoadGameScene()

@@ -357,6 +357,10 @@ public class EncounterManager : MonoBehaviour
         if (!CanPressNextRound())
             return;
 
+        // Co-op: every player has to press Next Round before it goes on.
+        if (roundManager != null && !roundManager.PressNextRound())
+            return;
+
         StartNextRound();
     }
 
@@ -814,6 +818,32 @@ public class EncounterManager : MonoBehaviour
     public bool IsEncounterRunning()
     {
         return encounterRunning;
+    }
+
+    // Co-op: player 1's part of the round is over and player 2 prepares.
+    // Victory by defeating every enemy counts now; survival rounds count
+    // at the end of the whole round.
+    public void BetweenPlayerParts()
+    {
+        if (!encounterRunning)
+            return;
+
+        if (!UsesSurvival())
+        {
+            CheckVictoryConditions();
+
+            if (!encounterRunning)
+                return;
+        }
+
+        SetEncounterState(EncounterState.Preparing);
+    }
+
+    // Co-op: player 2's part of the round starts playing out.
+    public void ResumeCombatForPart()
+    {
+        if (encounterRunning)
+            SetEncounterState(EncounterState.Combat);
     }
 
     public bool IsFinished()

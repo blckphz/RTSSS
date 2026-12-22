@@ -284,7 +284,9 @@ public class HealthManager : MonoBehaviour
             ? Mathf.RoundToInt(
                 UpdateManager.Instance.GetStatUpgradeBonus(
                     character,
-                    StatKeys.MaxHealth))
+                    StatKeys.MaxHealth,
+                    null,
+                    UpdateManager.OwnerOf(this)))
             : 0;
 
         maxHealth = Mathf.Max(1, character.maxHealth + bonusMaxHealth);
@@ -305,8 +307,9 @@ public class HealthManager : MonoBehaviour
 
             if (playerDataManager != null)
             {
-                playerDataManager.Initialize(character, maxHealth);
-                health = playerDataManager.GetHealth();
+                int owner = UpdateManager.OwnerOf(this);
+                playerDataManager.Initialize(character, maxHealth, owner);
+                health = playerDataManager.GetHealth(owner);
             }
             else
             {
@@ -575,7 +578,8 @@ public class HealthManager : MonoBehaviour
         playerDataManager.SetHealth(
             form != null && form.IsTransformed()
                 ? form.ToHeroHealth(health, maxHealth)
-                : health);
+                : health,
+            UpdateManager.OwnerOf(this));
     }
 
     private void PlayDeathSound()

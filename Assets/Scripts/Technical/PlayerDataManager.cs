@@ -5,13 +5,22 @@ public class PlayerDataManager : MonoBehaviour
 {
     public static PlayerDataManager Instance { get; private set; }
 
-    private int currentHealth;
-    private int maxHealth;
-    private bool initialized;
+    // One hero per player (local co-op). Everything below takes a player
+    // and defaults to player 0, which is the whole game when alone.
+    private class HeroHealth
+    {
+        public int currentHealth;
+        public int maxHealth;
+        public bool initialized;
 
-    // Health read from a save file, applied the first time the hero
-    // is initialized. 0 or less means there is nothing to apply.
-    private int pendingSavedHealth;
+        // Health read from a save file, applied the first time the hero
+        // is initialized. 0 or less means there is nothing to apply.
+        public int pendingSavedHealth;
+    }
+
+    private readonly HeroHealth[] heroes = { new HeroHealth(), new HeroHealth() };
+
+    private HeroHealth Hero(int player) => heroes[Mathf.Clamp(player, 0, heroes.Length - 1)];
 
     [System.Serializable]
     private class PersistentAbilityState
@@ -46,50 +55,52 @@ public class PlayerDataManager : MonoBehaviour
         DontDestroyOnLoad(gameObject);
     }
 
-    public void Initialize(CharacterSO character)
+    public void Initialize(CharacterSO character, int player = 0)
     {
         if (character == null)
             return;
 
-        Initialize(character, character.maxHealth);
+        Initialize(character, character.maxHealth, player);
     }
 
     // effectiveMaxHealth is the hero's max health including upgrades.
-    public void Initialize(CharacterSO character, int effectiveMaxHealth)
+    public void Initialize(CharacterSO character, int effectiveMaxHealth, int player = 0)
     {
         if (character == null)
             return;
 
-        maxHealth =
+        HeroHealth hero = Hero(player);
+
+        hero.maxHealth =
             Mathf.Max(1, effectiveMaxHealth);
 
-        if (!initialized)
+        if (!hero.initialized)
         {
-            currentHealth =
-                pendingSavedHealth > 0
-                    ? Mathf.Clamp(pendingSavedHealth, 1, maxHealth)
-                    : maxHealth;
+            hero.currentHealth =
+                hero.pendingSavedHealth > 0
+                    ? Mathf.Clamp(hero.pendingSavedHealth, 1, hero.maxHealth)
+                    : hero.maxHealth;
 
-            pendingSavedHealth = 0;
+            hero.pendingSavedHealth = 0;
 
-            initialized =
+            hero.initialized =
                 true;
         }
         else
         {
-            currentHealth =
+            hero.currentHealth =
                 Mathf.Clamp(
-                    currentHealth,
+                    hero.currentHealth,
                     0,
-                    maxHealth);
+                    hero.maxHealth);
         }
     }
 
     // True once the hero has been spawned in this run, which is
     // when currentHealth starts to mean something.
-    public bool IsInitialized()
+    public bool IsInitialized(int player = 0)
     {
-        return initialized;
+        return Hero(player).initialized;
     }
 
     // Call when a new run starts. This object survives scene loads,
@@ -97,68 +108,66 @@ public class PlayerDataManager : MonoBehaviour
     // health (0 after a death) and ability charges.
     public void ResetForNewRun()
     {
-        initialized = false;
-        currentHealth = 0;
-        maxHealth = 0;
-        pendingSavedHealth = 0;
+        foreach (HeroHealth hero in heroes)
+        {
+            hero.initialized = false;
+            hero.currentHealth = 0;
+            hero.maxHealth = 0;
+            hero.pendingSavedHealth = 0;
+        }
 
         ClearAbilityData();
     }
 
     // Call when continuing a saved run. The hero spawns with the
     // saved health instead of full health.
-    public void RestoreFromSave(int savedHealth)
+    public void RestoreFromSave(int savedHealth, int coopSavedHealth = 0)
     {
         ResetForNewRun();
 
-        pendingSavedHealth = Mathf.Max(0, savedHealth);
+        Hero(0).pendingSavedHealth = Mathf.Max(0, savedHealth);
+        Hero(1).pendingSavedHealth = Mathf.Max(0, coopSavedHealth);
     }
 
-    public void SetHealth(int health)
+    public void SetHealth(int health, int player = 0)
     {
-        currentHealth =
-            Mathf.Clamp(
-                health,
-                0,
-                maxHealth);
+        HeroHealth hero = Hero(player);
+        hero.currentHealth = Mathf.Clamp(health, 0, hero.maxHealth);
     }
 
-    public int GetHealth()
+    public int GetHealth(int player = 0)
     {
-        return currentHealth;
+        return Hero(player).currentHealth;
     }
 
-    public int GetMaxHealth()
+    public int GetMaxHealth(int player = 0)
     {
-        return maxHealth;
+        return Hero(player).maxHealth;
     }
 
-    public bool IsDead()
+    public bool IsDead(int player = 0)
     {
-        return currentHealth <= 0;
+        return Hero(player).currentHealth <= 0;
     }
 
-    public bool IsAlive()
+    public bool IsAlive(int player = 0)
     {
-        return currentHealth > 0;
+        return Hero(player).currentHealth > 0;
     }
 
-    public void Heal(int amount)
+    public void Heal(int amount, int player = 0)
     {
         if (amount <= 0)
             return;
 
-        currentHealth =
-            Mathf.Clamp(
-                currentHealth + amount,
-                0,
-                maxHealth);
+        HeroHealth hero = Hero(player);
+        hero.currentHealth = Mathf.Clamp(hero.currentHealth + amount, 0, hero.maxHealth);
     }
 
-    public void FullHeal()
+    public void FullHeal(int player = 0)
     {
-        currentHealth =
-            maxHealth;
+        HeroHealth hero = Hero(player);
+        hero.currentHealth = hero.maxHealth;
     }
 
     public AbilityData GetOrCreateAbilityData(

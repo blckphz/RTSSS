@@ -554,7 +554,18 @@ public class AttackUnit : MonoBehaviour
         if (!CombatUtility.IsPlayerTurnInputAllowed(this))
             return false;
 
-        return Attack(target, selectedAbility);
+        // Co-op: not while the other player's attack plays out.
+        if (AttackWindow.BlocksPlayer(ownerPlayer))
+            return false;
+
+        AttackWindow.Begin(ownerPlayer);
+
+        bool used = Attack(target, selectedAbility);
+
+        if (!used)
+            AttackWindow.Cancel(ownerPlayer);
+
+        return used;
     }
 
     public bool AttackAtTile(Vector2Int targetTile, AbilitySO selectedAbility)
@@ -582,6 +593,12 @@ public class AttackUnit : MonoBehaviour
 
         if (team == Team.Player || team == Team.Ally)
         {
+            // Co-op: not while the other player's attack plays out.
+            if (AttackWindow.BlocksPlayer(ownerPlayer))
+                return false;
+
+            AttackWindow.Begin(ownerPlayer);
+
             attackInProgress = true;
 
             PlayAbilityAttackStart(selectedAbility, null);
@@ -593,6 +610,7 @@ public class AttackUnit : MonoBehaviour
 
             if (!success)
             {
+                AttackWindow.Cancel(ownerPlayer);
                 ClearPendingAttack();
                 return false;
             }
@@ -1345,6 +1363,18 @@ public class AttackUnit : MonoBehaviour
     // The bonus this unit currently has for a stat, from upgrades,
     // artifacts and status effects. Stat names are plain strings, see
     // StatKeys. Pass an ability to include bonuses for that ability only.
+    // Local co-op: which player owns this unit (0 = player 1). Set when
+    // the unit is placed from a card; summons take their maker's. Enemies
+    // leave it at 0, it means nothing for them.
+    private int ownerPlayer;
+
+    public int GetOwnerPlayer() => ownerPlayer;
+
+    public void SetOwnerPlayer(int player)
+    {
+        ownerPlayer = Mathf.Clamp(player, 0, UpdateManager.MaxPlayers - 1);
+    }
+
     public float GetStat(string stat, AbilitySO ability = null)
     {
         FindUnitData();
@@ -1361,7 +1391,8 @@ public class AttackUnit : MonoBehaviour
             total += UpdateManager.Instance.GetStatUpgradeBonus(
                 characterData,
                 stat,
-                ability);
+                ability,
+                ownerPlayer);
         }
 
         return total;

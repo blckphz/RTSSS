@@ -3,6 +3,10 @@ using UnityEngine;
 
 public class ChainLightningProjectile : MonoBehaviour
 {
+    // Co-op: the other player can't attack while this is in flight.
+    private void OnEnable() => AttackWindow.Hold(this);
+    private void OnDisable() => AttackWindow.Release(this);
+
     [Header("Visual")]
     [SerializeField]
     private Transform spriteTransform;
@@ -86,8 +90,13 @@ public class ChainLightningProjectile : MonoBehaviour
 
         currentTargetIndex = 0;
 
+        // Its own dice for crits and stuns, drawn now (see ArrowProjectile).
+        diceState = (uint)GameRandom.Range(1, int.MaxValue);
+
         StartNextTarget();
     }
+
+    private uint diceState;
 
     private void Update()
     {
@@ -224,9 +233,15 @@ public class ChainLightningProjectile : MonoBehaviour
             }
         }
 
+        uint shared = GameRandom.State;
+        GameRandom.State = diceState;
+
         DealDamage(currentTarget);
 
         TryApplyStun(currentTarget);
+
+        diceState = GameRandom.State;
+        GameRandom.State = shared;
 
         currentTarget = null;
 
@@ -310,7 +325,7 @@ public class ChainLightningProjectile : MonoBehaviour
         if (targetUnit.IsDead())
             return;
 
-        float roll = Random.Range(0f, 100f);
+        float roll = GameRandom.Range(0f, 100f);
 
         if (roll >= stunPercentage)
             return;

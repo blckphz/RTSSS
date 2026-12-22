@@ -1,0 +1,29 @@
+{
+    "name": "Coop.Relay",
+    "rootNamespace": "",
+    "references": [
+        "Coop.Core",
+        "Unity.Collections",
+        "Unity.Networking.Transport",
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "COOP_RELAY"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "1.0.0",
+            "define": "COOP_RELAY"
+        }
+    ],
+    "noEngineReferences": false
+}
