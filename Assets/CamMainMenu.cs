@@ -31,7 +31,8 @@ public class CamMainMenu : MonoBehaviour
     [SerializeField] private float secondZoomAmount = 2.5f;
 
     [Header("Juice: Subtle Camera Drift at Target")]
-    [SerializeField] private bool enableTargetDrift = true;
+    [Tooltip("Off: the camera holds still at the class select.")]
+    [SerializeField] private bool enableTargetDrift = false;
     [SerializeField] private float driftAmplitude = 0.08f;
     [SerializeField] private float driftFrequency = 1.2f;
     [Tooltip("Seconds for the drift to fade in after the camera arrives, so it never jumps.")]
@@ -53,8 +54,8 @@ public class CamMainMenu : MonoBehaviour
 
     [Header("UI Entrance (pieces pop in one by one)")]
     [Tooltip("Delay between one piece and the next.")]
-    [SerializeField, Min(0f)] private float entranceStagger = 0.07f;
-    [SerializeField, Min(0.01f)] private float entranceDuration = 0.5f;
+    [SerializeField, Min(0f)] private float entranceStagger = 0.04f;
+    [SerializeField, Min(0.01f)] private float entranceDuration = 0.3f;
     [Tooltip("How far each piece drops in from, as a share of its own height.")]
     [SerializeField] private float entranceDrop = 0.6f;
     [Tooltip("Start tilt of each piece (alternates left / right), degrees.")]
@@ -660,14 +661,21 @@ public class CamMainMenu : MonoBehaviour
         }
     }
 
+    // Starts from rest (sine at 0, eased in over the first second), so the
+    // canvas never jumps when the bob takes over from the pop-in.
     private IEnumerator FloatAnimationRoutine()
     {
+        float start = Time.unscaledTime;
+
         while (zoomActiveObject != null &&
                zoomActiveObject.activeSelf)
         {
+            float time = Time.unscaledTime - start;
+            float weight = Mathf.SmoothStep(0f, 1f, time);
+
             float offset = Mathf.Sin(
-                Time.time * floatSpeed
-            ) * floatHeight;
+                time * floatSpeed
+            ) * floatHeight * weight;
 
             zoomActiveObject.transform.localPosition =
                 _zoomObjectOriginalPosition +

@@ -42,5 +42,8 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: Distortion
+    uniqueID: 1085356072
+    locked: 0
   m_RenderingLayers:
   - Default

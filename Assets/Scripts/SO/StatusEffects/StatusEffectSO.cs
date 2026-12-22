@@ -72,6 +72,11 @@ public class StatusEffectSO : ScriptableObject
     [Tooltip("Units on other teams cannot target the unit.")]
     [SerializeField] private bool hidesUnit;
 
+    [Tooltip(
+        "Share of its steps the unit keeps. 0.5 = half the steps " +
+        "(Crippled), rounded down but never below 1. 1 = no change.")]
+    [SerializeField, Range(0f, 1f)] private float moveRangeMultiplier = 1f;
+
     [Header("Incoming Damage")]
     [Tooltip(
         "Change to damage the unit takes, in percent per stack. " +
@@ -96,6 +101,7 @@ public class StatusEffectSO : ScriptableObject
     public bool PreventsActing() => preventsActing;
     public bool PreventsMoving() => preventsMoving;
     public bool HidesUnit() => hidesUnit;
+    public float GetMoveRangeMultiplier() => Mathf.Clamp01(moveRangeMultiplier);
 
     public float GetStatBonus(string stat, AbilitySO ability, int stacks)
     {

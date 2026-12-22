@@ -407,6 +407,22 @@ public class StatusEffectManager : MonoBehaviour,
         return false;
     }
 
+    // Product of every effect's step multiplier (Crippled = 0.5).
+    public static float GetMoveRangeMultiplier(AttackUnit unit)
+    {
+        StatusEffectManager manager = Find(unit);
+
+        if (manager == null)
+            return 1f;
+
+        float multiplier = 1f;
+
+        for (int i = 0; i < manager.active.Count; i++)
+            multiplier *= manager.active[i].effect.GetMoveRangeMultiplier();
+
+        return multiplier;
+    }
+
     public static bool HidesUnit(AttackUnit unit)
     {
         StatusEffectManager manager = Find(unit);

@@ -36,4 +36,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 191ba3a649c86fe44b66e872809eb991, type: 2}
   passives: []
   RangedAttacker: 0
-  upgrades: []
+  upgrades:
+  - {fileID: 11400000, guid: 776e758d08d14d0381f692e52bf06d14, type: 2}
+  - {fileID: 11400000, guid: 5917aef684fc44868714e8fdb534b020, type: 2}

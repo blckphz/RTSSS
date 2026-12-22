@@ -341,6 +341,14 @@ public class ExplosionAttack : MonoBehaviour
         Vector2Int center =
             gridManager.WorldToGridPosition(transform.position);
 
+        // Blast wave: bends the board out to just past the blast edge.
+        Vector3 centerWorld = gridManager.GridToWorldPosition(center);
+        BlastWave.Spawn(
+            centerWorld,
+            Vector3.Distance(
+                centerWorld,
+                gridManager.GridToWorldPosition(center + new Vector2Int(radius + 1, 0))));
+
         HealthManager ownerHealth = owner != null
             ? owner.GetComponent<HealthManager>()
             : null;

@@ -100358,12 +100358,12 @@ MonoBehaviour:
   mainCamera: {fileID: 1797357287}
   target: {fileID: 935378021}
   secondTarget: {fileID: 0}
-  transitionDuration: 0.6
+  transitionDuration: 0.45
   overshoot: 0.75
   baseZoom: 24.8
   zoomAmount: 10.4
   secondZoomAmount: 2.5
-  enableTargetDrift: 1
+  enableTargetDrift: 0
   driftAmplitude: 0.08
   driftFrequency: 1.2
   driftFadeIn: 0.8
@@ -100371,15 +100371,15 @@ MonoBehaviour:
   menuCanvasGroup: {fileID: 1516257933}
   zoomActiveObject: {fileID: 527181209}
   zoomCanvasGroup: {fileID: 527181214}
-  fadeDuration: 0.2
-  transitionPause: 0.2
+  fadeDuration: 0.12
+  transitionPause: 0.05
   scaleAmount: 0.95
   zoomUIStartScale: 1.05
-  entranceStagger: 0.07
-  entranceDuration: 0.5
+  entranceStagger: 0.04
+  entranceDuration: 0.3
   entranceDrop: 0.6
   entranceTilt: 9
-  entranceFade: 0.15
+  entranceFade: 0.1
   enableFloating: 1
   floatHeight: 0.2
   floatSpeed: 0.2
@@ -120130,8 +120130,8 @@ MonoBehaviour:
   releaseTiltKick: -10
   flashColor: {r: 1, g: 0.95, b: 0.6, a: 1}
   flashDuration: 0.18
-  stiffness: 400
-  damping: 0.5
+  stiffness: 600
+  damping: 0.6
   flashGraphic: {fileID: 1453178718}
   label: {fileID: 1453178718}
   background: {fileID: 0}

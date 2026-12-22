@@ -107,6 +107,13 @@ public class CanvasInfoManager : MonoBehaviour
 
     private int lastHoveredAbilityIndex = -1;
     private int lastLinkIndex = -1;
+
+    // A list tooltip (perks, conditions, behaviours) opens beside the
+    // mouse, with a gap. It used to close the moment the mouse left the
+    // link, so it could never be reached. It now waits this long.
+    private const float ListTooltipGrace = 0.45f;
+    private bool listTooltipOpen;
+    private float leftListLinkTime = -1f;
     private int selectedAbilityIndex = -1;
 
     private AbilitySO selectedAbility;
@@ -546,7 +553,7 @@ public class CanvasInfoManager : MonoBehaviour
             : string.Empty;
 
         textBuilder.AppendLine(
-            $"<link=\"ability_{i}\"><color=yellow><u><b>{ability.GetAbilityName()}</b></u></color></link>{selectedText}");
+            $"<link=\"ability_{i}\"><color=yellow><b>{ability.GetAbilityName()}</b></color></link>{selectedText}");
 
         string description = AddAbilityIndexToStatusLinks(ability.GetDescription(), i);
 
@@ -605,7 +612,7 @@ public class CanvasInfoManager : MonoBehaviour
         displayedBehaviours[abilityIndex] = behaviours;
 
         textBuilder.AppendLine(
-            $"<link=\"behaviours_{abilityIndex}\"><color=#{Hex(behaviourColor)}><u><b>[Behaviour]</b></u></color></link>");
+            $"<link=\"behaviours_{abilityIndex}\"><color=#{Hex(behaviourColor)}><b>[Behaviour]</b></color></link>");
     }
 
     // PERKS | CONDITIONS header links.
@@ -964,6 +971,15 @@ public class CanvasInfoManager : MonoBehaviour
 
     private void CheckAbilityHover()
     {
+        // Over an open list tooltip: it owns the mouse. The info text under
+        // it must not open other links (it used to swap the tooltip).
+        if (listTooltipOpen && tooltipManager != null && tooltipManager.IsPointerOverPerkListTooltip())
+        {
+            leftListLinkTime = -1f;
+            tooltipManager.SetTooltip1MovementFrozen(true);
+            return;
+        }
+
         if (!TryGetLinkUnderMouse(out int linkIndex, out string linkId))
         {
             if (lastLinkIndex != -1)
@@ -977,14 +993,20 @@ public class CanvasInfoManager : MonoBehaviour
 
         if (linkIndex == -1)
         {
-            if (tooltipManager != null && tooltipManager.IsPointerOverPerkListTooltip())
+            // Give the mouse time to travel to the list tooltip.
+            if (listTooltipOpen && lastLinkIndex != -1)
             {
-                tooltipManager.SetTooltip1MovementFrozen(true);
-                return;
+                if (leftListLinkTime < 0f)
+                    leftListLinkTime = Time.unscaledTime;
+
+                if (Time.unscaledTime - leftListLinkTime < ListTooltipGrace)
+                    return;
             }
 
             if (lastLinkIndex != -1)
             {
+                listTooltipOpen = false;
+                leftListLinkTime = -1f;
                 lastLinkIndex = -1;
                 HideAllTooltips();
                 ClearAbilityHover();
@@ -997,6 +1019,10 @@ public class CanvasInfoManager : MonoBehaviour
             return;
 
         bool isNew = linkIndex != lastLinkIndex;
+        leftListLinkTime = -1f;
+
+        if (isNew)
+            listTooltipOpen = linkId == "perks" || linkId == "conditions" || linkId.StartsWith("behaviours_");
 
         if (linkId.StartsWith("ability_"))
         {

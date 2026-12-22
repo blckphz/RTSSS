@@ -1190,9 +1190,18 @@ public class AttackUnit : MonoBehaviour
         int baseRange = Mathf.Max(0, characterData.moveRange);
         int statBonus = Mathf.RoundToInt(GetStat(StatKeys.MoveRange));
 
-        return Mathf.Max(
+        int range = Mathf.Max(
             0,
             baseRange + GetDayNightMoveRangeBonus() + statBonus);
+
+        // Crippled and the like: a share of the steps, rounded down,
+        // but a unit that could move keeps at least one step.
+        float multiplier = StatusEffectManager.GetMoveRangeMultiplier(this);
+
+        if (range > 0 && multiplier < 1f)
+            range = Mathf.Max(1, Mathf.FloorToInt(range * multiplier));
+
+        return range;
     }
 
     public DayNightType GetDayNightType()

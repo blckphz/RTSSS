@@ -26,6 +26,10 @@ public class PlayerSpriteAimController : MonoBehaviour
 
     public void HoldSpriteUntilGone(GameObject effect, bool facingUp)
     {
+        // Transformed: the form's look is not ours to change.
+        if (IsTransformed())
+            return;
+
         spriteHold = effect;
         holding = effect != null;
 
@@ -40,6 +44,17 @@ public class PlayerSpriteAimController : MonoBehaviour
 
         if (holding)
             SetFacingRight(facingRight);
+    }
+
+    // Added to the unit the first time it transforms, so looked up lazily.
+    private UnitTransformState transformState;
+
+    private bool IsTransformed()
+    {
+        if (transformState == null)
+            transformState = GetComponentInParent<UnitTransformState>();
+
+        return transformState != null && transformState.IsTransformed();
     }
 
     private void SetFacingRight(bool right)
@@ -88,6 +103,21 @@ public class PlayerSpriteAimController : MonoBehaviour
 
             // Hide health bars while aiming.
             UpdateHealthBarVisibility(!isAiming);
+        }
+
+        // Transformed: UnitTransformState gave the unit the form's sprite
+        // and animations. Setting the hero's front/back sprite here every
+        // frame turned it straight back into the hero, so hands off until
+        // it turns back (then the hero's sprite is restored).
+        if (IsTransformed())
+        {
+            holding = false;
+            spriteHold = null;
+
+            if (spriteRenderer != null && spriteRenderer.flipX)
+                spriteRenderer.flipX = false;
+
+            return;
         }
 
         // An attack is still playing: keep facing the way it swung.

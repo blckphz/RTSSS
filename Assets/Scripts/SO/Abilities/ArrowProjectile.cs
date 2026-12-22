@@ -29,6 +29,9 @@ public class ArrowProjectile : MonoBehaviour
         activeProjectileCount;
 
     private GameObject owner;
+
+    // The shooter's upgrades (Pierce Momentum), found once per arrow.
+    private UnitData ownerData;
     private AbilitySO ability;
 
     private Vector2 direction;
@@ -107,6 +110,10 @@ public class ArrowProjectile : MonoBehaviour
         }
 
         this.owner = owner;
+
+        ownerData = owner != null
+            ? owner.GetComponent<UnitData>() ?? owner.GetComponentInParent<UnitData>()
+            : null;
 
         this.direction = new Vector2(
             direction.x,
@@ -260,6 +267,15 @@ public class ArrowProjectile : MonoBehaviour
 
             targetsHit++;
 
+            // Hit as many as it normally can: Pierce Momentum may carry it
+            // through one more. The chance grows with every enemy this
+            // arrow has hit, and is rolled again for each extra one.
+            if (targetsHit >= maxTargets && RollPierceMomentum())
+            {
+                maxTargets++;
+                PierceMomentumArtifact.RecordExtraPierce(ownerData);
+            }
+
             // Destroy projectile after reaching maximum targets.
             if (targetsHit >= maxTargets)
             {
@@ -267,6 +283,13 @@ public class ArrowProjectile : MonoBehaviour
                 return;
             }
         }
+    }
+
+    private bool RollPierceMomentum()
+    {
+        float chance = PierceMomentumArtifact.GetChance(ownerData, targetsHit);
+
+        return chance > 0f && Random.Range(0f, 100f) < chance;
     }
 
     private Collider2D GetAttackHitbox(GameObject target)
@@ -364,5 +387,10 @@ public class ArrowProjectile : MonoBehaviour
             owner,
             attackId
         );
+
+        // On-hit status (the huntress's cripple), only on a unit that
+        // survived the hit.
+        if (ability is ArrowAttack arrowAttack && !health.IsDead())
+            arrowAttack.TryApplyOnHitEffect(owner, target);
     }
 }

@@ -49,8 +49,9 @@ public class ClassSwitchJuice : MonoBehaviour
     private float squash, squashVelocity;
     private float tilt, tiltVelocity;
 
-    private const float Stiffness = 320f;
-    private const float Damping = 0.42f;
+    // Stiffer and better damped than before: snappier, settles quicker.
+    private const float Stiffness = 520f;
+    private const float Damping = 0.55f;
 
     // Sets up every button that calls this squadsetter's next / previous.
     public static void SetupFor(squadsetter setter)
@@ -351,8 +352,8 @@ public class ClassSwitchArrow : MonoBehaviour,
     private float push, pushVelocity;
     private float flashTime = -10f;
 
-    private const float Stiffness = 380f;
-    private const float Damping = 0.45f;
+    private const float Stiffness = 560f;
+    private const float Damping = 0.55f;
 
     public void Setup(int direction)
     {
@@ -470,8 +471,8 @@ public class ClassSwitchArrow : MonoBehaviour,
 [DisallowMultipleComponent]
 public class ClassSwitchLetters : MonoBehaviour
 {
-    private const float LetterDelay = 0.035f;
-    private const float HopTime = 0.32f;
+    private const float LetterDelay = 0.022f;
+    private const float HopTime = 0.2f;
 
     private static readonly Color32 Flash = new Color32(255, 214, 110, 255);
 

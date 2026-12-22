@@ -12,6 +12,14 @@ public class ArrowAttack : AbilitySO
     [SerializeField] private float arrowSpeed = 12f;
     [SerializeField] private int maxTargets = 99;
 
+    [Header("On Hit Status")]
+    [Tooltip("Optional. Put on each target hit, by chance (Crippled).")]
+    [SerializeField] private StatusEffectSO onHitEffect;
+
+    [SerializeField, Range(0f, 100f)] private float onHitChance = 0f;
+
+    [SerializeField, Min(1)] private int onHitDuration = 1;
+
     [Header("Spawn Point")]
     [SerializeField]
     private string abilitySpawnPointName = "AbilitySpawnPoint";
@@ -347,6 +355,18 @@ public class ArrowAttack : AbilitySO
         return null;
     }
 
+    // Rolls the on-hit status for one target the arrow hit.
+    public void TryApplyOnHitEffect(GameObject user, GameObject target)
+    {
+        if (onHitEffect == null || onHitChance <= 0f || target == null)
+            return;
+
+        if (Random.Range(0f, 100f) >= onHitChance)
+            return;
+
+        StatusEffectManager.Apply(target, onHitEffect, onHitDuration, user);
+    }
+
     // Get max targets
     public int GetMaxTargets()
     {
@@ -377,7 +397,28 @@ public class ArrowAttack : AbilitySO
             ? "All targets"
             : pierces == 1 ? "1 target" : $"{pierces} targets";
 
-        behaviours.Add(AbilityBehaviour.Pierce()
-            .AddStat("Pierces", pierceText));
+        AbilityBehaviour pierce = AbilityBehaviour.Pierce()
+            .AddStat("Pierces", pierceText);
+
+        UnitData userData = user != null ? user.GetComponent<UnitData>() : null;
+
+        if (PierceMomentumArtifact.IsUnlocked(userData))
+        {
+            pierce.AddStat("Momentum",
+                $"+{PierceMomentumArtifact.GetChancePerHit(userData):0.#}% per enemy hit (max {PierceMomentumArtifact.GetMaxChance(userData):0.#}%)");
+        }
+
+        behaviours.Add(pierce);
+
+        if (onHitEffect != null && onHitChance > 0f)
+        {
+            behaviours.Add(new AbilityBehaviour(
+                    onHitEffect.GetEffectName(),
+                    string.IsNullOrEmpty(onHitEffect.GetDescription())
+                        ? AbilityBehaviour.Cripple().description
+                        : onHitEffect.GetDescription())
+                .AddStat("Chance", $"{onHitChance:0.#}%")
+                .AddStat("Turns", onHitDuration));
+        }
     }
 }

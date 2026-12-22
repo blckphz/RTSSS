@@ -71,6 +71,10 @@ public class AbilityBehaviour
         "Stun",
         "May stun enemies hit.");
 
+    public static AbilityBehaviour Cripple() => new AbilityBehaviour(
+        "Cripple",
+        "May cripple targets hit: they can only move half as far.");
+
     public static AbilityBehaviour Grounded() => new AbilityBehaviour(
         "Grounded",
         "Only hits ground units.");

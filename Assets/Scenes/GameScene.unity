@@ -263214,7 +263214,7 @@ MonoBehaviour:
   priority: 0
   blendDistance: 0
   weight: 1
-  sharedProfile: {fileID: 11400000, guid: 3f9215ea0144899419cfbc0957140d3f, type: 2}
+  sharedProfile: {fileID: 11400000, guid: fcbe95fe69ec43d0bc70a5747286bc73, type: 2}
 --- !u!4 &1813379592
 Transform:
   m_ObjectHideFlags: 0
@@ -263386,10 +263386,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   globalLight: {fileID: 619394801}
   currentDayNight: 0
-  dayColor: {r: 1, g: 1, b: 1, a: 1}
-  dayIntensity: 1
-  nightColor: {r: 0.25, g: 0.3, b: 0.5, a: 1}
-  nightIntensity: 0.35
+  dayColor: {r: 1, g: 0.92, b: 0.8, a: 1}
+  dayIntensity: 0.85
+  nightColor: {r: 0.3, g: 0.36, b: 0.6, a: 1}
+  nightIntensity: 0.38
 --- !u!114 &1829250758
 MonoBehaviour:
   m_ObjectHideFlags: 0
