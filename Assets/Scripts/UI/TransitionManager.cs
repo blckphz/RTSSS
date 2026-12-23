@@ -99,7 +99,7 @@ public class TransitionManager : MonoBehaviour
                 // Online: the host starts the run. The client stays behind
                 // the transition until the host's start arrives, which
                 // loads the game scene for both.
-                Debug.Log("Online co-op: waiting for the host to start the run.");
+                CoopSession.Notify("Waiting for the host to start the run...");
                 WaitForHost(true);
                 return;
             }

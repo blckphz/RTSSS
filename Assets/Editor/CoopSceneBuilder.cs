@@ -42,6 +42,8 @@ public static class CoopSceneBuilder
             log.Add("— MainMenuScene —");
             BuildPlayerSlots();
             BuildCoopPanel();
+            PlaceCoopPanel();
+            BuildMainMenuModes();
         }
 
         if (game)
@@ -247,6 +249,191 @@ public static class CoopSceneBuilder
         }
 
         return null;
+    }
+    // The co-op panel (Solo / Local / Online, Host / Join, code, status)
+    // was first put at the top right of the world-space class select
+    // canvas, which is far outside the camera. This moves it next to the
+    // Co-op toggle, at the toggle's size, just above it. Once it sits there
+    // (or you moved it there yourself) it is left alone.
+    // Main menu: "New Game" and "Load" become "Single Player" and
+    // "Multi Player". Both lead to the class select (the New Game button's
+    // own click); Single Player hides the co-op panel, Multi Player shows it.
+    // Continue moves to the class select as its own button (a copy of the
+    // Battle button), shown only when there's a save to continue.
+    private static void BuildMainMenuModes()
+    {
+        CoopLobbyUI lobby = Object.FindFirstObjectByType<CoopLobbyUI>(FindObjectsInactive.Include);
+        MainMenuClassSelector selector = Object.FindFirstObjectByType<MainMenuClassSelector>(FindObjectsInactive.Include);
+
+        if (lobby == null || selector == null)
+        {
+            Say("Co-op", "Main menu modes: needs the co-op panel and MainMenuClassSelector.", "OK");
+            return;
+        }
+
+        GameObject single = FindInScene("SinglePlayerButton") ?? FindInScene("NewGameButton");
+        GameObject multi = FindInScene("MultiPlayerButton") ?? FindButtonCalling("BeginLoadingSavedRun");
+
+        if (single == null || multi == null ||
+            single.GetComponent<Button>() == null || multi.GetComponent<Button>() == null)
+        {
+            Say("Co-op", "Main menu modes: couldn't find the New Game and Load buttons.", "OK");
+            return;
+        }
+
+        Undo.SetCurrentGroupName("Main Menu Modes");
+        int group = Undo.GetCurrentGroup();
+
+        Button singleButton = single.GetComponent<Button>();
+        Button multiButton = multi.GetComponent<Button>();
+
+        // Multi Player: the same click as New Game (to the class select).
+        if (multi.name != "MultiPlayerButton")
+        {
+            SerializedObject from = new SerializedObject(singleButton);
+            SerializedObject to = new SerializedObject(multiButton);
+            to.CopyFromSerializedProperty(from.FindProperty("m_OnClick"));
+            to.ApplyModifiedProperties();
+        }
+
+        AddListenerOnce(singleButton, lobby, nameof(CoopLobbyUI.ChooseSinglePlayer), lobby.ChooseSinglePlayer);
+        AddListenerOnce(multiButton, lobby, nameof(CoopLobbyUI.ChooseMultiPlayer), lobby.ChooseMultiPlayer);
+
+        Rename(single, "SinglePlayerButton", "Single Player");
+        Rename(multi, "MultiPlayerButton", "Multi Player");
+
+        // Continue in the class select, next to Battle.
+        SerializedObject selectorData = new SerializedObject(selector);
+        SerializedProperty continueProperty = selectorData.FindProperty("continueButton");
+        GameObject battle = FindInScene("BattleButton");
+
+        if (continueProperty.objectReferenceValue == null && battle != null)
+        {
+            GameObject continueObject = FindInScene("ContinueButton");
+
+            if (continueObject == null)
+            {
+                continueObject = Object.Instantiate(battle, battle.transform.parent);
+                Undo.RegisterCreatedObjectUndo(continueObject, "Continue button");
+                continueObject.name = "ContinueButton";
+
+                RectTransform battleRect = (RectTransform)battle.transform;
+                RectTransform continueRect = (RectTransform)continueObject.transform;
+                continueRect.anchoredPosition = battleRect.anchoredPosition +
+                    new Vector2(0f, -battleRect.sizeDelta.y * battleRect.localScale.y * 1.3f);
+
+                // Its own click comes from MainMenuClassSelector (Continue).
+                SerializedObject buttonData = new SerializedObject(continueObject.GetComponent<Button>());
+                buttonData.FindProperty("m_OnClick.m_PersistentCalls.m_Calls").arraySize = 0;
+                buttonData.ApplyModifiedProperties();
+
+                foreach (TMP_Text text in continueObject.GetComponentsInChildren<TMP_Text>(true))
+                    text.text = "Continue";
+            }
+
+            continueProperty.objectReferenceValue = continueObject.GetComponent<Button>();
+            selectorData.ApplyModifiedProperties();
+            Say("Co-op", "Added ContinueButton under Battle (shown only when there's a save).", "OK");
+        }
+
+        Undo.CollapseUndoOperations(group);
+        EditorSceneManager.MarkSceneDirty(single.scene);
+
+        Say("Co-op", "Main menu: New Game -> Single Player, Load -> Multi Player (both open the class select). Check the button texts fit.", "OK");
+    }
+
+    private static GameObject FindButtonCalling(string method)
+    {
+        foreach (Button button in Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+            {
+                if (button.onClick.GetPersistentMethodName(i) == method && button.gameObject.scene.IsValid())
+                    return button.gameObject;
+            }
+        }
+
+        return null;
+    }
+
+    private static void AddListenerOnce(Button button, Object target, string method, UnityAction action)
+    {
+        for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+        {
+            if (button.onClick.GetPersistentTarget(i) == target && button.onClick.GetPersistentMethodName(i) == method)
+                return;
+        }
+
+        Undo.RecordObject(button, "Menu button click");
+        UnityEventTools.AddPersistentListener(button.onClick, action);
+    }
+
+    private static void Rename(GameObject button, string objectName, string label)
+    {
+        Undo.RecordObject(button, "Rename menu button");
+        button.name = objectName;
+
+        foreach (TMP_Text text in button.GetComponentsInChildren<TMP_Text>(true))
+        {
+            Undo.RecordObject(text, "Menu button text");
+            text.text = label;
+        }
+    }
+    private static void PlaceCoopPanel()
+    {
+        CoopLobbyUI lobby = Object.FindFirstObjectByType<CoopLobbyUI>(FindObjectsInactive.Include);
+        MainMenuClassSelector selector = Object.FindFirstObjectByType<MainMenuClassSelector>(FindObjectsInactive.Include);
+
+        if (lobby == null || selector == null)
+            return;
+
+        Toggle toggle = new SerializedObject(selector).FindProperty("coopToggle").objectReferenceValue as Toggle;
+
+        if (toggle == null)
+        {
+            Say("Co-op", "CoopPanel: no Co-op toggle to place it next to.", "OK");
+            return;
+        }
+
+        RectTransform panel = lobby.transform as RectTransform;
+        RectTransform toggleRect = toggle.transform as RectTransform;
+
+        if (panel == null || toggleRect == null || toggleRect.parent == null)
+            return;
+
+        if (panel.parent == toggleRect.parent || panel.IsChildOf(toggleRect.parent))
+        {
+            Say("Co-op", "CoopPanel is already next to the Co-op toggle (left as it is).", "OK");
+            return;
+        }
+
+        Undo.SetTransformParent(panel, toggleRect.parent, "Place Co-op Panel");
+        Undo.RecordObject(panel, "Place Co-op Panel");
+
+        // The same size per pixel as the toggle's text.
+        float scale = toggleRect.localScale.x;
+        panel.localScale = Vector3.one * scale;
+        panel.localRotation = Quaternion.identity;
+
+        // Bottom centre of the panel just above the toggle.
+        panel.anchorMin = toggleRect.anchorMin;
+        panel.anchorMax = toggleRect.anchorMax;
+        panel.pivot = new Vector2(0.5f, 0f);
+
+        float toggleTop = toggleRect.anchoredPosition.y +
+                          toggleRect.sizeDelta.y * (1f - toggleRect.pivot.y) * toggleRect.localScale.y;
+
+        panel.anchoredPosition3D = new Vector3(
+            toggleRect.anchoredPosition.x,
+            toggleTop + 10f * scale,
+            0f);
+
+        // Drawn on top of the class select art.
+        panel.SetAsLastSibling();
+
+        EditorSceneManager.MarkSceneDirty(panel.gameObject.scene);
+
+        Say("Co-op", "Moved CoopPanel next to the Co-op toggle (it was outside the camera). Move or scale it in the Scene view if you want it elsewhere.", "OK");
     }
     private static void BuildCoopPanel()
     {

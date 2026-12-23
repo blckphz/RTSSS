@@ -2,7 +2,8 @@ using System;
 using System.IO;
 using UnityEngine;
 
-// Writes and reads the run save (save.json in persistentDataPath).
+// Writes and reads the run save (save.json for single player,
+// save_coop.json for multiplayer, in persistentDataPath).
 //
 // - Saving is cheap to call: the data is kept in memory and written to
 //   disk once at the end of the frame, so several saves in one frame
@@ -19,8 +20,63 @@ public class GameSaverScript : MonoBehaviour
 {
     public static GameSaverScript Instance { get; private set; }
 
-    private string SavePath =>
-        Path.Combine(Application.persistentDataPath, "save.json");
+    // Two runs can be going at once: single player (save.json) and
+    // multiplayer, local or online (save_coop.json). The main menu picks
+    // the slot; Continue, Delete and the run's saves use that one.
+    public static bool MultiplayerSlot { get; private set; }
+
+    public static void UseSlot(bool multiplayer)
+    {
+        if (MultiplayerSlot == multiplayer)
+            return;
+
+        // A save made this frame still goes to its own file.
+        if (Instance != null)
+            Instance.Flush();
+
+        MultiplayerSlot = multiplayer;
+
+        if (Instance != null)
+        {
+            Instance.cachedData = null;
+            Instance.cacheValid = false;
+        }
+    }
+
+    private static string PathFor(bool multiplayer) =>
+        Path.Combine(Application.persistentDataPath, multiplayer ? "save_coop.json" : "save.json");
+
+    private string SavePath => PathFor(MultiplayerSlot);
+
+    // Before the split there was one save.json: a co-op run in it moves to
+    // the multiplayer slot (once).
+    private const string SplitPref = "SaveSlotsSplit";
+
+    private static void SplitOldSave()
+    {
+        if (PlayerPrefs.GetInt(SplitPref, 0) == 1)
+            return;
+
+        PlayerPrefs.SetInt(SplitPref, 1);
+
+        string solo = PathFor(false);
+        string coop = PathFor(true);
+
+        try
+        {
+            if (!File.Exists(solo) || File.Exists(coop))
+                return;
+
+            GameSaveData data = JsonUtility.FromJson<GameSaveData>(File.ReadAllText(solo));
+
+            if (data != null && !string.IsNullOrEmpty(data.coopSquadId))
+                File.Move(solo, coop);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Could not sort the old save: " + exception.Message);
+        }
+    }
 
     // The last data saved or loaded, and the file time it belongs to.
     private GameSaveData cachedData;
@@ -40,6 +96,8 @@ public class GameSaverScript : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        SplitOldSave();
     }
 
     // Save

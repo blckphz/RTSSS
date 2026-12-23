@@ -120,12 +120,49 @@ public static class CoopSession
             }
 
             Current = Mode.OnlineClient;
+            PeerConnected = true;
             JoinCode = code;
             LocalPlayers.SetOnly(1);
             Status("Joined. You are player 2.");
             OnPeerChanged?.Invoke(true);
         });
     }
+
+    // Host: the other player dropped mid-run. Hosting goes on, so they can
+    // rejoin with the same code; until they're back this PC plays both heroes.
+    public static bool PeerAway { get; private set; }
+
+    // Online: the other PC is connected right now.
+    public static bool PeerConnected { get; private set; }
+
+    public static void HoldForRejoin()
+    {
+        if (Current != Mode.OnlineHost)
+            return;
+
+        PeerAway = true;
+        LocalPlayers.SetAll();
+        Status("The other player left. You play both heroes until they rejoin with code " + JoinCode + ".");
+        RunNotice("PLAYER 2 LEFT");
+    }
+
+    // Host: the run went to the returning player; they play their hero again.
+    public static void PeerBack()
+    {
+        if (Current != Mode.OnlineHost)
+            return;
+
+        PeerAway = false;
+        LocalPlayers.SetOnly(0);
+        Status("Player 2 is back.");
+    }
+
+    public static void Notify(string text) => Status(text);
+
+    // A short notice for the running game (the turn banner shows it).
+    public static event Action<string> OnRunNotice;
+
+    public static void RunNotice(string text) => OnRunNotice?.Invoke(text);
 
     // The other PC left mid-run: this PC carries on with both heroes, like
     // local co-op on one PC.
@@ -134,15 +171,22 @@ public static class CoopSession
         if (!IsOnline)
             return;
 
+        PeerAway = false;
+        PeerConnected = false;
+
         transport?.Leave();
         Current = Mode.Local;
         JoinCode = "";
         LocalPlayers.SetAll();
         Status("The other player left. You now play both heroes.");
+        RunNotice(Current == Mode.Local ? "HOST LEFT" : "PLAYER LEFT");
     }
 
     public static void LeaveOnline()
     {
+        PeerAway = false;
+        PeerConnected = false;
+
         if (!IsOnline)
             return;
 
@@ -156,6 +200,7 @@ public static class CoopSession
     // The other player connected or dropped (called by the transport).
     public static void PeerChanged(bool connected)
     {
+        PeerConnected = connected;
         Status(connected ? "Player 2 connected." : "The other player left.");
         OnPeerChanged?.Invoke(connected);
     }

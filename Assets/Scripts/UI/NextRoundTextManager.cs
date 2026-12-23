@@ -24,6 +24,8 @@ public class NextRoundTextManager : MonoBehaviour
     [SerializeField] private Color enemyTurnColor = Color.red;
     [SerializeField] private Color victoryColor = new Color(1f, 0.84f, 0.35f);
     [SerializeField] private Color environmentTurnColor = new Color(0.45f, 0.85f, 0.95f);
+    [Tooltip("Online co-op notices (a player left, came back).")]
+    [SerializeField] private Color coopNoticeColor = new Color(1f, 0.7f, 0.35f);
 
     [Header("Victory")]
     [Tooltip("How long VICTORY stays on screen before it fades out.")]
@@ -190,10 +192,14 @@ public class NextRoundTextManager : MonoBehaviour
             roundManager.OnEnemyTurnStarted += ShowEnemyTurn;
             roundManager.OnEnvironmentTurnStarted += ShowEnvironmentTurn;
         }
+
+        CoopSession.OnRunNotice += ShowCoopNotice;
     }
 
     private void OnDestroy()
     {
+        CoopSession.OnRunNotice -= ShowCoopNotice;
+
         if (roundManager != null)
         {
             roundManager.OnEnemyTurnStarted -= ShowEnemyTurn;
@@ -263,6 +269,31 @@ public class NextRoundTextManager : MonoBehaviour
 
         if (barsShown)
             HideCinematicBarsAndReturnCamera();
+    }
+
+    // Online co-op: the same banner tells when a player left or came back.
+    // A turn banner on screen finishes first.
+    private Coroutine noticeRoutine;
+
+    public void ShowCoopNotice(string text)
+    {
+        if (string.IsNullOrEmpty(text) || !isActiveAndEnabled)
+            return;
+
+        if (noticeRoutine != null)
+            StopCoroutine(noticeRoutine);
+
+        noticeRoutine = StartCoroutine(CoopNoticeRoutine(text));
+    }
+
+    private IEnumerator CoopNoticeRoutine(string text)
+    {
+        while (IsAnimating)
+            yield return null;
+
+        PlayPlayerRoundStartSound();
+        ShowTurnBanner(text, false, coopNoticeColor);
+        noticeRoutine = null;
     }
 
     private void PlayEnemyRoundStartSound()

@@ -389,7 +389,7 @@ public class CardManager : MonoBehaviour
 
         // Local co-op: only the hand of the player whose part of the round
         // it is. (Online each PC only holds its own hand anyway.)
-        bool splitHands = GameSession.Instance != null && GameSession.Instance.IsCoop && !CoopSession.IsOnline;
+        bool splitHands = GameSession.Instance != null && GameSession.Instance.IsCoop && (!CoopSession.IsOnline || CoopSession.PeerAway);
         List<CardUI> shown = new List<CardUI>(hand.Count);
 
         foreach (CardUI held in hand)

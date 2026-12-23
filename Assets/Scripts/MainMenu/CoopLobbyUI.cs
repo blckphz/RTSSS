@@ -78,8 +78,45 @@ public class CoopLobbyUI : MonoBehaviour
             button.onClick.RemoveListener(action);
     }
 
+    // The main menu's Single Player / Multi Player buttons. Single player
+    // hides the co-op panel and toggle; multi player shows them, on Local
+    // (Online is one click away in the panel).
+    public void ChooseSinglePlayer()
+    {
+        PickSolo();
+        ShowCoopControls(false);
+    }
+
+    // Each mode has its own save; Continue shows that mode's run.
+    private static void UseSaveSlot(bool multiplayer)
+    {
+        GameSaverScript.UseSlot(multiplayer);
+
+        MainMenuClassSelector selector = FindFirstObjectByType<MainMenuClassSelector>(FindObjectsInactive.Include);
+
+        if (selector != null)
+            selector.RefreshContinueButton();
+    }
+
+    public void ChooseMultiPlayer()
+    {
+        ShowCoopControls(true);
+
+        if (!CoopSession.IsOnline)
+            PickLocal();
+    }
+
+    private void ShowCoopControls(bool show)
+    {
+        if (coopToggle != null)
+            coopToggle.gameObject.SetActive(show);
+
+        gameObject.SetActive(show);
+    }
+
     public void PickSolo()
     {
+        UseSaveSlot(false);
         onlineMode = false;
         CoopSession.PlaySolo();
         SetCoop(false);
@@ -89,6 +126,7 @@ public class CoopLobbyUI : MonoBehaviour
 
     public void PickLocal()
     {
+        UseSaveSlot(true);
         onlineMode = false;
         CoopSession.PlayLocal();
         SetCoop(true);
@@ -98,6 +136,7 @@ public class CoopLobbyUI : MonoBehaviour
 
     public void PickOnline()
     {
+        UseSaveSlot(true);
         onlineMode = true;
         SetCoop(true);
         ShowStatus(CoopSession.HasTransport

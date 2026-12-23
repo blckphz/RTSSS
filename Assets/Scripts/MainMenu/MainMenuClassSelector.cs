@@ -222,10 +222,27 @@ public class MainMenuClassSelector : MonoBehaviour
 
         // Online: each PC has its own save, so a saved run can't be shared
         // yet. Start a new run together instead.
+        // Online: the host continues its saved co-op run and sends it to
+        // the other PC, which loads it too.
         if (CoopSession.IsOnline)
         {
-            Debug.Log("Online co-op: Continue isn't available online yet; start a new run.");
-            return;
+            if (!CoopNet.IsHost)
+            {
+                CoopSession.Notify("The host continues the run.");
+                return;
+            }
+
+            if (!CoopSession.PeerConnected)
+            {
+                CoopSession.Notify("Wait for player 2 to join before continuing.");
+                return;
+            }
+
+            if (!CoopNet.SendSavedRun(GameSaverScript.Instance.LoadGame()))
+            {
+                CoopSession.Notify("This save is a solo run. Start a new run together instead.");
+                return;
+            }
         }
 
         continuing = true;
@@ -316,6 +333,9 @@ public class MainMenuClassSelector : MonoBehaviour
         // both PCs (CoopNet passes it in).
         GameRandom.InitState(pendingSeed != 0 ? pendingSeed : GameRandom.NewSeed());
         pendingSeed = 0;
+
+        // Single player and multiplayer keep separate saves.
+        GameSaverScript.UseSlot(CoopSelected || CoopSession.IsOnline);
 
         // The new run writes its own save once the starting upgrade
         // is picked. Until then an old save must not be continuable.

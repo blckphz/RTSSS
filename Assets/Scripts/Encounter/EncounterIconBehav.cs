@@ -137,7 +137,8 @@ public class IconBehav :
     {
         if (CoopNet.Intercepts)
         {
-            if (CoopNet.IsHost)
+            // Host: not while the returning player is still loading the run.
+            if (CoopNet.IsHost && !CoopNet.RejoinLoading)
                 CoopNet.SubmitNode(CoopNet.MapNodeIndex(this));
 
             return;

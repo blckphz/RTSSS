@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Online co-op, lockstep: both PCs run the same game and only player
 // actions travel over the network.
@@ -119,11 +121,27 @@ public static class CoopNet
     // goes back to solo; the host keeps waiting for someone to join.
     private static void OnPeerChanged(bool connected)
     {
-        if (connected || !CoopSession.IsOnline)
+        if (!CoopSession.IsOnline)
             return;
 
-        bool inRun = Object.FindAnyObjectByType<RoundManager>(FindObjectsInactive.Include) != null ||
-                     Object.FindAnyObjectByType<IconBehav>(FindObjectsInactive.Include) != null;
+        // Host: someone joined mid-run: the player who dropped, coming back.
+        if (connected)
+        {
+            if (IsHost && InRun() && GameSession.Instance != null && GameSession.Instance.IsCoop)
+            {
+                CoopSession.HoldForRejoin();
+                rejoinWaiting = true;
+                CoopSession.RunNotice("PLAYER 2 RECONNECTED");
+                Debug.Log("Online co-op: player 2 is back; they take over at the next safe point (on the map).");
+            }
+
+            return;
+        }
+
+        rejoinWaiting = false;
+        rejoinSent = false;
+
+        bool inRun = InRun();
 
         if (inRun)
         {
@@ -131,7 +149,12 @@ public static class CoopNet
             while (pending.Count > 0)
                 RunPending(pending.Dequeue());
 
-            CoopSession.ContinueLocally();
+            // The host keeps hosting so they can rejoin; the joining PC can't
+            // host, so it carries on alone.
+            if (IsHost)
+                CoopSession.HoldForRejoin();
+            else
+                CoopSession.ContinueLocally();
 
             CardManager cards = Object.FindAnyObjectByType<CardManager>(FindObjectsInactive.Include);
 
@@ -171,6 +194,12 @@ public static class CoopNet
         // Menus (class picks, starting the run): not lockstep.
         if (channel == "menu")
         {
+            if (action.StartsWith("rejoin" + Sep))
+            {
+                OnRejoinMessage(action.Split(Sep));
+                return;
+            }
+
             MenuMessage?.Invoke(action.Split(Sep));
             return;
         }
@@ -208,8 +237,221 @@ public static class CoopNet
 
     public static int PendingCount => pending.Count;
 
+    // ------------------------------------------------------------
+    // Rejoin: the other player dropped mid-run and joins again with the
+    // same code. The host plays both heroes until the next safe point (on
+    // the map, no fight or reward screen open), then sends the run (the
+    // save: map, both classes, upgrades, health and the dice position).
+    // The returning PC loads it like Continue and plays its hero again.
+    // ------------------------------------------------------------
+
+    // Host: they're back; the run goes out at the next safe point.
+    private static bool rejoinWaiting;
+
+    // Host: sent, the returning PC is loading it (map clicks wait).
+    private static bool rejoinSent;
+    private static float rejoinSentAt;
+    private const float RejoinLoadTimeout = 60f;
+
+    public static bool RejoinLoading => rejoinSent;
+
+    // Joining PC: the run being received, and loading.
+    private static StringBuilder incomingRun;
+    private static int incomingParts;
+    private static int receivedParts;
+    private static bool loadingRejoinedRun;
+
+    private const int ChunkSize = 900;
+
+    private static bool InRun() =>
+        Object.FindAnyObjectByType<RoundManager>(FindObjectsInactive.Include) != null ||
+        Object.FindAnyObjectByType<IconBehav>(FindObjectsInactive.Include) != null;
+
+    private static void PumpRejoin()
+    {
+        if (!CoopSession.IsOnline)
+            return;
+
+        if (IsHost)
+        {
+            if (rejoinSent && Time.unscaledTime - rejoinSentAt > RejoinLoadTimeout)
+            {
+                rejoinSent = false;
+                Debug.LogWarning("Online co-op: the returning player didn't confirm loading; carrying on.");
+            }
+
+            if (!rejoinWaiting || !AtSafePoint(out LevelMapManager map))
+                return;
+
+            rejoinWaiting = false;
+            SendRun(map);
+            return;
+        }
+
+        // Joining PC: tell the host once the received run is up.
+        if (loadingRejoinedRun && AtSafePoint(out _))
+        {
+            loadingRejoinedRun = false;
+            SendMenu("rejoin", "loaded");
+            Debug.Log("Online co-op: rejoined the run.");
+        }
+    }
+
+    private static bool AtSafePoint(out LevelMapManager map)
+    {
+        map = Object.FindAnyObjectByType<LevelMapManager>();
+
+        if (map == null || !map.IsMapGenerated() || !map.IsMapVisible())
+            return false;
+
+        EncounterManager encounter = Object.FindAnyObjectByType<EncounterManager>();
+
+        if (encounter != null && encounter.IsEncounterRunning())
+            return false;
+
+        UpgradeChoiceUI choice = Object.FindAnyObjectByType<UpgradeChoiceUI>();
+
+        if (choice != null && choice.IsOpen)
+            return false;
+
+        return !TransitionManager.IsAnyTransitionPlaying() && GameSaverScript.Instance != null;
+    }
+
+    private static void SendRun(LevelMapManager map)
+    {
+        // A fresh save: it holds where the dice are right now.
+        map.SaveMap();
+
+        GameSaveData data = GameSaverScript.Instance.LoadGame();
+
+        if (data == null)
+        {
+            rejoinWaiting = true;
+            return;
+        }
+
+        SendRunData(data);
+
+        // From here on they play their own hero again.
+        CoopSession.PeerBack();
+    }
+
+    // Host, main menu: Continue a saved co-op run together. The other PC
+    // gets the save and loads it too.
+    public static bool SendSavedRun(GameSaveData data)
+    {
+        if (!IsHost || !CoopSession.PeerConnected || data == null || string.IsNullOrEmpty(data.coopSquadId))
+            return false;
+
+        SendRunData(data);
+        return true;
+    }
+
+    private static void SendRunData(GameSaveData data)
+    {
+        string payload = System.Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonUtility.ToJson(data)));
+        int parts = (payload.Length + ChunkSize - 1) / ChunkSize;
+
+        SendMenu("rejoin", "begin", parts.ToString(CultureInfo.InvariantCulture));
+
+        for (int i = 0; i < parts; i++)
+        {
+            int start = i * ChunkSize;
+            SendMenu("rejoin", "part", payload.Substring(start, Mathf.Min(ChunkSize, payload.Length - start)));
+        }
+
+        SendMenu("rejoin", "end");
+
+        rejoinSent = true;
+        rejoinSentAt = Time.unscaledTime;
+
+        Debug.Log("Online co-op: sent the run to the returning player (" + parts + " parts).");
+    }
+
+    // "rejoin|..." on the menu channel.
+    private static void OnRejoinMessage(string[] parts)
+    {
+        if (parts.Length < 2)
+            return;
+
+        if (IsHost)
+        {
+            if (parts[1] == "loaded")
+            {
+                rejoinSent = false;
+                CoopSession.Notify("Player 2 rejoined the run.");
+                CoopSession.RunNotice("PLAYER 2 IS BACK");
+            }
+
+            return;
+        }
+
+        switch (parts[1])
+        {
+            case "begin" when parts.Length >= 3:
+                int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out incomingParts);
+                incomingRun = new StringBuilder();
+                receivedParts = 0;
+                CoopSession.Notify("Rejoining the run...");
+                break;
+
+            case "part" when parts.Length >= 3 && incomingRun != null:
+                incomingRun.Append(parts[2]);
+                receivedParts++;
+                break;
+
+            case "end" when incomingRun != null:
+                string payload = incomingRun.ToString();
+                incomingRun = null;
+
+                if (receivedParts != incomingParts)
+                {
+                    Debug.LogWarning("Online co-op: the run arrived incomplete.");
+                    return;
+                }
+
+                LoadRejoinedRun(payload);
+                break;
+        }
+    }
+
+    private static void LoadRejoinedRun(string payload)
+    {
+        GameSaveData data;
+
+        try
+        {
+            data = JsonUtility.FromJson<GameSaveData>(Encoding.UTF8.GetString(System.Convert.FromBase64String(payload)));
+        }
+        catch (System.Exception exception)
+        {
+            Debug.LogWarning("Online co-op: couldn't read the run: " + exception.Message);
+            return;
+        }
+
+        if (data == null || GameSaverScript.Instance == null || GameSession.Instance == null)
+            return;
+
+        // The shared run becomes this PC's multiplayer save and loads like Continue.
+        GameSaverScript.UseSlot(true);
+        GameSaverScript.Instance.SaveGame(data);
+        GameSaverScript.Instance.Flush();
+        GameSession.Instance.BeginLoadingSavedRun();
+
+        pending.Clear();
+        loadingRejoinedRun = true;
+
+        TransitionManager transition = Object.FindAnyObjectByType<TransitionManager>();
+
+        if (transition != null && Object.FindAnyObjectByType<MainMenuClassSelector>() != null)
+            transition.MoveScene();
+        else
+            SceneManager.LoadScene("GameScene");
+    }
+
     private static void Pump()
     {
+        PumpRejoin();
         if (pending.Count == 0)
             return;
 
