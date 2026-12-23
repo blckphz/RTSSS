@@ -57,12 +57,28 @@ public class UpgradeCardUI : MonoBehaviour
     {
         Vector2 direction = throwDirection.sqrMagnitude > 0.001f
             ? throwDirection.normalized
-            : Vector2.up;
+            : Vector2.right;
 
         float tilt = -direction.x * flightTiltAngle;
 
         return targetRotation *
                Quaternion.Euler(0f, 0f, tilt);
+    }
+
+    // The card art sits left of the root's pivot, so tilting the root swings
+    // the art up or down. Returns the Y shift that keeps the art level.
+    public float GetTiltHeightCorrection(
+        Quaternion uprightRotation,
+        Quaternion currentRotation,
+        Vector3 currentScale)
+    {
+        Vector3 artCenter = Vector3.Scale(
+            backgroundImage.rectTransform.localPosition,
+            currentScale
+        );
+
+        return (uprightRotation * artCenter).y -
+               (currentRotation * artCenter).y;
     }
 
     public IEnumerator PlayDealAnimation(
@@ -83,12 +99,6 @@ public class UpgradeCardUI : MonoBehaviour
         Quaternion tiltedRotation =
             GetTiltedRotation(targetRotation, throwDirection);
 
-        Vector3 middlePoint =
-            (startPosition + targetPosition) * 0.5f;
-
-        Vector3 controlPoint =
-            middlePoint + Vector3.up * arcHeight;
-
         duration = Mathf.Max(0.05f, duration);
 
         rectTransform.localPosition = startPosition;
@@ -103,17 +113,10 @@ public class UpgradeCardUI : MonoBehaviour
 
             float t = Mathf.Clamp01(elapsed / duration);
 
+            // Smooth movement.
             float easedT = 1f - Mathf.Pow(1f - t, 3f);
 
-            float inverseT = 1f - easedT;
-
-            Vector3 position =
-                inverseT * inverseT * startPosition +
-                2f * inverseT * easedT * controlPoint +
-                easedT * easedT * targetPosition;
-
-            rectTransform.localPosition = position;
-
+            // Flight scale animation.
             float scaleProgress = Mathf.Sin(t * Mathf.PI);
 
             float currentScale = Mathf.Lerp(
@@ -125,15 +128,30 @@ public class UpgradeCardUI : MonoBehaviour
             rectTransform.localScale =
                 targetScale * currentScale;
 
-            // Keep the card tilted throughout its flight.
+            // Keep card tilted during flight.
             rectTransform.localRotation = tiltedRotation;
+
+            // Straight-line movement, with the art kept level while tilted.
+            Vector3 position = Vector3.Lerp(
+                startPosition,
+                targetPosition,
+                easedT
+            );
+
+            position.y += GetTiltHeightCorrection(
+                targetRotation,
+                tiltedRotation,
+                rectTransform.localScale
+            );
+
+            rectTransform.localPosition = position;
 
             yield return null;
         }
 
-        // Land tilted and remain tilted until hovered.
+        // Exact final position.
         rectTransform.localPosition = targetPosition;
-        rectTransform.localRotation = tiltedRotation;
+        rectTransform.localRotation = targetRotation;
         rectTransform.localScale = targetScale;
 
         if (AudioFXManager.Instance != null)

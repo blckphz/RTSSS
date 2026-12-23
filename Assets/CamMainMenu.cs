@@ -187,6 +187,9 @@ public class CamMainMenu : MonoBehaviour
         }
     }
 
+    // Zoomed in on the class select (or on the way there).
+    public bool IsAtTarget => _isAtTarget;
+
     // First zoom
 
     public void GoToTarget()

@@ -28,6 +28,16 @@ public static class CoopSession
 
     public static bool HasTransport => transport != null;
 
+    // Host or Join was pressed and hasn't answered yet.
+    public static bool Connecting { get; private set; }
+
+    // Goes up with every Host, Join and leave: an answer to an older
+    // attempt (the player picked another mode meanwhile) is dropped.
+    private static int attempt;
+
+    // Online: the host may start once player 2 is in.
+    public static bool CanStartOnline => Current == Mode.OnlineHost && PeerConnected;
+
     // The network package's adapter registers itself here.
     public static void SetTransport(ICoopTransport newTransport)
     {
@@ -75,10 +85,20 @@ public static class CoopSession
             return;
         }
 
-        Status("Hosting...");
+        int mine = ++attempt;
+        Connecting = true;
+        Status("Creating your game...");
 
         transport.Host(code =>
         {
+            if (mine != attempt)
+            {
+                DropLateAnswer();
+                return;
+            }
+
+            Connecting = false;
+
             if (string.IsNullOrEmpty(code))
             {
                 Status("Could not host.");
@@ -88,7 +108,7 @@ public static class CoopSession
             Current = Mode.OnlineHost;
             JoinCode = code;
             LocalPlayers.SetOnly(0);
-            Status("Hosting. Code: " + code + " - waiting for player 2.");
+            Status("Give the code to your friend. Battle unlocks when they join.");
         });
     }
 
@@ -109,10 +129,20 @@ public static class CoopSession
             return;
         }
 
+        int mine = ++attempt;
+        Connecting = true;
         Status("Joining " + code + "...");
 
         transport.Join(code, joined =>
         {
+            if (mine != attempt)
+            {
+                DropLateAnswer();
+                return;
+            }
+
+            Connecting = false;
+
             if (!joined)
             {
                 Status("Could not join " + code + ".");
@@ -123,9 +153,17 @@ public static class CoopSession
             PeerConnected = true;
             JoinCode = code;
             LocalPlayers.SetOnly(1);
-            Status("Joined. You are player 2.");
+            Status("You're in. The host starts the battle.");
             OnPeerChanged?.Invoke(true);
         });
+    }
+
+    // Closes the connection a dropped attempt made, unless a newer attempt
+    // or game is using the transport.
+    private static void DropLateAnswer()
+    {
+        if (!Connecting && !IsOnline)
+            transport?.Leave();
     }
 
     // Host: the other player dropped mid-run. Hosting goes on, so they can
@@ -184,6 +222,8 @@ public static class CoopSession
 
     public static void LeaveOnline()
     {
+        attempt++;
+        Connecting = false;
         PeerAway = false;
         PeerConnected = false;
 
@@ -201,7 +241,9 @@ public static class CoopSession
     public static void PeerChanged(bool connected)
     {
         PeerConnected = connected;
-        Status(connected ? "Player 2 connected." : "The other player left.");
+        Status(!connected ? "The other player left. Battle unlocks when someone joins."
+            : Current == Mode.OnlineHost ? "Player 2 is in. Press Battle to start."
+            : "Connected.");
         OnPeerChanged?.Invoke(connected);
     }
 

@@ -140749,6 +140749,7 @@ MonoBehaviour:
   lineWalkPreview: {fileID: 0}
   delayBetweenUnits: 0.5
   readyLabel: {fileID: 855887544}
+  waitingPlayerUnitAlpha: 0.8
 --- !u!114 &341319204
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -141002,6 +141003,7 @@ MonoBehaviour:
   enemyTurnColor: {r: 1, g: 0, b: 0, a: 1}
   victoryColor: {r: 1, g: 0.84, b: 0.35, a: 1}
   environmentTurnColor: {r: 0.45, g: 0.85, b: 0.95, a: 1}
+  coopNoticeColor: {r: 1, g: 0.7, b: 0.35, a: 1}
   victoryVisibleDuration: 1.1
   victoryClip: {fileID: 8300000, guid: 11204586436c4512876efa16ca75b1ca, type: 3}
   victoryVolume: 0.9
@@ -141431,6 +141433,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   updateManager: {fileID: 1761333597}
   tooltip: {fileID: 0}
+  displayedPlayer: 0
   perkImages:
   - {fileID: 780492512}
   - {fileID: 1998030323}
@@ -161873,7 +161876,7 @@ Camera:
   far clip plane: 1000
   field of view: 34
   orthographic: 1
-  orthographic size: 2.9318182
+  orthographic size: 12.272727
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2

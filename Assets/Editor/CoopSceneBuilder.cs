@@ -387,6 +387,10 @@ public static class CoopSceneBuilder
         if (lobby == null || selector == null)
             return;
 
+        // The online menu is a screen of its own now: nothing to place.
+        if (lobby.GetComponent<Canvas>() != null)
+            return;
+
         Toggle toggle = new SerializedObject(selector).FindProperty("coopToggle").objectReferenceValue as Toggle;
 
         if (toggle == null)

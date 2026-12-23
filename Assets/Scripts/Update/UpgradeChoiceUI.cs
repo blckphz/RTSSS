@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
@@ -12,6 +11,7 @@ public class UpgradeChoiceUI : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private UpdateManager updateManager;
+    private PerkUI perkUI;
 
     [Header("UI")]
     [SerializeField] private GameObject upgradeCanvas;
@@ -40,12 +40,12 @@ public class UpgradeChoiceUI : MonoBehaviour
     [SerializeField] private float throwStagger = 0.18f;
 
     [Header("Throw Directions")]
-    [SerializeField] private Vector2 firstCardDirection = new Vector2(-1f, 1f);
-    [SerializeField] private Vector2 middleCardDirection = new Vector2(0f, 1f);
-    [SerializeField] private Vector2 thirdCardDirection = new Vector2(1f, 1f);
+    [SerializeField] private Vector2 firstCardDirection = new Vector2(-1f, 0f);
+    [SerializeField] private Vector2 middleCardDirection = new Vector2(0f, 0f);
+    [SerializeField] private Vector2 thirdCardDirection = new Vector2(1f, 0f);
 
     [Header("Throw Arc")]
-    [SerializeField] private float throwArcHeight = 250f;
+    [SerializeField] private float throwArcHeight = 0f;
 
     [Header("Offscreen Spawn")]
     [SerializeField] private float offscreenPadding = 250f;
@@ -123,11 +123,10 @@ public class UpgradeChoiceUI : MonoBehaviour
     private UpgradeSO.Rarity currentRarity;
     private bool currentRingsOnly;
 
-    // Local co-op: whose pick this is. Every reward is offered to player 1,
-    // then to player 2 from their own class.
     private int currentPlayer;
 
-    private static bool IsCoop => GameSession.Instance != null && GameSession.Instance.IsCoop;
+    private static bool IsCoop =>
+        GameSession.Instance != null && GameSession.Instance.IsCoop;
 
     private void ForEachPlayer(Action<Action> show, Action onSelected)
     {
@@ -151,15 +150,28 @@ public class UpgradeChoiceUI : MonoBehaviour
         });
     }
 
-    private void SetPlayer(int player)
+    public void SetPlayer(int player)
     {
-        currentPlayer = player;
+        currentPlayer = Mathf.Clamp(player, 0, 1);
+
+        if (perkUI == null)
+            perkUI = FindFirstObjectByType<PerkUI>();
+
+        if (perkUI != null)
+            perkUI.SetPlayer(currentPlayer);
 
         if (playerLabel == null)
             return;
 
         playerLabel.gameObject.SetActive(IsCoop);
-        playerLabel.text = player == 0 ? "Player 1 picks" : "Player 2 picks";
+
+        playerLabel.text =
+            currentPlayer == 0 ? "Player 1 picks" : "Player 2 picks";
+    }
+
+    public void ShowPlayerPerks(int player)
+    {
+        SetPlayer(player);
     }
 
     private void Awake()
@@ -226,12 +238,29 @@ public class UpgradeChoiceUI : MonoBehaviour
                 scaleBlend
             );
 
+            KeepCardLevel(i);
+
             float brightness = isHovering[i]
                 ? hoverBrightness
                 : normalBrightness;
 
             UpdateCardBrightness(i, brightnessBlend, brightness);
         }
+    }
+
+    // Tilted cards rest at the same height as the upright middle card.
+    private void KeepCardLevel(int index)
+    {
+        Transform card = upgradeCardParents[index];
+        Vector3 position = originalPositions[index];
+
+        position.y += cardInstances[index].GetTiltHeightCorrection(
+            originalRotations[index],
+            card.localRotation,
+            card.localScale
+        );
+
+        card.localPosition = position;
     }
 
     private void UpdateCardBrightness(
@@ -409,9 +438,19 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
+
     private void InitializeCards()
     {
         SetupCardCanvases();
+
+        // Use the middle card as the reference for the shared Y.
+        RectTransform middleCard =
+            upgradeCardParents[1] as RectTransform;
+
+        if (middleCard == null)
+            return;
+
+        float sharedY = middleCard.localPosition.y;
 
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
@@ -427,17 +466,20 @@ public class UpgradeChoiceUI : MonoBehaviour
             originalRotations[i] = cardRect.localRotation;
             tiltedRotations[i] = originalRotations[i];
 
-            Vector3 spacingOffset = new Vector3(
-                (i - 1) * additionalCardSpacing,
-                0f,
-                0f
-            );
+            // Horizontal spacing only.
+            float horizontalOffset =
+                (i - 1) * additionalCardSpacing;
 
+            // Optional offset for the first card.
             if (i == 0)
-                spacingOffset += (Vector3)firstCardOffset;
+                horizontalOffset += firstCardOffset.x;
 
-            originalPositions[i] =
-                cardRect.localPosition + spacingOffset;
+            // Force every card to have the exact same landing Y.
+            originalPositions[i] = new Vector3(
+                cardRect.localPosition.x + horizontalOffset,
+                sharedY,
+                cardRect.localPosition.z
+            );
 
             cardRect.localPosition = originalPositions[i];
             cardRect.localRotation = originalRotations[i];
@@ -466,6 +508,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             );
         }
     }
+
 
     public void OnCardHoverEnter(int index)
     {
@@ -524,6 +567,8 @@ public class UpgradeChoiceUI : MonoBehaviour
         RestoreCardSorting();
     }
 
+    // STARTING SELECTION ORDER
+
     public void ShowStartingUpgradeChoice(Action onSelected = null)
     {
         ShowStartingArtifactChoice(onSelected);
@@ -531,9 +576,30 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public void ShowStartingArtifactChoice(Action onSelected = null)
     {
-        ForEachPlayer(ShowArtifactSelection, () =>
+        SetPlayer(0);
+
+        ShowArtifactSelection(() =>
         {
-            ShowStartingRingChoice(onSelected);
+            ShowRingSelection(() =>
+            {
+                if (!IsCoop)
+                {
+                    SetPlayer(0);
+                    onSelected?.Invoke();
+                    return;
+                }
+
+                SetPlayer(1);
+
+                ShowArtifactSelection(() =>
+                {
+                    ShowRingSelection(() =>
+                    {
+                        SetPlayer(0);
+                        onSelected?.Invoke();
+                    });
+                });
+            });
         });
     }
 
@@ -542,21 +608,7 @@ public class UpgradeChoiceUI : MonoBehaviour
         ForEachPlayer(ShowRingSelection, onSelected);
     }
 
-    private void ShowRingSelection(Action onSelected)
-    {
-        if (!GetUpdateManager())
-        {
-            onSelected?.Invoke();
-            return;
-        }
-
-        ShowChoices(
-            GetAvailableUpgrades(default, true),
-            onSelected,
-            default,
-            true
-        );
-    }
+    // NORMAL ARTIFACT AND RING SELECTIONS
 
     public void ShowArtifactChoices(Action onSelected = null)
     {
@@ -582,6 +634,22 @@ public class UpgradeChoiceUI : MonoBehaviour
     public void ShowRingChoices(Action onSelected = null)
     {
         ForEachPlayer(ShowRingSelection, onSelected);
+    }
+
+    private void ShowRingSelection(Action onSelected)
+    {
+        if (!GetUpdateManager())
+        {
+            onSelected?.Invoke();
+            return;
+        }
+
+        ShowChoices(
+            GetAvailableUpgrades(default, true),
+            onSelected,
+            default,
+            true
+        );
     }
 
     private bool GetUpdateManager()
@@ -722,7 +790,6 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (remainingRerolls <= 0 || !CanReroll())
             return;
 
-        // Online: same as picks.
         if (CoopNet.Intercepts)
         {
             if (LocalPlayers.CanControl(currentPlayer))
@@ -1021,7 +1088,6 @@ public class UpgradeChoiceUI : MonoBehaviour
             SetCardBrightnessInstant(i, normalBrightness);
         }
 
-        // Calculate three separate positions on the same horizontal row.
         Vector3[] spawnPositions = GetCardSpawnPositions();
 
         bool firstCard = true;
@@ -1058,6 +1124,7 @@ public class UpgradeChoiceUI : MonoBehaviour
             {
                 upgradeCardParents[i].localScale = originalScales[i];
                 upgradeCardParents[i].localRotation = tiltedRotations[i];
+                KeepCardLevel(i);
             }
         }
 
@@ -1070,7 +1137,7 @@ public class UpgradeChoiceUI : MonoBehaviour
         RefreshHoverAfterLanding();
     }
 
-    // Creates three horizontally aligned spawn positions.
+    // All cards now spawn on one horizontal line.
     private Vector3[] GetCardSpawnPositions()
     {
         Vector3[] spawnPositions = new Vector3[CHOICE_COUNT];
@@ -1079,14 +1146,17 @@ public class UpgradeChoiceUI : MonoBehaviour
 
         if (parentRect == null)
         {
+            float spawnY = originalPositions[1].y -
+                           Screen.height -
+                           offscreenPadding;
+
             for (int i = 0; i < CHOICE_COUNT; i++)
             {
-                spawnPositions[i] = originalPositions[1] +
-                    new Vector3(
-                        (i - 1) * additionalCardSpacing,
-                        -Screen.height - offscreenPadding,
-                        0f
-                    );
+                spawnPositions[i] = new Vector3(
+                    originalPositions[i].x,
+                    spawnY,
+                    originalPositions[i].z
+                );
             }
 
             return spawnPositions;
@@ -1111,7 +1181,6 @@ public class UpgradeChoiceUI : MonoBehaviour
                 centerWorldPosition
             );
 
-        // All three cards use exactly the same vertical spawn level.
         centerScreenPosition.y = -offscreenPadding;
 
         bool converted =
@@ -1125,13 +1194,13 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!converted)
             return spawnPositions;
 
+        // IMPORTANT:
+        // Every card gets the exact same Y coordinate.
+        // Only the X coordinate changes.
         for (int i = 0; i < CHOICE_COUNT; i++)
         {
-            float horizontalOffset =
-                (i - 1) * additionalCardSpacing;
-
             spawnPositions[i] = new Vector3(
-                centerLocalPosition.x + horizontalOffset,
+                originalPositions[i].x,
                 centerLocalPosition.y,
                 originalPositions[i].z
             );
@@ -1210,15 +1279,20 @@ public class UpgradeChoiceUI : MonoBehaviour
         }
     }
 
-    // Online: a pick or reroll from the network (CoopNet).
-    // True once this player's choices are up and can be picked (the cards
-    // have landed): a pick from the network waits for this.
+    // ONLINE MULTIPLAYER SUPPORT
+
     public bool AcceptsPick(int player) =>
-        IsOpen && selectionInProgress && entranceAnimationFinished && currentPlayer == player;
+        IsOpen &&
+        selectionInProgress &&
+        entranceAnimationFinished &&
+        currentPlayer == player;
 
     public bool PickFromNetwork(int player, int index)
     {
-        if (!AcceptsPick(player) || index < 0 || index >= CHOICE_COUNT || currentChoices[index] == null)
+        if (!AcceptsPick(player) ||
+            index < 0 ||
+            index >= CHOICE_COUNT ||
+            currentChoices[index] == null)
             return false;
 
         SelectUpgrade(index);
@@ -1227,7 +1301,9 @@ public class UpgradeChoiceUI : MonoBehaviour
 
     public bool RerollFromNetwork(int player)
     {
-        if (!AcceptsPick(player) || remainingRerolls <= 0 || !CanReroll())
+        if (!AcceptsPick(player) ||
+            remainingRerolls <= 0 ||
+            !CanReroll())
             return false;
 
         RerollChoices();
@@ -1239,12 +1315,14 @@ public class UpgradeChoiceUI : MonoBehaviour
         if (!selectionInProgress || !entranceAnimationFinished)
             return;
 
-        // Online: only the picking player's PC picks, and the pick goes
-        // through the host so both PCs take the same one.
         if (CoopNet.Intercepts)
         {
-            if (LocalPlayers.CanControl(currentPlayer) && index >= 0 && index < CHOICE_COUNT)
+            if (LocalPlayers.CanControl(currentPlayer) &&
+                index >= 0 &&
+                index < CHOICE_COUNT)
+            {
                 CoopNet.SubmitPick(currentPlayer, index);
+            }
 
             return;
         }

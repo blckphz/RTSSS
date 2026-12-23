@@ -99,12 +99,13 @@ public class RoundManager : MonoBehaviour
     {
         current = this;
         FindReferences();
+        ActivePlayerChanged?.Invoke(activePlayer);
+
         BuildUnitDelay();
 
         SetAllInfoTriggersDisabled(false);
         EnablePlayerTurnInteraction();
     }
-
     private void OnValidate()
     {
         BuildUnitDelay();

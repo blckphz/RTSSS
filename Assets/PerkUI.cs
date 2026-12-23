@@ -1,3 +1,4 @@
+
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,11 +11,14 @@ public class PerkUI : MonoBehaviour
     [SerializeField] private UpdateManager updateManager;
     [SerializeField] private tooltipManager tooltip;
 
+    [Header("Player")]
+    [Tooltip("Player 1 = 0, Player 2 = 1")]
+    [SerializeField] private int displayedPlayer = 0;
+
     [Header("Perk Image Slots")]
     [SerializeField] private Image[] perkImages;
 
     [Header("Stack Badges")]
-    [Tooltip("One per perk slot, in the same order. Shown when a ring was bought more than once.")]
     [SerializeField] private GameObject[] countBadges;
     [SerializeField] private TMP_Text[] countTexts;
 
@@ -23,6 +27,24 @@ public class PerkUI : MonoBehaviour
     private List<UpgradeSO> displayedPerks =
         new List<UpgradeSO>();
 
+    private void Awake()
+    {
+        displayedPlayer = Mathf.Clamp(displayedPlayer, 0, 1);
+    }
+
+    private void OnEnable()
+    {
+        RoundManager.ActivePlayerChanged += HandleActivePlayerChanged;
+
+        // Initialize using the currently active player.
+        SetPlayer(RoundManager.ActivePlayer);
+    }
+
+    private void OnDisable()
+    {
+        RoundManager.ActivePlayerChanged -= HandleActivePlayerChanged;
+    }
+
     private void Start()
     {
         if (updateManager == null)
@@ -30,7 +52,6 @@ public class PerkUI : MonoBehaviour
 
         FindTooltip();
 
-        // Add hover handlers to all perk images
         for (int i = 0; i < perkImages.Length; i++)
         {
             if (perkImages[i] == null)
@@ -54,15 +75,44 @@ public class PerkUI : MonoBehaviour
     private void Update()
     {
         if (updateManager == null)
+            updateManager = UpdateManager.Instance;
+
+        if (updateManager == null)
             return;
 
         List<UpgradeSO> purchased = DistinctPerks();
 
+        int total =
+            updateManager.GetPurchasedUpgrades(displayedPlayer).Count;
+
         if (!ArePerksTheSame(purchased) ||
-            updateManager.GetPurchasedUpgrades().Count != displayedTotal)
+            total != displayedTotal)
         {
             RefreshPerks();
         }
+    }
+
+    // Called whenever RoundManager changes the active player.
+    private void HandleActivePlayerChanged(int player)
+    {
+        SetPlayer(player);
+    }
+
+    // Switch the shared display to the selected player.
+    public void SetPlayer(int player)
+    {
+        displayedPlayer = Mathf.Clamp(player, 0, 1);
+
+        displayedPerks.Clear();
+        displayedTotal = -1;
+
+        HidePerkTooltip();
+        RefreshPerks();
+    }
+
+    public int GetDisplayedPlayer()
+    {
+        return displayedPlayer;
     }
 
     public void ShowPerkTooltip(int index)
@@ -77,7 +127,6 @@ public class PerkUI : MonoBehaviour
         if (perk == null || tooltip == null)
             return;
 
-        // Name and what it did this run (tiles jumped, HP healed...).
         tooltip.ShowUpgradeTooltip(perk);
     }
 
@@ -101,11 +150,12 @@ public class PerkUI : MonoBehaviour
         if (updateManager == null)
             return;
 
-        // One icon per upgrade, even when a ring was bought several times.
         List<UpgradeSO> purchased = DistinctPerks();
 
         displayedPerks = new List<UpgradeSO>(purchased);
-        displayedTotal = updateManager.GetPurchasedUpgrades().Count;
+
+        displayedTotal =
+            updateManager.GetPurchasedUpgrades(displayedPlayer).Count;
 
         for (int i = 0; i < perkImages.Length; i++)
         {
@@ -119,36 +169,54 @@ public class PerkUI : MonoBehaviour
                 perkImages[i].sprite = purchased[i].Icon;
                 perkImages[i].enabled = true;
                 perkImages[i].gameObject.SetActive(true);
-                SetCount(i, updateManager.GetPurchaseCount(purchased[i]));
+
+                SetCount(
+                    i,
+                    updateManager.GetPurchaseCount(
+                        purchased[i],
+                        displayedPlayer
+                    )
+                );
             }
             else
             {
                 perkImages[i].sprite = null;
                 perkImages[i].enabled = false;
                 perkImages[i].gameObject.SetActive(false);
+
                 SetCount(i, 0);
             }
         }
     }
 
-    // "x2", "x3"... on a slot; hidden for a single copy.
     private void SetCount(int slot, int count)
     {
-        if (countBadges != null && slot < countBadges.Length && countBadges[slot] != null)
+        if (countBadges != null &&
+            slot < countBadges.Length &&
+            countBadges[slot] != null)
+        {
             countBadges[slot].SetActive(count > 1);
+        }
 
-        if (countTexts != null && slot < countTexts.Length && countTexts[slot] != null)
+        if (countTexts != null &&
+            slot < countTexts.Length &&
+            countTexts[slot] != null)
+        {
             countTexts[slot].text = "x" + count;
+        }
     }
 
     private List<UpgradeSO> DistinctPerks()
     {
         var result = new List<UpgradeSO>();
-        foreach (UpgradeSO upgrade in updateManager.GetPurchasedUpgrades())
+
+        foreach (UpgradeSO upgrade in
+                 updateManager.GetPurchasedUpgrades(displayedPlayer))
         {
-            if (!result.Contains(upgrade))
+            if (upgrade != null && !result.Contains(upgrade))
                 result.Add(upgrade);
         }
+
         return result;
     }
 

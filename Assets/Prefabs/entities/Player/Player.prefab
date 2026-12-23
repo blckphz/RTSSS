@@ -157,7 +157,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -1.05, y: 0.36}
+  m_AnchoredPosition: {x: -1, y: 0.36}
   m_SizeDelta: {x: 100, y: 56.2169}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3130086551500437851
@@ -443,9 +443,16 @@ MonoBehaviour:
   enableDamageScreenShake: 1
   damageScreenShakeMagnitude: 1
   damageScreenShakeDuration: 0.15
+  killShakeMultiplier: 1.5
+  enableHitStop: 1
+  hitStopDuration: 0.045
+  killHitStopDuration: 0.1
   enableDamageSound: 1
   damageSoundClip: {fileID: 8300000, guid: 6a079bbb175f52840bdd9222bcf34706, type: 3}
   damageSoundVolume: 1
+  enableDeathSound: 1
+  deathSoundClip: {fileID: 0}
+  deathSoundVolume: 1
   enableHealSound: 1
   damageNumberPrefab: {fileID: 5742265421823657814, guid: e332337082ba6ce4c9f2c18e3fa4330d, type: 3}
   damageNumberParent: {fileID: 0}
@@ -455,7 +462,6 @@ MonoBehaviour:
   healNumberOffset: {x: 0, y: 1, z: 0}
   queueDamageFlashes: 1
   minimumFlashInterval: 0.03
-  logDamage: 0
 --- !u!114 &7910321259876173858
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -478,6 +484,7 @@ MonoBehaviour:
   useDirectionalEnemyAttackAnimation: 0
   attackAnimatorLayerName: attackLayer
   playerLocked: 0
+  ignoreByEnemies: 0
   dayNightType: 2
   dayDamageBonus: 0
   nightDamageBonus: 0
@@ -828,7 +835,10 @@ MonoBehaviour:
   spriteRenderer: {fileID: 3672663564048431240}
   frontSprite: {fileID: 21300000, guid: fb4133cde8645db47bd19b13ff0590fb, type: 3}
   backSprite: {fileID: 21300000, guid: d3f5b9838e56e5e438e6bd4358884ec5, type: 3}
+  ownerPlayer: 0
   aimCamera: {fileID: 0}
+  mirrorWhenAimingRight: 1
+  turnDeadZone: 0.05
 --- !u!114 &245290908387099463
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -903,14 +913,14 @@ RectTransform:
   m_GameObject: {fileID: 3487603628489236066}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.026011083, y: 0.0018636241, z: 0.02477246}
+  m_LocalScale: {x: 0.031299137, y: 0.0022424988, z: 0.0298087}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4112592031166374259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -959.99, y: -537.46}
+  m_AnchoredPosition: {x: -959.99, y: -537.45}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &9027425232487817071
@@ -985,7 +995,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 2.73, y: -0.86}
+  m_AnchoredPosition: {x: 2.7799933, y: -0.86}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &757568873845745780
@@ -1207,14 +1217,14 @@ RectTransform:
   m_GameObject: {fileID: 6794380485252849613}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.008831406, y: 0.008831406, z: 0.008831406}
+  m_LocalScale: {x: 0.010626831, y: 0.010626831, z: 0.010626831}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4112592031166374259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -959.95, y: -537.49}
+  m_AnchoredPosition: {x: -959.94, y: -537.49}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5551302507453708204
@@ -1475,14 +1485,14 @@ RectTransform:
   m_GameObject: {fileID: 8001771988020292421}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.027440501, y: 0.0024407038, z: 0.027440501}
+  m_LocalScale: {x: 0.033019155, y: 0.002936899, z: 0.033019155}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4112592031166374259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -959.99, y: -537.46}
+  m_AnchoredPosition: {x: -959.99, y: -537.45}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8442437810099423574

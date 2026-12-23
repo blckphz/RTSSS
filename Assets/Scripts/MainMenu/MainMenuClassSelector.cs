@@ -18,6 +18,19 @@ public class MainMenuClassSelector : MonoBehaviour
         "automatically.")]
     [SerializeField] private Button continueButton;
 
+    [Tooltip("Optional. The online menu's own Continue button (same rules).")]
+    [SerializeField] private Button onlineContinueButton;
+
+    [Header("Load Game")]
+    [Tooltip(
+        "Optional. The main menu's Load Game button: loads the run " +
+        "played last (single player or multiplayer). Greyed out while " +
+        "there is no save. Its click is hooked up automatically.")]
+    [SerializeField] private Button loadGameButton;
+
+    [Tooltip("Optional. Plays the scene transition for Load Game, like Battle. Empty = loads right away.")]
+    [SerializeField] private Animator loadGameTransition;
+
     [SerializeField] private string gameSceneName = "GameScene";
 
     [Tooltip("Optional. Gives the companion's name and the picked loadout to the new run.")]
@@ -33,6 +46,13 @@ public class MainMenuClassSelector : MonoBehaviour
     [Tooltip("Shown while the Co-op toggle is on: player 2's hero and pet in the world.")]
     [SerializeField] private GameObject coopWorldRoot;
 
+    [Header("Online")]
+    [Tooltip("The Battle buttons: locked online until player 2 has joined, and for the joining player.")]
+    [SerializeField] private Button[] battleButtons;
+
+    // The Online layout is up (picked, hosting or joined).
+    private bool onlineView;
+
     public bool CoopSelected => coopToggle != null && coopToggle.isOn;
 
     private bool continuing;
@@ -44,6 +64,12 @@ public class MainMenuClassSelector : MonoBehaviour
     {
         if (continueButton != null)
             continueButton.onClick.AddListener(OnContinueClicked);
+
+        if (onlineContinueButton != null)
+            onlineContinueButton.onClick.AddListener(OnContinueClicked);
+
+        if (loadGameButton != null)
+            loadGameButton.onClick.AddListener(OnLoadGameClicked);
 
         if (coopToggle != null)
         {
@@ -67,6 +93,12 @@ public class MainMenuClassSelector : MonoBehaviour
     {
         if (continueButton != null)
             continueButton.onClick.RemoveListener(OnContinueClicked);
+
+        if (onlineContinueButton != null)
+            onlineContinueButton.onClick.RemoveListener(OnContinueClicked);
+
+        if (loadGameButton != null)
+            loadGameButton.onClick.RemoveListener(OnLoadGameClicked);
 
         if (coopToggle != null)
             coopToggle.onValueChanged.RemoveListener(OnCoopToggled);
@@ -155,6 +187,39 @@ public class MainMenuClassSelector : MonoBehaviour
 
     private bool startFromHost;
 
+    // Online: one hero on this PC (the other player is on theirs), and
+    // Battle and Continue wait for player 2. Called by CoopLobbyUI
+    // whenever the mode or the connection changes.
+    public void SetOnlineView(bool online)
+    {
+        onlineView = online;
+
+        if (squadPicker == null)
+            squadPicker = FindPlayerOnePicker();
+
+        if (squadPicker != null)
+            squadPicker.SetOnlineView(online);
+
+        ShowPlayerTwo(CoopSelected);
+
+        bool canStart = !online || CoopSession.CanStartOnline;
+
+        if (battleButtons != null)
+        {
+            foreach (Button button in battleButtons)
+            {
+                if (button != null)
+                    button.interactable = canStart;
+            }
+        }
+
+        if (continueButton != null)
+            continueButton.interactable = canStart;
+
+        if (onlineContinueButton != null)
+            onlineContinueButton.interactable = canStart;
+    }
+
     private void OnCoopToggled(bool on)
     {
         if (squadPicker == null)
@@ -162,6 +227,14 @@ public class MainMenuClassSelector : MonoBehaviour
 
         if (squadPicker != null)
             squadPicker.SetCoop(on);
+
+        ShowPlayerTwo(on);
+    }
+
+    // Player 2's hero is only here when both play on this PC.
+    private void ShowPlayerTwo(bool on)
+    {
+        on &= !onlineView;
 
         if (coopPickerRoot != null)
             coopPickerRoot.SetActive(on);
@@ -200,6 +273,53 @@ public class MainMenuClassSelector : MonoBehaviour
     {
         if (continueButton != null)
             continueButton.gameObject.SetActive(HasContinuableSave());
+
+        if (onlineContinueButton != null)
+            onlineContinueButton.gameObject.SetActive(HasContinuableSave());
+
+        if (loadGameButton != null)
+            loadGameButton.interactable = GameSaverScript.Instance != null &&
+                                          GameSaverScript.Instance.FindLatestSave(out _);
+    }
+
+    // Main menu: straight into the run played last, whichever save it is in.
+    public void OnLoadGameClicked()
+    {
+        if (continuing || GameSession.Instance == null || GameSaverScript.Instance == null)
+            return;
+
+        // Still in an online game: the shared run, with Continue's checks
+        // (host only, player 2 connected).
+        if (CoopSession.IsOnline)
+        {
+            GameSaverScript.UseSlot(true);
+            OnContinueClicked();
+            return;
+        }
+
+        if (!GameSaverScript.Instance.FindLatestSave(out bool multiplayer))
+        {
+            RefreshContinueButton();
+            return;
+        }
+
+        GameSaverScript.UseSlot(multiplayer);
+
+        if (multiplayer)
+            CoopSession.PlayLocal();
+        else
+            CoopSession.PlaySolo();
+
+        if (loadGameTransition == null)
+        {
+            OnContinueClicked();
+            return;
+        }
+
+        // The transition loads the game scene itself (TransitionManager.MoveScene).
+        continuing = true;
+        GameSession.Instance.BeginLoadingSavedRun();
+        loadGameTransition.Play("Transition");
     }
 
     public void OnContinueClicked()

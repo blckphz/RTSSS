@@ -35,6 +35,13 @@ public class squadsetter : MonoBehaviour
     private readonly string[][,] petNamesByPlayer = new string[2][,];
     private readonly bool[][] alternativeByPlayer = new bool[2][];
 
+    // Online: the other player is on the other PC, so there is one hero here
+    // (player 1's spot) and it shows this PC's own pick, host or guest.
+    private bool onlineView;
+
+    // Something the player slots show changed (classes, who is edited).
+    public event System.Action OnSlotsChanged;
+
     public int EditingPlayer => editingPlayer;
     public GameObject Player2World => player2World;
 
@@ -59,6 +66,12 @@ public class squadsetter : MonoBehaviour
     [Tooltip("Shakes a little when the class or loadout changes. Empty = found in the scene.")]
     [SerializeField] private FieldNotesPanel fieldNotesPanel;
 
+    [Header("Online menu")]
+    [Tooltip("The online menu's own class page, name box and page juice.")]
+    [SerializeField] private CharEquipmentManager onlineEquipment;
+    [SerializeField] private TMP_InputField onlinePetNameInput;
+    [SerializeField] private FieldNotesPanel onlineNotesPanel;
+
     private int currentSquadIndex
     {
         get => playerSquadIndex[editingPlayer];
@@ -75,8 +88,13 @@ public class squadsetter : MonoBehaviour
     public bool AlternateLoadout => alternative != null && alternative[currentSquadIndex];
     private int PetSlot => AlternateLoadout && selectedSquad != null && selectedSquad.alternateCompanion != null ? 1 : 0;
 
-    public string PetName => petNameInputField != null
-        ? petNameInputField.text
+    // The pet name box in use: the online menu has its own page.
+    private TMP_InputField PetInput => onlineView && onlinePetNameInput != null
+        ? onlinePetNameInput
+        : petNameInputField;
+
+    public string PetName => PetInput != null
+        ? PetInput.text
         : null;
 
     // The field notes' switch button: normal or unlocked loadout.
@@ -93,8 +111,8 @@ public class squadsetter : MonoBehaviour
 
     private void RememberPetName()
     {
-        if (petNameInputField != null && petNames != null)
-            petNames[currentSquadIndex, PetSlot] = petNameInputField.text;
+        if (PetInput != null && petNames != null)
+            petNames[currentSquadIndex, PetSlot] = PetInput.text;
     }
 
     private SpriteRenderer playerSpriteRenderer;
@@ -125,6 +143,11 @@ public class squadsetter : MonoBehaviour
         }
 
         RememberPetName();
+
+        // Hosted or joined: the hero picked so far stays the pick.
+        if (onlineView)
+            CopyPick(editingPlayer, player);
+
         editingPlayer = player;
 
         RefreshGrid();
@@ -134,6 +157,39 @@ public class squadsetter : MonoBehaviour
 
         if (AudioFXManager.Instance != null)
             AudioFXManager.Instance.PlayCharacterNext();
+    }
+
+    private void CopyPick(int from, int to)
+    {
+        playerSquadIndex[to] = playerSquadIndex[from];
+        petNamesByPlayer[to] = (string[,])petNamesByPlayer[from].Clone();
+        alternativeByPlayer[to] = (bool[])alternativeByPlayer[from].Clone();
+    }
+
+    // Online layout on or off (CoopLobbyUI).
+    public void SetOnlineView(bool on)
+    {
+        if (onlineView == on)
+            return;
+
+        // The name typed so far, from the page that is closing.
+        if (petNamesByPlayer[0] != null)
+            RememberPetName();
+
+        onlineView = on;
+
+        if (petNamesByPlayer[0] == null)
+            return;
+
+        // Left an online game as player 2: back to editing player 1.
+        if (!on && editingPlayer != 0)
+        {
+            CopyPick(editingPlayer, 0);
+            editingPlayer = 0;
+        }
+
+        RefreshGrid();
+        RefreshPlayerTwoWorld();
     }
 
     // Co-op toggle: off goes back to editing player 1.
@@ -211,6 +267,8 @@ public class squadsetter : MonoBehaviour
 
     private void RefreshSlotLabels()
     {
+        OnSlotsChanged?.Invoke();
+
         if (playerSlotLabels == null)
             return;
 
@@ -253,12 +311,8 @@ public class squadsetter : MonoBehaviour
                 popTargetTransform.localScale;
         }
 
-        if (petNameInputField != null)
-        {
-            petNameInputField.characterLimit = GameSession.PetNameLimit;
-            petNameInputField.richText = false;
-            petNameInputField.onEndEdit.AddListener(_ => OnPickChanged?.Invoke(editingPlayer));
-        }
+        SetUpPetInput(petNameInputField);
+        SetUpPetInput(onlinePetNameInput);
 
         // Player 2's picker only uses field notes it is given: the scene's
         // one belongs to player 1.
@@ -284,11 +338,22 @@ public class squadsetter : MonoBehaviour
                 playerSquadIndex[p] = 0;
             }
 
-            editingPlayer = 0;
+            // Back from an online run as player 2: still player 2.
+            editingPlayer = LocalPlayers.CanControl(0) ? 0 : 1;
             RefreshGrid();
             RefreshPlayerTwoWorld();
             RefreshSlotLabels();
         }
+    }
+
+    private void SetUpPetInput(TMP_InputField input)
+    {
+        if (input == null)
+            return;
+
+        input.characterLimit = GameSession.PetNameLimit;
+        input.richText = false;
+        input.onEndEdit.AddListener(_ => OnPickChanged?.Invoke(editingPlayer));
     }
 
     public void SetChar()
@@ -487,7 +552,7 @@ public class squadsetter : MonoBehaviour
         }
 
         // The edited player's hero and pet in the world.
-        if (editingPlayer == 1)
+        if (editingPlayer == 1 && !onlineView)
         {
             RefreshPlayerTwoWorld();
         }
@@ -518,19 +583,22 @@ public class squadsetter : MonoBehaviour
         }
 
         // Pet name input.
-        if (petNameInputField != null)
+        if (PetInput != null)
         {
             string typed = petNames != null
                 ? petNames[currentSquadIndex, PetSlot]
                 : null;
 
-            petNameInputField.SetTextWithoutNotify(
+            PetInput.SetTextWithoutNotify(
                 typed ?? firstCharacterPet.characterName
             );
         }
 
         if (equipment != null)
             equipment.Show(selectedSquad, AlternateLoadout);
+
+        if (onlineEquipment != null)
+            onlineEquipment.Show(selectedSquad, AlternateLoadout);
     }
 
     private void PlaySwitchJuice(int direction)
@@ -548,6 +616,9 @@ public class squadsetter : MonoBehaviour
     {
         if (fieldNotesPanel != null)
             fieldNotesPanel.Punch();
+
+        if (onlineNotesPanel != null)
+            onlineNotesPanel.Punch();
 
         if (popTargetTransform == null)
             return;

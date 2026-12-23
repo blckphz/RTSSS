@@ -234,12 +234,49 @@ public class GameSaverScript : MonoBehaviour
         if (!HasSaveFile())
             return false;
 
-        GameSaveData data = LoadGame();
+        return IsContinuable(LoadGame());
+    }
 
+    private static bool IsContinuable(GameSaveData data)
+    {
         return data != null &&
                data.nodes != null &&
                data.nodes.Count > 0 &&
                !string.IsNullOrEmpty(data.selectedSquadId);
+    }
+
+    // The main menu's Load Game: the run played last, out of the single
+    // player and the multiplayer save. False when neither can be continued.
+    // Doesn't change the slot in use.
+    public bool FindLatestSave(out bool multiplayer)
+    {
+        multiplayer = false;
+        Flush();
+
+        bool solo = CanContinueFile(PathFor(false), out DateTime soloTime);
+        bool coop = CanContinueFile(PathFor(true), out DateTime coopTime);
+
+        multiplayer = coop && (!solo || coopTime > soloTime);
+        return solo || coop;
+    }
+
+    private static bool CanContinueFile(string path, out DateTime writeTime)
+    {
+        writeTime = DateTime.MinValue;
+
+        try
+        {
+            if (!File.Exists(path))
+                return false;
+
+            writeTime = File.GetLastWriteTimeUtc(path);
+            return IsContinuable(JsonUtility.FromJson<GameSaveData>(File.ReadAllText(path)));
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning("Could not read the save file: " + exception.Message);
+            return false;
+        }
     }
 
     // Delete save

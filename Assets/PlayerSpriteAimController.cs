@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,25 +9,29 @@ public class PlayerSpriteAimController : MonoBehaviour
     [SerializeField] private Sprite frontSprite;
     [SerializeField] private Sprite backSprite;
 
+    [Header("Player")]
+    [Tooltip("Player 1 = 0, Player 2 = 1")]
+    [SerializeField] private int ownerPlayer = 0;
+
     [Header("Settings")]
     [SerializeField] private Camera aimCamera;
 
     [Tooltip("The front and back sprites face left. Aiming to the right of the hero mirrors them.")]
     [SerializeField] private bool mirrorWhenAimingRight = true;
 
-    [Tooltip("How far (world units) the mouse must be left or right of the hero before it turns, so it doesn't flicker when aiming straight up or down.")]
+    [Tooltip("How far (world units) the mouse must be left or right of the hero before it turns.")]
     [SerializeField, Min(0f)] private float turnDeadZone = 0.05f;
 
     private HoverInfoTrigger hoverInfoTrigger;
     private bool isAiming;
 
-    // While this object exists (an attack swoosh), the sprite stays as it is.
     private GameObject spriteHold;
     private bool holding;
 
+    private UnitTransformState transformState;
+
     public void HoldSpriteUntilGone(GameObject effect, bool facingUp)
     {
-        // Transformed: the form's look is not ours to change.
         if (IsTransformed())
             return;
 
@@ -37,7 +42,6 @@ public class PlayerSpriteAimController : MonoBehaviour
             spriteRenderer.sprite = facingUp ? backSprite : frontSprite;
     }
 
-    // Same, and also turned left or right (a sideways swing).
     public void HoldSpriteUntilGone(GameObject effect, bool facingUp, bool facingRight)
     {
         HoldSpriteUntilGone(effect, facingUp);
@@ -45,9 +49,6 @@ public class PlayerSpriteAimController : MonoBehaviour
         if (holding)
             SetFacingRight(facingRight);
     }
-
-    // Added to the unit the first time it transforms, so looked up lazily.
-    private UnitTransformState transformState;
 
     private bool IsTransformed()
     {
@@ -81,7 +82,26 @@ public class PlayerSpriteAimController : MonoBehaviour
 
     private void UpdateSpriteDirection()
     {
-        // Paused: the hero does not turn towards the mouse.
+        // Only the player whose part of the round is active can aim.
+        if (!RoundManager.IsPlayersTurn(ownerPlayer))
+        {
+            StopAiming();
+
+            // Don't change a transformed unit's sprite.
+            if (!IsTransformed())
+            {
+                holding = false;
+                spriteHold = null;
+
+                if (spriteRenderer != null)
+                    spriteRenderer.sprite = frontSprite;
+
+                SetFacingRight(false);
+            }
+
+            return;
+        }
+
         if (EscManager.isPaused)
             return;
 
@@ -89,7 +109,6 @@ public class PlayerSpriteAimController : MonoBehaviour
             UIManager.Instance != null &&
             UIManager.Instance.HasSelectedAbility();
 
-        // Detect ability selection/deselection.
         if (shouldAim != isAiming)
         {
             isAiming = shouldAim;
@@ -101,14 +120,9 @@ public class PlayerSpriteAimController : MonoBehaviour
                 );
             }
 
-            // Hide health bars while aiming.
             UpdateHealthBarVisibility(!isAiming);
         }
 
-        // Transformed: UnitTransformState gave the unit the form's sprite
-        // and animations. Setting the hero's front/back sprite here every
-        // frame turned it straight back into the hero, so hands off until
-        // it turns back (then the hero's sprite is restored).
         if (IsTransformed())
         {
             holding = false;
@@ -120,8 +134,6 @@ public class PlayerSpriteAimController : MonoBehaviour
             return;
         }
 
-        // An attack is still playing: keep facing the way it swung.
-        // (A destroyed object compares equal to null in Unity.)
         if (holding)
         {
             if (spriteHold != null)
@@ -131,7 +143,6 @@ public class PlayerSpriteAimController : MonoBehaviour
             spriteHold = null;
         }
 
-        // Normal gameplay: front sprite, facing its base way (left).
         if (!shouldAim)
         {
             if (spriteRenderer != null)
@@ -146,7 +157,6 @@ public class PlayerSpriteAimController : MonoBehaviour
             Mouse.current == null)
             return;
 
-        // Get mouse position using New Input System.
         Vector2 mousePosition =
             Mouse.current.position.ReadValue();
 
@@ -162,19 +172,32 @@ public class PlayerSpriteAimController : MonoBehaviour
                 )
             );
 
-        // Determine whether mouse is north of player.
         bool mouseIsNorth =
             mouseWorldPosition.y > transform.position.y;
 
         spriteRenderer.sprite =
             mouseIsNorth ? backSprite : frontSprite;
 
-        // Down-left / up-left are the sprites as drawn; to the right they
-        // are mirrored. Straight above or below keeps the last side.
-        float sideways = mouseWorldPosition.x - transform.position.x;
+        float sideways =
+            mouseWorldPosition.x - transform.position.x;
 
         if (Mathf.Abs(sideways) > turnDeadZone)
             SetFacingRight(sideways > 0f);
+    }
+
+    private void StopAiming()
+    {
+        if (!isAiming)
+            return;
+
+        isAiming = false;
+
+        if (hoverInfoTrigger != null)
+        {
+            hoverInfoTrigger.SetOutlineHiddenForAbilityAim(false);
+        }
+
+        UpdateHealthBarVisibility(true);
     }
 
     private void UpdateHealthBarVisibility(bool visible)
@@ -193,13 +216,7 @@ public class PlayerSpriteAimController : MonoBehaviour
 
     private void OnDisable()
     {
-        if (hoverInfoTrigger != null)
-        {
-            hoverInfoTrigger.SetOutlineHiddenForAbilityAim(false);
-        }
-
-        // Restore all health bars.
-        UpdateHealthBarVisibility(true);
+        StopAiming();
 
         if (spriteRenderer != null)
             spriteRenderer.sprite = frontSprite;
